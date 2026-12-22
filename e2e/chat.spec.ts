@@ -1,0 +1,134 @@
+import { approval, chatId, history, railTopic } from './fixtures'
+import { expect, test } from './server'
+
+const composer = 'Message Pip'
+
+test('signing in opens Main Chat @phone', async ({ page, open, look }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await look('sign-in')
+  await open()
+  await expect(page.getByText('leaves platform 7')).toBeVisible()
+  await expect(page.locator('.bubble strong', { hasText: '08:02' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'https://example.org/trains' })).toHaveAttribute('rel', 'noopener noreferrer')
+  await look('chat')
+})
+
+test('a reply that fails keeps the draft and retries the same command', async ({ page, server, open }) => {
+  await open()
+  const input = page.getByLabel(composer)
+  server.replies.set('chat.send', Error('work_busy'))
+  await input.fill('Book the garden room')
+  await input.press('Enter')
+  await expect(page.locator('#notice')).toHaveText('Another operation is in progress. Try again shortly.')
+  await expect(input).toHaveValue('Book the garden room')
+  server.replies.delete('chat.send')
+  await input.press('Enter')
+  await expect(input).toHaveValue('')
+  const [first, second] = server.sent('chat.send')
+  expect(first).toEqual({ chatId, mode: 'codex', body: 'Book the garden room', commandId: expect.any(String) })
+  expect(second).toEqual(first)
+})
+
+test('a dropped socket falls back to HTTP and keeps the message', async ({ page, server, open }) => {
+  await open()
+  await page.getByLabel(composer).fill('Still there?')
+  server.drop()
+  await expect(page.locator('.sync')).toHaveText('Reconnecting…')
+  await page.getByLabel('Send message').click()
+  await expect.poll(() => server.sent('POST /v1/chat')).toEqual([{ body: 'Still there?', commandId: expect.any(String) }])
+  await expect(page.getByLabel(composer)).toHaveValue('')
+})
+
+test('drafts stay with their conversation', async ({ page, open }) => {
+  await open()
+  await page.getByLabel(composer).fill('Main draft')
+  await page.getByRole('link', { name: 'Rail trip' }).click()
+  await expect(page.getByText('This conversation has its own tasks')).toBeVisible()
+  await expect(page.getByLabel(composer)).toHaveValue('')
+  await page.getByLabel(composer).fill('Rail draft')
+  await page.getByRole('link', { name: 'Pip', exact: true }).click()
+  await expect(page.getByLabel(composer)).toHaveValue('Main draft')
+})
+
+test('an update keeps the answer being written', async ({ page, server, open }) => {
+  await open()
+  await page.getByRole('button', { name: 'Garden' }).click()
+  const note = page.getByPlaceholder('Add a note (optional)')
+  await note.fill('With a balcony')
+  await server.changed()
+  await expect(note).toHaveValue('With a balcony')
+  await page.getByRole('button', { name: 'Send answer' }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'answer', selections: ['1'], answer: 'With a balcony' }])
+})
+
+test('an external action is reviewed before it is approved', async ({ page, server, open, look }) => {
+  server.replies.set('POST /v1/settings/gateway', { state: 'completed' })
+  await open()
+  await page.getByRole('button', { name: /Send email/ }).click()
+  await expect(page.getByText('lake.hotel@example.org').first()).toBeVisible()
+  await look('approval')
+  await page.getByLabel('Close without deciding').click()
+  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
+  await page.getByRole('button', { name: /Send email/ }).click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('#notice')).toHaveText('Completed')
+  expect(server.sent('POST /v1/settings/gateway')).toEqual([{ action: 'approve', id: approval.id }])
+})
+
+test('a request handled on another device closes for review', async ({ page, server, open }) => {
+  await open()
+  await page.getByRole('button', { name: /Send email/ }).click()
+  server.replies.set('chat.history', { ...history, approvals: [] })
+  await server.changed()
+  await expect(page.getByText('This request is no longer pending.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+})
+
+test('conversation details list work, files and memory', async ({ page, open, look }) => {
+  await open()
+  await page.getByRole('button', { name: 'Conversation details' }).click()
+  await expect(page.getByText('Water the plants')).toBeVisible()
+  await look('inspector')
+  await page.getByRole('button', { name: 'Documents' }).click()
+  await expect(page.locator('.inspector-body').getByText('lease.pdf')).toBeVisible()
+  await page.getByRole('button', { name: 'Memory' }).click()
+  await expect(page.getByText('Prefers window seats')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.inspector-body')).toHaveCount(0)
+})
+
+test('memory can be corrected', async ({ page, server, open }) => {
+  await open()
+  await page.getByRole('button', { name: 'Conversation details' }).click()
+  await page.getByRole('button', { name: 'Memory' }).click()
+  await page.getByText('Prefers window seats').click()
+  await page.getByRole('textbox', { name: 'Edit memory' }).fill('Prefers aisle seats')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => server.sent('memory.change')).toMatchObject([{ chatId, version: 5, action: 'edit', body: 'Prefers aisle seats', category: 'general' }])
+})
+
+test('a workflow needs two complete steps', async ({ page, server, open, look }) => {
+  server.replies.set('apps.list', { apps: { items: [{ id: 'studio.gmail', revision: 'r1', title: 'Gmail', label: 'Studio', actions: ['send_message'], writes: ['send_message'] }] } })
+  await open('#chat/' + railTopic)
+  await page.getByRole('button', { name: 'Conversation details' }).click()
+  await page.getByRole('button', { name: 'New workflow…' }).click()
+  const start = page.getByRole('button', { name: 'Start workflow' })
+  await expect(start).toBeDisabled()
+  for (const n of [1, 2]) {
+    await page.getByLabel('Action for step ' + n).selectOption({ index: 1 })
+    await page.getByLabel('Instructions for step ' + n).fill('Step ' + n)
+  }
+  await look('workflow')
+  await start.click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'workflow', status: 'start', target: railTopic }])
+  expect(JSON.parse(server.sent('work.change')[0]!.answer)).toHaveLength(2)
+})
+
+test('the topic menu closes when focus leaves it', async ({ page, open }) => {
+  await open()
+  await page.getByLabel('Topic options').first().click()
+  await expect(page.getByRole('button', { name: 'New topic' })).toBeVisible()
+  await page.getByLabel(composer).focus()
+  await expect(page.getByRole('button', { name: 'New topic' })).toBeHidden()
+})
