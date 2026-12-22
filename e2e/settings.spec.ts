@@ -1,4 +1,4 @@
-import { chatId } from './fixtures'
+import { chatId, gatewaySettings } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -69,3 +69,18 @@ test('a journey is watched only after it is chosen', async ({ page, server, open
   await expect(page.locator('#notice')).toHaveText('Journey watch saved')
   expect(server.sent('POST /v1/settings/journeys')[2]).toMatchObject({ action: 'watch', account: 'commute.sbb', revision: 'j1', trip: { train: 'IC 61' } })
 })
+
+for (const [service, tool, offered] of [['linear', 'ListIssues', true], ['github', 'list_notifications', true], ['github', 'issue_read', false]] as const)
+  test(`${service} with ${tool} ${offered ? 'offers' : 'explains missing'} automatic checks`, async ({ page, server, open }) => {
+    const account = gatewaySettings.accounts[0]!
+    server.replies.set('GET /v1/settings/gateway', {
+      accounts: [{ ...account, service, poll: false, pollStatus: undefined, tools: [{ ...account.tools[0]!, name: tool }] }],
+      reviews: [],
+    })
+    await open('#settings/connectors/weather/home')
+    await page.getByRole('button', { name: /permissions/ }).click()
+    const check = page.getByLabel('Check for changes automatically')
+    if (offered) return expect(check).toBeEnabled()
+    await expect(page.getByText('They need a classic token')).toBeVisible()
+    await expect(check).toHaveCount(0)
+  })
