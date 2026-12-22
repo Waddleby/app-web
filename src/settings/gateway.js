@@ -6,7 +6,8 @@ function providerTitle(id) {
   return titles[id] || (id === 'host' ? 'Managed MCP' : id)
 }
 const labels = { allow: 'Always allow', ask: 'Always ask', blocked: 'Blocked', mixed: 'Mixed' }
-const pollTools = { weather: 'get_forecast', holidays: 'list_holidays', maps: 'calculate_route', sbb: 'check_journeys', tasks: 'list_tasks', drive: 'list_recent_files', gmail: 'search_threads', calendar: 'list_events', linear: 'list_issues', github: 'list_notifications', homeassistant: 'GetLiveContext' }
+const pollTools = { weather: 'get_forecast', holidays: 'list_holidays', maps: 'calculate_route', sbb: 'check_journeys', tasks: 'list_tasks', drive: 'list_recent_files', gmail: 'search_threads', calendar: 'list_events', linear: 'ListIssues', github: 'list_notifications', homeassistant: 'GetLiveContext' }
+const workApps = ['github', 'linear', 'notion']
 const reasons = {
   initial: 'First check', waiting: 'Waiting for a reply', overnight: 'Quiet hours',
   outside_work: 'Outside work hours', low_activity: 'Low activity', calendar: 'Calendar',
@@ -20,7 +21,7 @@ function when(value) {
 }
 export function pollingLabel(route) {
   if (route.accessIssue === 'service_disabled') return 'Enable ' + providerTitle(route.service) + ' API in Google Cloud'
-  if (route.accessIssue === 'denied') return 'Google denied access · Check permissions'
+  if (route.accessIssue === 'denied') return (Object.hasOwn(googleAPIs, route.service) ? 'Google' : providerTitle(route.service)) + ' denied access · Check permissions'
   if (route.accessIssue === 'sign_in') return 'Sign in again'
   const status = route.pollStatus
   if (!status) return 'Waiting for first check'
@@ -31,7 +32,8 @@ const googleAPIs = {
   gmail: 'gmail', calendar: 'calendar-json', drive: 'drive', meet: 'meet', contacts: 'people', tasks: 'tasks', docs: 'docs', sheets: 'sheets', slides: 'slides',
 }
 const post = (data) => call('/gateway', 'POST', data)
-const human = name => name.replaceAll(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())
+// Providers use snake_case, kebab-case or PascalCase tool names.
+export const human = name => name.replaceAll(/([a-z])([A-Z])/g, (_, a, b) => a + ' ' + b.toLowerCase()).replaceAll(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())
 const accountName = a => providerTitle(a.service) + ' · ' + a.name
 
 export function gateway({ el, button, row, icon, modal, editor, dialog, notice, check, refresh, grant }) {
@@ -163,7 +165,9 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     if (!a.tools.length) {
       editor.append(el('p', 'blank', Object.hasOwn(googleAPIs, a.service)
         ? 'Couldn’t load permissions. Refresh settings and try again.'
-        : 'Discover available tools to choose permissions. New and changed tools start blocked.'), error, cancel)
+        : workApps.includes(a.service)
+          ? 'Find the available tools to review their permissions. Common reads start allowed, everyday changes ask every time and everything else starts blocked.'
+          : 'Discover available tools to choose permissions. New and changed tools start blocked.'), error, cancel)
       if (discover && !a.fixed) submit(true)
       return
     }
@@ -240,6 +244,9 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const auto = check(automation, 'Let scheduled tasks use allowed reads', 'automation', a.automation)
     const tool = pollTools[a.service]
     const poll = selections.has(tool) && check(automation, 'Check for changes automatically', 'poll', a.poll)
+    if (!poll && a.service === 'github') {
+      automation.append(el('small', '', 'Automatic checks read your GitHub notifications. They need a classic token with the notifications or repo scope. Fine-grained tokens don’t work. After replacing the token, refresh the tools.'))
+    }
     if (poll && a.service === 'calendar') {
       automation.append(el('small', '', 'Automatic checks use Google Calendar’s API to read the next 48 hours on your primary calendar. Meeting recaps also look back four hours.'))
     }
@@ -315,7 +322,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       syncHook?.()
       update()
     }
-    if (['github', 'linear', 'notion'].includes(a.service)) {
+    if (workApps.includes(a.service)) {
       const node = document.querySelector('#hook-template').content.firstElementChild.cloneNode(true)
       const get = id => node.querySelector('#' + id)
       const trigger = get('webhookTrigger'), panel = get('webhookPanel')
