@@ -1,0 +1,38 @@
+import { canLeave, route } from './settings/navigation'
+import { app } from './settings/state'
+import { login } from './sign-in'
+import { refresh } from './start'
+import { dialog, notice } from './ui/dialog'
+import { $, el, reason } from './ui/dom'
+import { client } from './workspace/index'
+
+$('#refresh').onclick = () =>
+  canLeave() &&
+  Promise.all([refresh(), client.reload()])
+    .then(() => notice('Up to date'))
+    .catch((e) => notice(reason(e)))
+window.addEventListener('hashchange', () => {
+  if (dialog.open) dialog.close()
+  if (app.state?.identity.rev && ['#settings', '#plugins'].includes(location.hash)) {
+    refresh().catch((e) => notice(reason(e)))
+  } else route()
+})
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.replace('/')
+})
+const result = new URL(location.href).searchParams.get('linked')
+if (result) {
+  history.replaceState(null, '', '/')
+  $('#unlock').replaceChildren(
+    el('h1', '', result === 'linked' ? 'Account linked' : 'Account not linked'),
+    el(
+      'p',
+      '',
+      result === 'linked'
+        ? 'Close this tab and refresh your settings.'
+        : result === 'cancelled'
+          ? 'You cancelled sign-in. No settings changed.'
+          : 'Return to settings and try again. Check the OAuth client and permissions.',
+    ),
+  )
+} else login(refresh)

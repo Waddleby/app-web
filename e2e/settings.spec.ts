@@ -1,0 +1,71 @@
+import { chatId } from './fixtures'
+import { expect, test } from './server'
+
+for (const [key, text] of [
+  ['account', 'ChatGPT'], ['assistant', 'Keep replies short'], ['connectors', 'Weather'], ['skills', 'Daily brief'],
+  ['day', 'Work hours'], ['journeys', 'Find connections'], ['activity', 'Recent activity'], ['security', 'Change password'], ['devices', 'macOS'],
+] as const)
+  test(`${key} settings open ${key === 'connectors' ? '@phone' : ''}`, async ({ page, open, look }) => {
+    await open('#settings/' + key)
+    await expect(page.locator('.settings-pane').getByText(text).first()).toBeVisible()
+    await look('settings-' + key)
+  })
+
+test('settings search narrows the sections', async ({ page, open }) => {
+  await open('#settings')
+  await page.getByLabel('Search settings').fill('passkeys')
+  await expect(page.locator('.settings-tab')).toHaveText(['Security'])
+  await page.getByLabel('Close settings').click()
+  await expect(page).toHaveURL(/#chat$/)
+})
+
+test('a connector form sends typed values and keeps saved secrets', async ({ page, server, open, look }) => {
+  await open('#settings/connectors/weather/home')
+  await expect(page.getByRole('heading', { name: 'Edit Weather' })).toBeVisible()
+  await look('connector-form')
+  await page.getByLabel('Label').fill('Bern old town')
+  await page.getByText('Advanced settings').click()
+  await page.getByLabel('Areas').fill('Bern, Thun')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  expect(server.sent('POST /v1/settings')).toEqual([{
+    service: 'weather', rev: 'r1', formRev: 'b'.repeat(32), reauthorize: false,
+    entry: { id: 'home', name: 'Bern old town', point: '46.94,7.44', areas: ['Bern', 'Thun'], alerts: true },
+  }])
+})
+
+test('permissions show a failing connector and save one change', async ({ page, server, open, look }) => {
+  await open('#settings/connectors/weather/home')
+  await page.getByRole('button', { name: /Weather permissions/ }).click()
+  await expect(page.locator('.poll-timing')).toContainText('Last checked 10:30 · Catching up')
+  await look('permissions')
+  await page.getByLabel('get_warnings', { exact: true }).selectOption('allow')
+  await page.getByRole('button', { name: 'Save permissions' }).click()
+  await expect.poll(() => server.sent('POST /v1/settings/gateway')).toMatchObject([
+    { id: 'home.weather', rev: 'g1', action: 'save', automation: true, poll: true, modes: { get_forecast: 'allow', get_warnings: 'allow' } },
+  ])
+})
+
+test('work hours are validated before saving', async ({ page, server, open }) => {
+  await open('#settings/day')
+  await page.getByRole('button', { name: /Work hours/ }).click()
+  await page.getByLabel('End', { exact: true }).fill('08:00')
+  await page.getByRole('button', { name: 'Save hours' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Choose at least one day and an end time later than the start.')
+  await page.getByLabel('End', { exact: true }).fill('16:00')
+  await page.getByRole('button', { name: 'Save hours' }).click()
+  await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([
+    { command: { action: 'set_attention', chatId, rev: 1, attention: { mode: 'hours', start: '09:00', end: '16:00' } } },
+  ])
+})
+
+test('a journey is watched only after it is chosen', async ({ page, server, open, look }) => {
+  await open('#settings/journeys')
+  await page.getByRole('button', { name: 'Find connections' }).click()
+  await expect(page.getByText('Bern → Zürich HB')).toBeVisible()
+  await look('journeys')
+  expect(server.sent('POST /v1/settings/journeys').map((c) => c.action)).toEqual(['profiles', 'find_journeys'])
+  await page.getByRole('button', { name: 'Watch this journey' }).click()
+  await expect(page.locator('#notice')).toHaveText('Journey watch saved')
+  expect(server.sent('POST /v1/settings/journeys')[2]).toMatchObject({ action: 'watch', account: 'commute.sbb', revision: 'j1', trip: { train: 'IC 61' } })
+})

@@ -1,0 +1,192 @@
+// Fictional workspace. tests/fixtures.test.ts checks every value against the
+// pinned contract, so a schema change cannot leave the browser tests behind.
+const id = (n: number) => `${String(n).padStart(8, '0')}-1111-4111-8111-${String(n).padStart(12, '0')}`
+export const now = '2031-05-03T09:00:00Z'
+export const chatId = id(1)
+export const railTopic = id(2)
+export const taskId = id(10)
+const hex = (c: string, n = 32) => c.repeat(n)
+
+const identity = { rev: 2, name: 'Pip', color: 'Lake' }
+const attention = {
+  rev: 1, hoursSet: true, days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00',
+  areas: { work: { mode: 'work' } },
+  learned: [{ id: id(60), text: 'Prepare client meetings 20 minutes ahead', kind: 'meeting' }],
+}
+const question = {
+  id: id(5), topicId: chatId, messageId: id(23), state: 'pending', targetRev: 0,
+  presentation: {
+    kind: 'ask_feedback', version: 1, mode: 'multiple', prompt: 'Which rooms work?',
+    options: [{ id: '1', label: 'Garden' }, { id: '2', label: 'Studio' }, { id: '3', label: 'Loft' }],
+  },
+  proposal: { tool: 'ask_feedback', detail: 'Which rooms work?' },
+}
+export const approval = {
+  id: id(6), topicId: chatId, label: 'Studio', service: 'gmail', title: 'Send email', state: 'pending',
+  expires: '2031-05-03T10:00:00Z',
+}
+const document = { id: id(30), topicId: chatId, title: 'Packing list', rev: 2, current: 2, following: false }
+
+export const workspace = {
+  version: 52, snoozes: [], initiative: 'Balanced', paused: false, identity, attention,
+  topics: [
+    { id: railTopic, title: 'Rail trip', status: '', pinned: true, archived: false, rev: 1, taskCount: 1, completedCount: 0 },
+    { id: id(3), title: 'Garden studio', status: '', pinned: false, archived: false, rev: 1 },
+    { id: id(4), title: 'Old lease', status: '', pinned: false, archived: true, rev: 4 },
+  ],
+  tasks: [
+    { id: taskId, topicId: railTopic, title: 'Compare seat reservations', status: '', state: 'open', rev: 3 },
+    { id: id(11), topicId: chatId, title: 'Summarize the lease', status: '', state: 'running', rev: 1 },
+    { id: id(12), topicId: chatId, title: 'Order bird seed', status: '', state: 'done', rev: 2 },
+  ],
+  requests: [question],
+  commitments: [{
+    id: id(40), topicId: chatId, origin: id(20), title: 'Lake Hotel confirms the booking', dueAt: '2031-05-04T10:00:00Z',
+    state: 'waiting', rev: 1, waitingOn: 'other',
+  }],
+  schedules: [{
+    id: id(50), topicId: chatId, kind: 'reminder', detail: 'Water the plants', cadence: 'daily', zone: 'Europe/Zurich',
+    rev: 1, running: false, checksLeft: 0, dueAt: '2031-05-03T16:00:00Z',
+  }],
+  documents: [document],
+  files: [{
+    id: id(31), topicId: chatId, name: 'lease.pdf', kind: 'pdf', size: 20480, digest: hex('a', 64), rev: 1,
+  }],
+  hiddenTips: [], scheduleActivity: [], connections: [],
+}
+const memory = {
+  book: chatId, version: 5,
+  notes: [{
+    id: id(70), ref: 'n1', category: 'general', origin: 'owner', revision: 3, observed: '2031-05-01T08:00:00Z',
+    body: 'Prefers window seats on long train journeys', after: 0,
+  }, {
+    id: id(71), ref: 'n2', category: 'communication', origin: 'owner', revision: 2, observed: '2031-05-01T08:00:00Z',
+    body: 'Keep replies short', after: 0, profilePage: 'assistant',
+  }],
+}
+const base = { chatId, mode: 'codex', more: false }
+export const history = {
+  ...base, memory, workspace, approvals: [approval],
+  messages: [{
+    id: id(20), seq: 40, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:00:00Z',
+    body: 'Can you check the trains to Bern on Friday?',
+  }, {
+    id: id(21), seq: 41, rev: 1, author: 'assistant', replyTo: id(20), createdAt: '2031-05-03T08:01:00Z',
+    body: 'The **08:02** leaves platform 7 and arrives at 08:58. Details at https://example.org/trains and `IC 61`.',
+    documents: [document],
+  }, {
+    id: id(22), seq: 42, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:20:00Z', body: 'Great. Find a room too.',
+  }, {
+    id: id(23), seq: 43, rev: 1, author: 'assistant', replyTo: id(22), createdAt: '2031-05-03T08:21:00Z', body: 'Which rooms work?',
+    requests: [question],
+  }],
+}
+export const topicHistory = {
+  ...base, workspace, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
+}
+export const plan = {
+  ...base, messages: [],
+  today: {
+    day: '2031-05-03', zone: 'Europe/Zurich', ends: '2031-05-03T22:00:00Z',
+    items: [{ id: taskId, topicId: railTopic, kind: 'task', group: 'first', title: 'Compare seat reservations', project: 'Rail trip', rev: 3 }],
+    suggestions: [{
+      id: id(80), topicId: railTopic, kind: 'opening', rev: 1, title: 'Book the early train', detail: 'You have a free half hour at 11:00.',
+      evidence: 'Calendar is clear from 11:00 to 11:30.', source: 'Calendar', reason: 'Prepare the booking.',
+    }],
+  },
+}
+export const documentPage = {
+  ...base, messages: [],
+  document: {
+    ...document, body: '| Item | Count |\n| --- | --- |\n| Socks | 4 |\n| Shirts | 3 |\n',
+    tables: [{ header: ['Item', 'Count'], first: 2, rows: [['Socks', '4'], ['Shirts', '3']] }],
+  },
+}
+const row = {
+  name: 'total', calls: 12, busy: 0, reported: 12, detailed: 12, errors: 0, pending: 0, tokens: 42100, uncached: 32000,
+  cached: 8000, output: 2100, grouped: 0,
+}
+const stage = { attempts: 1, reported: 1, tokens: 900, reads: 2 }
+const calls = {
+  attempts: 12, returned: 12, failed: 0, uncertain: 0, retries: 0, busy: 0, unknownUsage: 0, recovered: 0, screenings: 3,
+  notices: 1, pushAttempts: 0, accepted: 1,
+}
+export const activity = {
+  ...base, messages: [],
+  activity: {
+    day: '2031-05-03', timeZone: 'Europe/Zurich', routing: stage, investigations: stage, findings: 0, sources: [], calls,
+    receivedEvents: 4, screenedOut: 3, directEvents: 1, reported: 1, quiet: false, waitingInputs: 0, pendingWakes: 0,
+    triageTokens: 300, scheduleRuns: 1, scheduleLimit: 20, connectorRuns: 4, connectorLimit: 40, backgroundRuns: 2,
+    backgroundLimit: 20, dailyUpdates: 5, updatesUsed: 1, tokens: 42100,
+    items: [{ id: id(90), topicId: chatId, kind: 'research', state: 'completed', startedAt: '2031-05-03T07:00:00Z' }],
+  },
+}
+export const usage = {
+  ...base, messages: [],
+  usage: {
+    days: 7, zone: 'Europe/Zurich', start: '2031-04-27', end: '2031-05-03', total: row, direct: row, daily: [], roles: [],
+    models: [row], background: [], sources: [], agents: [],
+  },
+}
+const form = (name: string, icon: string, authorization = 'direct') => ({
+  version: 1, name, icon, kind: 'connector', description: name + ' for one account', authorization,
+  fields: [
+    { key: 'name', type: 'text', label: 'Label', required: true },
+    { key: 'point', type: 'text', label: 'Location', placeholder: '46.94,7.44', hint: 'Latitude and longitude' },
+    { key: 'apiKey', type: 'secret', label: 'Customer key', advanced: true },
+    { key: 'areas', type: 'list', label: 'Areas', advanced: true },
+    { key: 'alerts', type: 'toggle', label: 'Official warnings', defaultOn: true },
+  ],
+})
+const group = (name: string, icon: string, entries: object[]) => ({
+  form: form(name, icon), formRev: hex('b'), rev: 'r1', entries, ready: {}, static: false,
+})
+export const settings = {
+  chatId, timezone: 'Europe/Zurich', identity, attention, version: 5, connections: [],
+  notes: [memory.notes[1]],
+  morning: { id: id(51), topicId: chatId, title: 'Morning brief', rev: 1, at: '08:00', window: '1h', days: ['mon'], sections: ['today'], nextAt: '2031-05-04T06:00:00Z', morning: true },
+  groups: {
+    weather: group('Weather', 'weather', [{ id: 'home', name: 'Bern', point: '46.94,7.44', alerts: true }]),
+    sbb: group('SBB', 'sbb', []),
+  },
+}
+const tool = (name: string, mode: string, read = true) => ({ name, description: 'Fictional tool', read, mode, fingerprint: hex('c'), schema: null })
+export const gatewaySettings = {
+  accounts: [{
+    id: 'home.weather', name: 'Bern', service: 'weather', rev: 'g1', automation: true, poll: true,
+    tools: [tool('get_forecast', 'allow'), tool('get_warnings', 'ask')],
+    pollStatus: { reason: 'catch_up', failures: 2, nextCheck: '2031-05-03T09:15:00Z', lastSuccess: '2031-05-03T08:30:00Z' },
+  }],
+  reviews: [{
+    id: approval.id, card: {
+      version: 1, kind: 'email', title: 'Send email', effect: 'Sends one message from Studio', confirm: 'Send', reject: 'Don’t send',
+      fields: [{ label: 'To', value: 'lake.hotel@example.org' }, { label: 'Message', value: 'Is the garden room free on Friday?' }],
+    },
+    provider: 'Gmail', label: 'Studio', service: 'gmail', expires: approval.expires, state: 'pending',
+    query: { action: 'call_mcp_tool', tool: 'send_message', account: 'studio.gmail', arguments: '{"to":"lake.hotel@example.org"}' },
+  }],
+}
+const trip = {
+  origin: 'Bern', destination: 'Zürich HB', train: 'IC 61', platform: '7', departure: '2031-05-03T10:02:00Z',
+  arrival: '2031-05-03T10:58:00Z', transfers: 0, delayMinutes: 0,
+}
+export const travelProfiles = {
+  profiles: [{ id: 'commute.sbb', name: 'Commute', revision: 'j1', service: 'sbb', poll: true, origin: 'Bern', destination: 'Zürich HB' }],
+}
+export const travelResult = { ...travelProfiles, result: { source: 'transport.opendata.ch', checked: now, facts: [], trips: [trip] } }
+export const skills = {
+  personal: [], topics: {}, localUnavailable: false,
+  guides: [{ name: 'briefs', description: 'Daily brief', roles: ['pip'], body: 'Prepare a brief.', local: false }],
+}
+export const devices = [{ id: hex('d'), platform: 'macOS', created: '2031-04-01T08:00:00Z' }]
+export const enrollment = { create: false, hatched: true, passkey: '' }
+export const session = { session: 'fixture-session' }
+export const voice = { enabled: false }
+
+// Pairs each fixture with the contract definition it stands in for.
+export const checked: [string, unknown][] = [
+  ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['GatewaySettings', gatewaySettings],
+  ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices],
+  ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
+]

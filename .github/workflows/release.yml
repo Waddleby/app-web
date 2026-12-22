@@ -1,0 +1,59 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  publish:
+    if: github.repository == 'Waddleby/app-web' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ github.ref_name }}
+      RELEASE_SIGNERS: ${{ vars.RELEASE_SIGNERS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - name: Verify the signed tag
+        run: bash .github/ci/verify-release.sh
+      - name: Rebuild the bundle and compare it with the tagged files
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          bash .github/ci/bundle.sh --release
+      - name: Package
+        run: |
+          mkdir release
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="$(git show -s --format=%cI HEAD)" \
+            -cf - -C dist . -C .. LICENSE LICENSE.pdfjs NOTICE | gzip -n > "release/waddleby-web-$VERSION.tar.gz"
+          (cd release && sha256sum ./*.tar.gz > SHA256SUMS)
+      - name: Sign provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'release/*'
+          create-storage-record: false
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ $VERSION == *-* ]]; then flags+=(--prerelease); fi
+          contract=$(node -p "JSON.parse(require('fs').readFileSync('dist/contract.json')).version")
+          printf 'Client API %s. The backend picks this version up as `github.com/Waddleby/app-web %s`.\n' "$contract" "$VERSION" > notes.md
+          gh release create "$VERSION" --draft --verify-tag --title "Waddleby Web $VERSION" --generate-notes --notes-file notes.md "${flags[@]}" release/*
+          gh release edit "$VERSION" --verify-tag --draft=false

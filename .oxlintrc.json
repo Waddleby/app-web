@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "env": { "browser": true, "es2024": true },
+  "categories": { "correctness": "error" },
+  "rules": { "no-undef": "error", "no-restricted-globals": ["error", "name", "status", "event", "parent", "top", "length", "origin", "find"] },
+  "overrides": [
+    { "files": ["tools/**", "tests/**", "e2e/**", "*.config.ts"], "env": { "node": true } },
+    { "files": ["src/**/*.ts"], "rules": { "no-undef": "off" } }
+  ],
+  "ignorePatterns": ["dist", "src/api/contract.ts"]
+}

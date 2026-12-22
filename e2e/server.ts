@@ -1,0 +1,106 @@
+// Stands in for the Waddleby server. No credentials, network or real account.
+import { type Page, type WebSocketRoute, expect, test as base } from '@playwright/test'
+import * as data from './fixtures'
+
+type Json = Record<string, any>
+export type Call = { via: string; body: Json }
+
+export class Server {
+  calls: Call[] = []
+  // Method or "VERB /path" to a replacement reply, an Error to reject, or null to stay silent.
+  replies = new Map<string, unknown>()
+  sockets: WebSocketRoute[] = [] // Signed in and ready for frames.
+  socketOpen = true
+
+  #answer(name: string, body: Json): unknown {
+    this.calls.push({ via: name, body })
+    if (this.replies.has(name)) return this.replies.get(name)
+    switch (name) {
+      case 'chat.history': return body.scope === data.railTopic ? data.topicHistory : data.history
+      case 'plan.today': case 'GET /v1/chat/today': return data.plan
+      case 'document.get': return data.documentPage
+      case 'activity.list': case 'GET /v1/chat/activity': return data.activity
+      case 'chat.send': case 'work.change': case 'memory.change': return { ...data.history, messages: [] }
+      case 'GET /v1/settings/login': return data.enrollment
+      case 'POST /v1/settings/login': return data.session
+      case 'GET /v1/settings': return data.settings
+      case 'POST /v1/settings': case 'POST /v1/settings/devices': return undefined
+      case 'GET /v1/settings/gateway': return data.gatewaySettings
+      case 'POST /v1/settings/gateway': return { state: 'saved' }
+      case 'POST /v1/settings/journeys': return body.action === 'profiles' ? data.travelProfiles : data.travelResult
+      case 'GET /v1/settings/skills': return data.skills
+      case 'GET /v1/settings/devices': return data.devices
+      case 'GET /v1/settings/setup': return { stage: 'complete' }
+      case 'GET /v1/chat/voice': return data.voice
+      case 'GET /v1/chat/usage': return data.usage
+      case 'GET /v1/chat': return data.history
+      case 'POST /v1/chat': return { ...data.history, messages: [] }
+    }
+    throw Error('Unexpected request ' + name)
+  }
+
+  sent(name: string) { return this.calls.filter((c) => c.via === name).map((c) => c.body) }
+  async changed() {
+    await expect.poll(() => this.sockets.length).toBeGreaterThan(0)
+    const before = this.sent('chat.history').length
+    for (const s of this.sockets) s.send('changed')
+    await expect.poll(() => this.sent('chat.history').length).toBeGreaterThan(before)
+  }
+  drop() { this.socketOpen = false; for (const s of this.sockets.splice(0)) s.close({ code: 1011 }) }
+
+  async attach(page: Page) {
+    await page.route('**/v1/**', async (route) => {
+      const request = route.request(), url = new URL(request.url())
+      const reply = this.#answer(`${request.method()} ${url.pathname}`, request.postDataJSON() ?? {})
+      if (reply === null) return
+      if (reply instanceof Error) return route.fulfill({ status: Number(reply.message) || 500, json: { error: 'fixture' } })
+      return reply === undefined ? route.fulfill({ status: 204 }) : route.fulfill({ json: reply })
+    })
+    await page.route('**/avatar/*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
+    await page.routeWebSocket('**/v1/chat/socket', (socket) => {
+      if (!this.socketOpen) return void socket.close({ code: 1011 })
+      socket.onMessage((raw) => {
+        if (raw === data.session.session) {
+          this.sockets.push(socket)
+          return socket.send('ready')
+        }
+        const { id, method, params } = JSON.parse(String(raw))
+        const reply = this.#answer(method, params)
+        if (reply === null) return
+        socket.send(JSON.stringify(reply instanceof Error ? { id, error: reply.message } : { id, result: reply }))
+      })
+    })
+  }
+}
+
+export const test = base.extend<{ server: Server; open: (hash?: string) => Promise<void>; look: (name: string) => Promise<void> }>({
+  server: [async ({ page }, use) => {
+    const server = new Server()
+    await page.clock.install({ time: new Date(data.now) })
+    await server.attach(page)
+    const problems: string[] = []
+    page.on('pageerror', (error) => problems.push(error.message))
+    page.on('console', (m) => {
+      // Playwright's own probes are refused by the scriptless app frame.
+      if (m.type() === 'error' && !/Failed to load resource|WebSocket|frame is sandboxed/.test(m.text())) problems.push(m.text())
+    })
+    await use(server)
+    expect(problems, 'uncaught errors in the page').toEqual([])
+  }, { auto: true }],
+  open: async ({ page, server }, use) => {
+    await use(async (hash = '') => {
+      await page.goto('/' + hash)
+      await page.getByLabel('Password', { exact: true }).fill('fixture password')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.locator('#workspace')).toBeVisible()
+      expect(server.sent('POST /v1/settings/login')).toEqual([{ password: 'fixture password', bootstrap: '' }])
+    })
+  },
+  look: async ({ page }, use) => {
+    await use(async (name) => {
+      await page.mouse.move(0, 0)
+      await expect(page).toHaveScreenshot(name + '.png')
+    })
+  },
+})
+export { expect }
