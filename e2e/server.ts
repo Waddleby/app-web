@@ -94,6 +94,9 @@ export const test = base.extend<{ server: Server; open: (hash?: string) => Promi
       await page.getByRole('button', { name: 'Sign in' }).click()
       await expect(page.locator('#workspace')).toBeVisible()
       expect(server.sent('POST /v1/settings/login')).toEqual([{ password: 'fixture password', bootstrap: '' }])
+      // The first refresh over the socket redraws the page. Let it finish before acting.
+      await expect.poll(() => server.sent('chat.history').length).toBeGreaterThan(0)
+      await page.evaluate(() => new Promise(requestAnimationFrame))
     })
   },
   look: async ({ page }, use) => {
