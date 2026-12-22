@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.3.0'
+export const contractVersion = '1.4.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -2860,13 +2860,11 @@ export interface AppCatalog {
   }[]
 }
 export interface Activity {
-  backgroundLimit: number
   backgroundRuns: number
   calls: Calls
   comparison?: BookingComparison
-  connectorLimit: number
+  connectorChecks: boolean
   connectorRuns: number
-  dailyUpdates: number
   day: string
   directEvents: number
   findings: number
@@ -2877,8 +2875,8 @@ export interface Activity {
   receivedEvents: number
   reported: number
   routing: StageStats
-  scheduleLimit: number
   scheduleRuns: number
+  scheduledAI: boolean
   screenedOut: number
   sources: SourceHealth[]
   timeZone: string

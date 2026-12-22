@@ -116,8 +116,8 @@ export const activity = {
   activity: {
     day: '2031-05-03', timeZone: 'Europe/Zurich', routing: stage, investigations: stage, findings: 0, sources: [], calls,
     receivedEvents: 4, screenedOut: 3, directEvents: 1, reported: 1, quiet: false, waitingInputs: 0, pendingWakes: 0,
-    triageTokens: 300, scheduleRuns: 1, scheduleLimit: 20, connectorRuns: 4, connectorLimit: 40, backgroundRuns: 2,
-    backgroundLimit: 20, dailyUpdates: 5, updatesUsed: 1, tokens: 42100,
+    triageTokens: 300, scheduleRuns: 1, scheduledAI: true, connectorRuns: 4, connectorChecks: true, backgroundRuns: 2,
+    updatesUsed: 1, tokens: 42100,
     items: [{ id: id(90), topicId: chatId, kind: 'research', state: 'completed', startedAt: '2031-05-03T07:00:00Z' }],
   },
 }
