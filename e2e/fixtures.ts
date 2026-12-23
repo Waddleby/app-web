@@ -65,8 +65,11 @@ const memory = {
   }],
 }
 const base = { chatId, mode: 'codex', more: false }
+const capabilities = {
+  contract: '1.5.0', features: ['sideQuestions'], presentations: { ask_feedback: 1 }, feedbackModes: ['text'], decisionActions: ['answer'],
+}
 export const history = {
-  ...base, memory, workspace, approvals: [approval],
+  ...base, memory, workspace, capabilities, approvals: [approval],
   messages: [{
     id: id(20), seq: 40, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:00:00Z',
     body: 'Can you check the trains to Bern on Friday?',
@@ -82,7 +85,7 @@ export const history = {
   }],
 }
 export const topicHistory = {
-  ...base, workspace, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
+  ...base, workspace, capabilities, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
 }
 export const plan = {
   ...base, messages: [],

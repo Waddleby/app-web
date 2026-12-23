@@ -15,6 +15,8 @@ export class Server {
   #answer(name: string, body: Json): unknown {
     this.calls.push({ via: name, body })
     if (this.replies.has(name)) return this.replies.get(name)
+    const side = /^(\w+) \/v1\/chat\/side\/([0-9a-f-]{36})(\/keep)?$/.exec(name)
+    if (side) return this.#side(side[1]!, side[2]!, !!side[3], body)
     switch (name) {
       case 'chat.history': return body.scope === data.railTopic ? data.topicHistory : data.history
       case 'plan.today': case 'GET /v1/chat/today': return data.plan
@@ -38,6 +40,18 @@ export class Server {
       case 'POST /v1/chat': return { ...data.history, messages: [] }
     }
     throw Error('Unexpected request ' + name)
+  }
+
+  // An answer takes one read to arrive. A deleted panel is empty.
+  asides = new Map<string, Json[]>()
+  sideAnswer: { state: string; answer?: string } = { state: 'done', answer: 'Platform **7**, as before.' }
+  #side(verb: string, panel: string, keep: boolean, body: Json): unknown {
+    const questions = this.asides.get(panel) ?? []
+    if (verb === 'DELETE') return void this.asides.delete(panel)
+    if (keep) questions.find((q) => q.id === body.id)!.kept = true
+    else if (verb === 'POST') this.asides.set(panel, [...questions, { id: body.id, body: body.body, state: 'queued' }])
+    else for (const q of questions) if (q.state === 'queued') Object.assign(q, this.sideAnswer)
+    return { panel, questions: structuredClone(this.asides.get(panel) ?? []) }
   }
 
   sent(name: string) { return this.calls.filter((c) => c.via === name).map((c) => c.body) }

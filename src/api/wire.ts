@@ -51,6 +51,13 @@ export async function http<P extends string, B extends object | undefined = unde
   return result
 }
 
+/** Deletes temporary data on the way out. It expires on the server if this never arrives. */
+export function forget(path: string) {
+  fetch('/v1/chat' + path, {
+    method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + ownerSession(), 'X-Waddleby-Contract': 'v1' },
+  }).catch(() => {})
+}
+
 export interface Progress { replyTo?: string; phase?: string }
 interface Pending { resolve(value: any): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout> }
 export interface Socket {
