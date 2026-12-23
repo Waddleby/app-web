@@ -42,7 +42,7 @@ export async function documentView(doc: Pick<Document, 'id'>, rev?: number) {
       act(d.appAlerts?'Turn off alerts':'Enable app alerts',()=>change(d.appAlerts?'silent':'notify')))
     bar.append(act('Open with chat',()=>{
       closeInspector()
-      if (store.section==='chat' && (store.topic||store.page.chatId)===d.topicId) {
+      if ((store.topic||store.page.chatId)===d.topicId) {
         dialog.close()
         dockApp(d)
       } else {

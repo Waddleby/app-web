@@ -3,7 +3,6 @@ import { list } from '../ui/format'
 import { icon } from '../ui/icons'
 import { documentView } from './documents'
 import { fileRow } from './files'
-import { content } from './layout'
 import { act, div, item } from './parts'
 import { store } from './store'
 import { topicName } from './topics'
@@ -12,7 +11,7 @@ const types = ['Docs', 'Slides', 'Data', 'Images', 'Files', 'Apps']
 let kind = '',
   query = '',
   alpha = false
-export function artifacts() {
+export function artifacts(content) {
   const bar = div('art-bar'),
     search = el('input')
   search.type = 'search'
@@ -22,7 +21,7 @@ export function artifacts() {
   search.setAttribute('aria-label', search.placeholder)
   const order = act(alpha ? 'Name ↑' : 'Recent ↓', () => {
     alpha = !alpha
-    artifacts()
+    artifacts(content)
   })
   bar.append(search, order)
   const grid = div('categories'),
@@ -72,7 +71,7 @@ export function artifacts() {
   for (const [i, label] of types.entries()) {
     const card = act('', () => {
       kind = kind === label ? '' : label
-      artifacts()
+      artifacts(content)
     })
     card.append(icon(['memory', 'artifacts', 'apps', 'activity', 'clip', 'apps'][i]), el('strong', '', label))
     card.setAttribute('aria-pressed', kind === label)

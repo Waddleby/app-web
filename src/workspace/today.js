@@ -4,7 +4,6 @@ import { $, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
-import { content } from './layout'
 import { act, div, empty, item, show } from './parts'
 import { ask, pending } from './requests'
 import { reviewRoutine, scheduleView } from './schedules'
@@ -39,7 +38,7 @@ export function briefAction(parent, brief, row, task, promise) {
     if (store.topic === destination) { composer(); $('#compose-text').focus() }
   }, 'inline-link'))
 }
-export function today() {
+export function today(content) {
   const day = store.page.today
   const banner = div('day-title')
   banner.append(
@@ -170,7 +169,7 @@ export function today() {
   section('Suggested routines',list(store.ws.routineIdeas),idea=>item(content,idea.detail,pretty(idea.cadence)+' · Review',()=>reviewRoutine(idea)))
   section('Scheduled',visible.filter(v => v.group === 'pip'),focus)
   section('Can wait',visible.filter(v => v.group === 'later'),focus)
-  if (!count) empty('You’re caught up', 'Meetings, questions and upcoming tasks will appear here.')
+  if (!count) empty('You’re caught up', 'Meetings, questions and upcoming tasks will appear here.', content, 'today')
   for (const snooze of list(store.ws.snoozes)) {
     const r = store.ws.requests.find((r) => r.id === snooze.target)
     item(content, r?.proposal.detail || 'Snoozed item', when(snooze.until)).append(

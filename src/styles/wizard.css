@@ -3,7 +3,7 @@ body:has(#setup.setup-chat:not([hidden])) {overflow:hidden}
 body:has(#setup.setup-chat:not([hidden])) > header {display:none}
 body:has(#setup.setup-chat:not([hidden])) > main {padding:0;width:100%;max-width:none}
 #setup.setup-chat {
-  --accent:#1479ef;
+  --accent:var(--pine);
   --selected:color-mix(in srgb,var(--blue) 9%,var(--bg));
   height:100dvh;
   margin:0;
@@ -12,7 +12,7 @@ body:has(#setup.setup-chat:not([hidden])) > main {padding:0;width:100%;max-width
 }
 .setup-chat .room {height:100%;gap:0}
 .setup-chat .room-head {padding-block:6px;flex:none}
-.setup-chat .room-title h1 {max-height:none;flex-direction:column;gap:4px;font-size:14px}
+.setup-chat .room-title h1 {display:grid;justify-items:center;gap:4px;font:650 16px/1.25 'Sofia Sans',sans-serif}
 .setup-chat .room-head .room-tools button {font-size:14px}
 .setup-chat .bubble {text-align:left;overflow-wrap:anywhere;min-height:0;font-weight:400}
 .setup-chat .bubble:focus:not(:focus-visible) {outline:none}
@@ -22,7 +22,7 @@ body:has(#setup.setup-chat:not([hidden])) > main {padding:0;width:100%;max-width
 .setup-chat .responses {display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .setup-chat .compose {min-width:0;flex:1;padding-left:14px}
 .setup-chat .compose-text {min-width:0;flex:1}
-.setup-chat .responses > .primary {border-radius:24px;padding:9px 18px;background:#1965d2;color:white}
+.setup-chat .responses > .primary {border-radius:24px;padding:9px 18px}
 .setup-chat .skip {padding-inline:8px}
 .setup-chat .room-foot .error {margin-bottom:8px}
 .setup-chat .answer:disabled {opacity:1}
@@ -201,7 +201,7 @@ body:has(#setup.setup-chat:not([hidden])) > main {padding:0;width:100%;max-width
 }
 .nest h1 {
   font:
-    640 clamp(24px, 5vw, 30px)/1.2 -apple-system,
+    640 clamp(24px, 5vw, 30px)/1.2 'Sofia Sans', -apple-system,
     BlinkMacSystemFont,
     sans-serif;
   letter-spacing: -0.9px;
@@ -231,8 +231,8 @@ body:has(#setup.setup-chat:not([hidden])) > main {padding:0;width:100%;max-width
   padding: 0;
   font-size: 24px;
   border-radius: 50%;
-  background: #1965d2;
-  color: #fff;
+  color: var(--panel);
+  background: var(--pine);
 }
 .hatching {
   width: min(260px, 68vw, 38dvh);
@@ -328,7 +328,7 @@ body:has(#setup.setup-chat:not([hidden])) > main {padding:0;width:100%;max-width
       --radius-bubble: 14px;
       --radius-pill: 999px;
 
-      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: 'Sofia Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
     .egg-badge {

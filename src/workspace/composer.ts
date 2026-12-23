@@ -5,7 +5,7 @@ import { notice } from '../ui/dialog'
 import { $, el, reason } from '../ui/dom'
 import { uuid } from '../ui/format'
 import { icon } from '../ui/icons'
-import { foot, root, scroller } from './layout'
+import { foot, phone, root, scroller } from './layout'
 import { act, div, symbol } from './parts'
 import { drafts, store } from './store'
 import { draw, reload, work } from './sync'
@@ -46,7 +46,7 @@ export function composer() {
       }),
     )
   }
-  const { input, send } = chatComposer(el, form, 'Message ' + store.ws.identity.name)
+  const { input, send } = chatComposer(el, form, 'Message ' + store.ws.identity.name + (thread && !phone.matches ? ' about ' + thread.title : ''))
   input.value = d.text
   input.id = 'compose-text'
   const pick = el('input')
@@ -81,16 +81,19 @@ export function composer() {
   }
   const sync = () => {
     d.text = input.value
-    send.disabled = !!d.sending || (!d.text.trim() && !d.file)
+    const nothing = !d.text.trim() && !d.file
+    send.hidden = nothing
+    send.disabled = !!d.sending || nothing
     input.disabled = !!d.sending
   }
   input.oninput = sync
   sync()
+  const box = div('compose-field')
+  box.append(input, send)
   form.append(
     pick,
-    symbol('clip', 'Attach a file', () => pick.click()),
-    input,
-    send,
+    symbol('plus', 'Attach a file', () => pick.click()),
+    box,
   )
   foot.append(tray, form)
   form.onsubmit = async (e) => {
@@ -125,14 +128,14 @@ export function composer() {
       await store.api.request('chat.send', { ...snapshot, commandId }, '', true)
       if (d.url) URL.revokeObjectURL(d.url)
       drafts.delete(key)
-      if (!root.hidden && store.section === 'chat' && key === store.topic) {
+      if (!root.hidden && key === store.topic) {
         composer()
         document.getElementById('compose-text')?.focus()
         await reload(true)
       }
     } catch (err) {
       d.sending = false
-      if (store.page && store.section === 'chat' && key === store.topic) draw()
+      if (store.page && key === store.topic) draw()
       sync()
       send.replaceChildren(icon('send'))
       notice(reason(err))

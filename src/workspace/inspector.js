@@ -5,7 +5,8 @@ import { list, pretty, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { documentView } from './documents'
 import { fileRow } from './files'
-import { compact, inspector, room, root, shade, sidebar, toolbar } from './layout'
+import { details, renderHeader } from './header'
+import { compact, inspector, room, root, shade, sidebar } from './layout'
 import { learning, notes } from './memory'
 import { act, disclosure, div, entry, item, show, symbol } from './parts'
 import { birdState } from './presence'
@@ -39,7 +40,8 @@ export function closeInspector() {
   if (call) {
     call.setAttribute('aria-expanded', 'false')
     call.focus({ preventScroll: true })
-  } else toolbar.querySelector('[aria-label="Conversation details"]')?.focus()
+  } else details.focus({ preventScroll: true })
+  renderHeader()
 }
 export function inspect() {
   if (!inspector.hidden) {
@@ -49,6 +51,7 @@ export function inspect() {
   inspector.hidden = false
   positionInspector()
   renderInspector()
+  renderHeader()
   inspector.querySelector('button').focus()
 }
 let tab = 'Tasks'
@@ -139,7 +142,7 @@ export function renderInspector() {
     const requests = scoped(pending())
     if (requests.length) heading('Needs you')
     for (const r of requests)
-      item(panel, r.prompt || r.proposal?.tool || 'Review request', 'Waiting for input', () =>
+      item(panel, r.presentation?.prompt || r.proposal?.detail || 'Review request', 'Waiting for input', () =>
         requestView(r),
       )
     const promises = scoped(store.ws.commitments).filter(c => ['waiting','due'].includes(c.state))
