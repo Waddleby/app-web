@@ -31,7 +31,12 @@ export interface Routes {
   'POST /v1/settings/meet': { body: MeetQuery; result: MeetResult }
   'GET /v1/settings/setup': { body: undefined; result: SetupProgress }
   'POST /v1/chat/calls': { body: CallRecord; result: CallReceipt }
-  'GET /v1/chat/calls/{id}': { body: undefined; result: CallRecord }
+  'GET /v1/chat/calls/{id}': { body: undefined; result: CallTranscript }
+  'POST /v1/chat/calls/{id}/pictures': { body: PictureUpload; result: PictureReceipt }
+  'GET /v1/chat/calls/{id}/pictures': { body: undefined; result: CallPictures }
+  'DELETE /v1/chat/calls/{id}/pictures': { body: undefined; result: CallReceipt }
+  'GET /v1/chat/calls/{id}/pictures/{picture}': { body: undefined; result: PictureData }
+  'DELETE /v1/chat/calls/{id}/pictures/{picture}': { body: undefined; result: CallReceipt }
   'POST /v1/settings/passkey/login': { body: undefined; result: PasskeyChallenge }
   'POST /v1/settings/passkey/verify': { body: WebCredential; result: SettingsSession }
   'POST /v1/settings/passkey/register': { body: undefined; result: PasskeyChallenge }
@@ -56,6 +61,10 @@ export interface Routes {
   'GET /v1/chat': { body: undefined; result: HistoryPage }
   'POST /v1/chat': { body: Send; result: SendPage }
   'POST /v1/chat/work': { body: WorkChange; result: WorkPage }
+  'GET /v1/chat/side/{panel}': { body: undefined; result: SidePanel }
+  'POST /v1/chat/side/{panel}': { body: SideAsk; result: SidePanel }
+  'DELETE /v1/chat/side/{panel}': { body: undefined; result: null }
+  'POST /v1/chat/side/{panel}/keep': { body: SideKeep; result: SidePanel }
   'POST /v1/chat/memory': { body: MemoryChange; result: MemoryPage }
   'GET /v1/chat/today': { body: undefined; result: TodayPage }
   'GET /v1/chat/decisions': { body: undefined; result: DecisionsPage }
@@ -79,6 +88,10 @@ export interface Routes {
 }
 
 export type ReviewAction = SingleReview | ReviewBatch
+/**
+ * Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still.
+ */
+export type PictureReason = 'handoff' | 'asked' | 'spoken' | 'scene'
 export type GatewayEdit =
   | ReviewBatch
   | {
@@ -356,12 +369,17 @@ export interface Contract {
   PeopleEdit?: PeopleEdit
   MeetQuery?: MeetQuery
   CallRecord?: CallRecord
+  CallPictureInput?: CallPictureInput
+  PictureReason?: PictureReason
+  PictureUpload?: PictureUpload
   GatewayEdit?: GatewayEdit
   SetupPlan?: SetupPlan
   WebCredential?: WebCredential
   ChangePassword?: ChangePassword
   SettingsLogin?: SettingsLogin
   SettingsEdit?: SettingsEdit
+  SideAsk?: SideAsk
+  SideKeep?: SideKeep
   PasskeyRevocation?: PasskeyRevocation
   DeviceAction?: DeviceAction
   PairDevice?: PairDevice
@@ -536,6 +554,7 @@ export interface Contract {
   SkillLibrary?: SkillLibrary
   SettingsPanel?: SettingsPanel
   SettingsSession?: SettingsSession
+  SidePanel?: SidePanel
   PasskeyList?: PasskeyList
   PasskeyChallenge?: PasskeyChallenge
   MeetResult?: MeetResult
@@ -585,6 +604,11 @@ export interface Contract {
   Quote?: Quote
   Panel?: Panel
   CallReceipt?: CallReceipt
+  CallPicture?: CallPicture
+  CallPictures?: CallPictures
+  PictureReceipt?: PictureReceipt
+  PictureData?: PictureData
+  CallTranscript?: CallTranscript
   CallInfo?: CallInfo
   Message?: Message
   MessageBrief?: MessageBrief
@@ -790,6 +814,34 @@ export interface CallRecord {
     startMs: number
     text: string
   }[]
+  /**
+   * Time the caller shared video.
+   */
+  videoSeconds?: number
+  /**
+   * Every picture kept from the call. The server drops an uploaded picture that is missing here.
+   */
+  pictures?: CallPictureInput[]
+}
+export interface CallPictureInput {
+  id: string
+  startMs: number
+  reason: PictureReason
+}
+export interface PictureUpload {
+  id: string
+  chatId: string
+  topicId?: string
+  startMs: number
+  reason: PictureReason
+  /**
+   * What was said around that moment, at most 2048 UTF-8 bytes. Used once for the description and then removed.
+   */
+  said?: string
+  /**
+   * JPEG of at most 384 KiB and 2048 pixels on each side.
+   */
+  data: string
 }
 export interface SetupPlan {
   priority?: string
@@ -898,6 +950,14 @@ export interface DoUndoAdaptation {
   commandId: Identifier
   action: 'undo_adaptation'
   target: Identifier
+}
+export interface SideAsk {
+  id: Identifier
+  topicId?: Identifier
+  body: string
+}
+export interface SideKeep {
+  id: Identifier
 }
 export interface PasskeyRevocation {
   id: string
@@ -1031,7 +1091,7 @@ export interface Attachment {
  */
 export interface Send {
   /**
-   * Run delegated speech on the background reasoning profile with normal owner permissions.
+   * Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file.
    */
   voiceRequest?: boolean
   quoteId?: Identifier
@@ -1046,7 +1106,7 @@ export interface Send {
  */
 export interface SocketSend {
   /**
-   * Run delegated speech on the background reasoning profile with normal owner permissions.
+   * Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file.
    */
   voiceRequest?: boolean
   quoteId?: Identifier
@@ -1134,7 +1194,7 @@ export interface VoicePreview {
   }
 }
 /**
- * A single WebRTC offer. Entire request is limited to 65,536 bytes.
+ * A single WebRTC offer with audio, a data channel and optionally one send-only H.264 video track. Entire request is limited to 65,536 bytes.
  */
 export interface VoiceOffer {
   chatId: Identifier
@@ -2756,6 +2816,10 @@ export interface Note {
   sourceTopic?: string
 }
 export interface Connection {
+  /**
+   * Account address, if the provider has reported it. Display it to tell accounts apart.
+   */
+  address?: string
   actions?: {
     [k: string]: string | undefined
   }
@@ -2793,6 +2857,16 @@ export interface BriefPlan {
 }
 export interface SettingsSession {
   session: string
+}
+export interface SidePanel {
+  panel: Identifier
+  questions: {
+    id: Identifier
+    body: string
+    answer?: string
+    state: 'queued' | 'running' | 'done' | 'failed'
+    kept?: boolean
+  }[]
 }
 export interface PasskeyChallenge {
   id: string
@@ -3032,6 +3106,10 @@ export interface Request {
    */
   digest?: string
   evidence?: string
+  /**
+   * Deadline of a pending connector write. The server refuses both decisions after it.
+   */
+  expiresAt?: string
   id: string
   messageId: string
   observed?: string
@@ -3427,6 +3505,7 @@ export interface Message {
   topicLinks?: string[]
 }
 export interface CallInfo {
+  videoSeconds?: number
   seconds: number
   summary: string
   summarized: boolean
@@ -4349,7 +4428,57 @@ export interface Proposal1 {
 export interface CallReceipt {
   id: string
 }
+export interface CallPicture {
+  id: string
+  startMs: number
+  reason: string
+  /**
+   * expected until the upload arrives, stored until it is described, then described or undescribed. Show an unknown state as a picture without a description.
+   */
+  state: string
+  bytes?: number
+  description?: string
+}
+export interface CallPictures {
+  pictures: CallPicture[]
+  /**
+   * Descriptions so far. Each fits one session.thinking.append.
+   */
+  notes: string[]
+}
+export interface PictureReceipt {
+  id: string
+  /**
+   * deleted means the server will not store this picture again.
+   */
+  state: string
+}
+export interface PictureData {
+  id: string
+  data: string
+}
+export interface CallTranscript {
+  id: string
+  chatId: string
+  topicId?: string
+  seconds: number
+  videoSeconds?: number
+  turns: {
+    owner: boolean
+    startMs: number
+    text: string
+  }[]
+  pictures?: CallPicture[]
+}
 export interface VoiceStatus {
+  /**
+   * Published provider prices per minute. Video is added to voice while the caller shares it.
+   */
+  rates?: {
+    currency: string
+    voice: number
+    video: number
+  }
   samples?: string[]
   enabled: boolean
   revision?: number

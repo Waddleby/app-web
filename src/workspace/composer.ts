@@ -7,6 +7,7 @@ import { uuid } from '../ui/format'
 import { icon } from '../ui/icons'
 import { foot, phone, root, scroller } from './layout'
 import { act, div, symbol } from './parts'
+import { askAside, sideQuestion, sideSupported } from './side'
 import { drafts, store } from './store'
 import { draw, reload, work } from './sync'
 import { draft } from './topics'
@@ -93,12 +94,21 @@ export function composer() {
   form.append(
     pick,
     symbol('plus', 'Attach a file', () => pick.click()),
+    ...(sideSupported() ? [symbol('aside', 'Ask on the side', () => askAside())] : []),
     box,
   )
   foot.append(tray, form)
   form.onsubmit = async (e) => {
     e.preventDefault()
     if (send.disabled || d.sending) return
+    const aside = sideQuestion(d.text)
+    if (aside !== null) {
+      if (!sideSupported()) return notice('Side questions need a newer server.')
+      if (d.file || d.quote) return notice('A side question can’t include a file or a quoted message.')
+      drafts.delete(key)
+      composer()
+      return askAside(aside)
+    }
     const snapshot: Omit<SocketSend, 'commandId'> = {
       chatId: store.page.chatId,
       mode: store.page.mode,
