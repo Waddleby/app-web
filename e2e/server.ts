@@ -24,12 +24,13 @@ export class Server {
       case 'GET /v1/settings/login': return data.enrollment
       case 'POST /v1/settings/login': return data.session
       case 'GET /v1/settings': return data.settings
-      case 'POST /v1/settings': case 'POST /v1/settings/devices': return undefined
+      case 'POST /v1/settings': case 'POST /v1/settings/devices': case 'POST /v1/settings/passkey/revoke': return undefined
       case 'GET /v1/settings/gateway': return data.gatewaySettings
       case 'POST /v1/settings/gateway': return { state: 'saved' }
       case 'POST /v1/settings/journeys': return body.action === 'profiles' ? data.travelProfiles : data.travelResult
       case 'GET /v1/settings/skills': return data.skills
       case 'GET /v1/settings/devices': return data.devices
+      case 'GET /v1/settings/passkeys': return data.passkeys
       case 'GET /v1/settings/setup': return { stage: 'complete' }
       case 'GET /v1/chat/voice': return data.voice
       case 'GET /v1/chat/usage': return data.usage

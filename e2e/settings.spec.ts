@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings } from './fixtures'
+import { chatId, gatewaySettings, passkeys } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -17,6 +17,19 @@ test('settings search narrows the sections', async ({ page, open }) => {
   await expect(page.locator('.settings-tab')).toHaveText(['Security'])
   await page.getByLabel('Close settings').click()
   await expect(page).toHaveURL(/#chat$/)
+})
+
+test('one passkey can be removed', async ({ page, server, open }) => {
+  await open('#settings/security')
+  await expect(page.locator('.device-line')).toHaveText([/iCloud Keychain.*Added 1 April 2031/, /^PasskeyRemove$/])
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('button', { name: 'Remove iCloud Keychain' }).click()
+  expect(server.sent('POST /v1/settings/passkey/revoke')).toEqual([])
+  page.once('dialog', (d) => d.accept())
+  server.replies.set('GET /v1/settings/passkeys', passkeys.slice(1))
+  await page.getByRole('button', { name: 'Remove iCloud Keychain' }).click()
+  await expect(page.locator('.device-line')).toHaveCount(1)
+  expect(server.sent('POST /v1/settings/passkey/revoke')).toEqual([{ id: passkeys[0]!.id }])
 })
 
 test('a connector form sends typed values and keeps saved secrets', async ({ page, server, open, look }) => {

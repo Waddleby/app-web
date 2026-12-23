@@ -179,6 +179,10 @@ export const skills = {
   guides: [{ name: 'briefs', description: 'Daily brief', roles: ['pip'], body: 'Prepare a brief.', local: false }],
 }
 export const devices = [{ id: hex('d'), platform: 'macOS', created: '2031-04-01T08:00:00Z' }]
+export const passkeys = [
+  { id: hex('a'), name: 'iCloud Keychain', added: '2031-04-01T08:00:00Z' },
+  { id: hex('b'), name: 'Passkey' },
+]
 export const enrollment = { create: false, hatched: true, passkey: '' }
 export const session = { session: 'fixture-session' }
 export const voice = { enabled: false }
@@ -187,6 +191,6 @@ export const voice = { enabled: false }
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
   ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['GatewaySettings', gatewaySettings],
-  ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices],
+  ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]

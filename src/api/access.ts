@@ -12,6 +12,10 @@ const failures: Record<string, Record<number, string>> = {
     429: 'Wait a minute before trying again.',
     0: 'Couldn’t change your password. Try again.',
   },
+  '/passkey/register': {
+    409: 'You can keep up to 8 passkeys. Remove one first.',
+    0: 'Couldn’t add a passkey. Check that you opened Waddleby at its HTTPS address.',
+  },
   '/journeys': {
     403: 'Allow this read in connector permissions.',
     409: 'This profile changed. Reopen Places & Travel.',

@@ -874,6 +874,7 @@ dialog:has(.permissions) { width:min(730px,calc(100% - 24px)); }
 .preference-form .error:empty{display:none}
 #settings #plugin-actions {display:flex}
 .devices-list{margin-bottom:14px}
+.device-line + p{margin-top:12px}
 #settings .settings-index .search {flex:0 0 auto}
 @media(max-width:680px) {
   .pref-line {grid-template-columns:1fr;gap:6px;border:0;padding:7px 0}
