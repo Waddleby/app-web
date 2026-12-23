@@ -19,7 +19,6 @@ export const syncStatus = el('small', 'sync')
 titleBox.append(syncStatus)
 root.append(sidebar, room, pane, stage)
 export const inspector = el('aside', 'conversation-inspector')
-inspector.id = 'transcriptPanel'
 inspector.setAttribute('aria-label', 'Conversation details')
 inspector.hidden = true
 export const shade = el('button', 'inspector-shade')

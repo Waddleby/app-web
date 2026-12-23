@@ -32,6 +32,7 @@ export function showPanes() {
   scroller.inert = whole || (phone.matches && (store.sidebar || !!store.pane || !!store.stage))
   foot.inert = whole
   renderHeader()
+  store.voice?.redraw()
 }
 export function openSidebar() {
   if (!wide.matches && !closeStage()) return

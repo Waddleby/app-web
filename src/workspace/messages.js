@@ -3,12 +3,11 @@ import { companion } from '../ui/bird'
 import { chatBubble } from '../ui/chat'
 import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
-import { duration, list, pretty, when } from '../ui/format'
+import { duration, list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
 import { documentView } from './documents'
 import { fileRow } from './files'
-import { closeInspector } from './inspector'
 import { content, scroller } from './layout'
 import { notes } from './memory'
 import { act, div, item, show, words } from './parts'
@@ -21,7 +20,7 @@ import { commitmentLabel, commitmentView, taskView } from './tasks'
 import { briefAction } from './today'
 import { draft, goto, topicName } from './topics'
 import { messageMenu, messageTrace } from './trace'
-import { transcript } from './transcript'
+import { callEntry } from './transcript'
 import { saveCall, sendVoice } from './voice'
 
 function message(m, receipt) {
@@ -29,15 +28,8 @@ function message(m, receipt) {
   const { box, bubble } = chatBubble(el, mine)
   box.id = 'message-' + m.id
   if (m.call) {
-    const card = $('#call-card').content.firstElementChild.cloneNode(true)
-    card.querySelector('.call-entry-meta').textContent = duration(m.call.seconds) + ' · Call ended'
-    card.querySelector('.call-entry-recap').textContent = m.call.summary
-    card.setAttribute('aria-expanded', String(store.openCall === m.id))
-    card.onclick = () => store.openCall === m.id ? closeInspector() : transcript(m)
-    const stamp = el('time', '', new Date(m.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))
-    stamp.dateTime = m.createdAt
-    stamp.title = when(m.createdAt)
-    box.append(card, stamp)
+    box.classList.remove('mine')
+    box.append(callEntry(m))
     return box
   }
   if (m.quote)

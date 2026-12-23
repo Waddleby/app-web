@@ -16,10 +16,16 @@ export interface Draft {
 /** A list beside the conversation. */
 export type List = 'today' | 'tasks' | 'artifacts'
 /** What the owner chose to keep open on this device. */
-interface Kept { sidebar: boolean; pane: List | '' }
+interface Kept { sidebar: boolean; pane: List | ''; captions: boolean }
 export interface VoiceCall {
+  /** The conversation it was started in. It keeps running while another one is open. */
+  topic: string
   end(): void
-  sync(page: OpenPage): void
+  /** Hands a finished reply from the call's own conversation to the voice. */
+  sync(page: Pick<Page, 'chatId' | 'messages'>): void
+  /** A spoken request has no reply yet. */
+  waiting(): boolean
+  redraw(): void
   speaking?: boolean
 }
 
@@ -31,12 +37,12 @@ export const store = {
   page: null as unknown as OpenPage,
   ws: null as unknown as OpenWorkspace,
   owner: null as unknown as SettingsPanel,
-  todayProblem: '', topic: '', pane: '' as List | '', sidebar: false, kept: { sidebar: false, pane: '' } as Kept,
+  todayProblem: '', topic: '', pane: '' as List | '', sidebar: false, kept: { sidebar: false, pane: '', captions: false } as Kept,
   generation: 0, older: [] as Message[], more: false,
   online: false, refreshTimer: undefined as ReturnType<typeof setTimeout> | undefined, lastDayCheck: 0,
   voice: null as VoiceCall | null, voiceAvailable: false,
   debug: false,
-  stage: null as Piece | null, openCall: '', preference: null as string | null,
+  stage: null as Piece | null, preference: null as string | null,
 }
 try {
   store.debug = localStorage.getItem('waddleby.debugMessages') === 'true'
@@ -45,6 +51,7 @@ try {
 try {
   const saved = JSON.parse(localStorage.getItem('waddleby.layout') ?? '{}') as Partial<Kept>
   store.sidebar = store.kept.sidebar = saved.sidebar === true
+  store.kept.captions = saved.captions === true
   if (['today', 'tasks', 'artifacts'].includes(saved.pane ?? '')) store.kept.pane = saved.pane!
 } catch { /* Storage can be disabled in private browsing. */ }
 export function saveLayout() {

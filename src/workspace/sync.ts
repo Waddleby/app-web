@@ -36,16 +36,24 @@ export function draw() {
   renderInspector()
   renderPane()
   syncDocument()
+  store.voice?.redraw()
   scroller.scrollTop = y
 }
-export function historyPage(before?: number) {
-  const params: HistoryQuery = { workspace: 1, limit: 60, scope: store.topic || store.owner.chatId }
+export function historyPage(before?: number, topic = store.topic) {
+  const params: HistoryQuery = { workspace: 1, limit: 60, scope: topic || store.owner.chatId }
   if (before) params.before = before
   return store.api.request('chat.history', params, '?' + new URLSearchParams(params as Record<string, string>))
 }
 export function schedule() {
   clearTimeout(store.refreshTimer)
   if (!root.hidden) store.refreshTimer = setTimeout(() => reload(), 120)
+}
+/** A call reports work from its own conversation, which may not be the one on screen. */
+function callUpdate() {
+  const call = store.voice
+  if (!call) return
+  if (call.topic === store.topic) call.sync(store.page)
+  else if (call.waiting()) historyPage(undefined, call.topic).then((page) => call.sync(page)).catch(() => {}) // The next update tries again.
 }
 /** For You needs two more requests. When they fail, the conversation still loads. */
 async function forYou() {
@@ -77,7 +85,7 @@ export async function reload(bottom = false) {
     // After a failure the next check is due at once.
     if (plan) store.lastDayCheck = plan.problem ? 0 : Date.now()
     store.ws = store.page.workspace as OpenWorkspace
-    store.voice?.sync(store.page)
+    callUpdate()
     if (store.preference) preferences(store.preference)
     if (!store.older.length) store.more = store.page.more
     if (active?.className !== 'topic-filter' && !sidebar.querySelector('details[open]')) renderSidebar()

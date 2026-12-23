@@ -40,7 +40,10 @@ tools.showIn(present)
 
 export const client = { preferences, reload, open }
 function open(state: SettingsPanel) {
-  if (store.owner?.chatId!==state.chatId) appDrafts.clear()
+  if (store.owner?.chatId!==state.chatId) {
+    appDrafts.clear()
+    store.voice?.end()
+  }
   const same = !!store.page && store.owner?.chatId === state.chatId
   store.owner = state
   const [view = '', key = ''] = location.hash.slice(1).split('/')
@@ -49,7 +52,7 @@ function open(state: SettingsPanel) {
   const topic = list ? store.topic : /^[0-9a-f-]{36}$/.test(key) ? key : ''
   const stays = same && topic === store.topic
   store.topic = topic
-  if ((list && !inspector.hidden) || (!stays && store.openCall)) closeInspector()
+  if (list && !inspector.hidden) closeInspector()
   else if (!stays) inspector.replaceChildren()
   // On a phone the item covers the conversation or list that was just chosen.
   if (store.stage && (list || (phone.matches && !stays))) closeStage()
@@ -65,7 +68,6 @@ function open(state: SettingsPanel) {
   store.page = null as unknown as OpenPage
   store.older = []
   store.more = false
-  store.voice?.end()
   foot.replaceChildren()
   content.replaceChildren(el('p', 'loading', 'Loading…'))
   if (!store.api) {
