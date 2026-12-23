@@ -13,6 +13,7 @@ import { chatGPT } from '../setup/wizard'
 import { refresh } from '../start'
 import { dialog, editor, field, modal, notice, problem } from '../ui/dialog'
 import { $, avatar, button, el } from '../ui/dom'
+import { pretty } from '../ui/format'
 import { icon } from '../ui/icons'
 
 export function display(key) {
@@ -137,15 +138,18 @@ export function display(key) {
     )
     section(
       'Notification rules',
-      rules.map(([area, r]) =>
-        row(
-          '',
-          area[0].toUpperCase() + area.slice(1),
-          [timingModes[r.mode], r.digest].filter(Boolean).join(' · '),
-          () => editTiming(area, r),
-          'Edit',
-        ),
-      ),
+      rules.length
+        ? rules.map(([area, r]) =>
+            row(
+              '',
+              pretty(area),
+              [timingModes[r.mode], r.digest].filter(Boolean).join(' · '),
+              () => editTiming(area, r),
+              'Edit',
+            ),
+          )
+        : [el('small', '', 'No rules. All updates follow your usual notification preferences.')],
+      button('Add rule', () => editTiming(), 'secondary'),
     )
     if (rules.length && !app.state.attention.hoursSet)
       list.append(el('small', '', 'Confirm your work hours above to set the timing for these rules.'))

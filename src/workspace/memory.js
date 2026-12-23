@@ -106,7 +106,7 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
           note.lesson === 'episode' ? 'Past experience' : pretty(note.lesson),
           note.lesson && originLabel(note),
           note.category === 'general' ? '' : pretty(note.category),
-          note.area,
+          note.area && pretty(note.area),
         ]
           .filter(Boolean)
           .join(' · '),

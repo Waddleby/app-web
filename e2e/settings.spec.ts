@@ -72,6 +72,24 @@ test('work hours are validated before saving', async ({ page, server, open }) =>
   ])
 })
 
+test('notification rules can be added and removed', async ({ page, server, open }) => {
+  const sent = () => server.sent('POST /v1/settings').map((c) => c.command.attention)
+  await open('#settings/day')
+  await page.getByRole('button', { name: 'Add rule' }).click()
+  const rule = page.locator('#editor')
+  await rule.getByLabel('Area').fill('Open source')
+  await rule.getByRole('button', { name: 'Add rule' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/already has a rule/)
+  await rule.getByLabel('Area').fill('Garden  Club')
+  await rule.getByLabel('Delivery').selectOption('After work')
+  await rule.getByLabel('Area').press('Enter')
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  await page.getByRole('button', { name: /Open source.*Evening/ }).click()
+  await rule.getByRole('button', { name: 'Remove rule' }).click()
+  await expect(page.locator('#notice')).toHaveText(/^Rule removed/)
+  expect(sent()).toEqual([{ mode: 'personal', area: 'garden club' }, { mode: 'anytime', area: 'open_source' }])
+})
+
 test('a journey is watched only after it is chosen', async ({ page, server, open, look }) => {
   await open('#settings/journeys')
   await page.getByRole('button', { name: 'Find connections' }).click()
