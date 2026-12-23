@@ -1,7 +1,6 @@
 import { dialog } from '../ui/dialog'
-import { el } from '../ui/dom'
-import { icon } from '../ui/icons'
-import { root } from './layout'
+import { composer } from './composer'
+import { leaveSidebar } from './panes'
 import { type Draft, drafts, store } from './store'
 
 export function topicName(id?: string) {
@@ -10,22 +9,12 @@ export function topicName(id?: string) {
 export function goto(id: string) {
   location.hash = id && id !== store.page.chatId ? 'chat/' + id : 'chat'
   if (dialog.open) dialog.close()
-  root.classList.remove('drawer')
+  leaveSidebar()
+  // A list can prepare a draft for the conversation that is already open beside it.
+  const field = document.querySelector<HTMLTextAreaElement>('#compose-text')
+  if ((id === store.page.chatId ? '' : id) === store.topic && field && field.value !== draft().text) composer()
 }
 export function draft(id = store.topic): Draft {
   if (!drafts.has(id)) drafts.set(id, { text: '' })
   return drafts.get(id)!
-}
-export function link(key: string, label: string, url: string) {
-  const a = el('a', 'nav-link')
-  a.href = '#' + url
-  a.append(icon(key), el('span', '', label))
-  if (
-    (store.section === url && !(url === 'chat' && store.topic)) ||
-    (url === 'chat' && store.section === 'chat' && !store.topic)
-  ) {
-    a.setAttribute('aria-current', 'page')
-  }
-  a.onclick = () => root.classList.remove('drawer')
-  return a
 }

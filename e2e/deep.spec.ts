@@ -47,6 +47,7 @@ test('an app keeps typed inputs in its frame and runs an action', async ({ page,
   server.replies.set('GET /v1/chat', { ...history, workspace: { ...workspace, documents: [app] } })
   server.replies.set('document.get', { ...documentPage, document: { ...app, program } })
   await open()
+  await page.getByRole('button', { name: 'Chats' }).click()
   await page.locator('.side').getByRole('button', { name: 'Trip planner' }).click()
   const frame = page.frameLocator('.program-frame')
   await frame.locator('input').fill('Bern')
@@ -99,7 +100,7 @@ test('a new server starts with setup', async ({ page, server, look }) => {
 
 test('pairing shows a single-use code', async ({ page, server, open }) => {
   server.replies.set('POST /v1/settings/devices', { code: 'ABCD-EFGH', expires: '2031-05-03T09:05:00Z', qr: '' })
-  await open()
+  await open('#settings/devices')
   await page.getByRole('button', { name: 'Pair device' }).click()
   await page.getByRole('button', { name: 'Create setup code' }).click()
   await expect(page.getByLabel('One-time setup code')).toHaveValue(/^WB1\|http:\/\/127\.0\.0\.1:\d+\|ABCD-EFGH$/)

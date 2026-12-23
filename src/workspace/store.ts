@@ -12,6 +12,10 @@ export interface Draft {
   sending?: boolean
   attempt?: { signature: string; id: string; file?: File }
 }
+/** A list beside the conversation. */
+export type List = 'today' | 'tasks' | 'artifacts'
+/** What the owner chose to keep open on this device. */
+interface Kept { sidebar: boolean; pane: List | '' }
 export interface VoiceCall {
   end(): void
   sync(page: OpenPage): void
@@ -26,7 +30,7 @@ export const store = {
   page: null as unknown as OpenPage,
   ws: null as unknown as OpenWorkspace,
   owner: null as unknown as SettingsPanel,
-  section: '', topic: '',
+  todayProblem: '', topic: '', pane: '' as List | '', sidebar: false, kept: { sidebar: false, pane: '' } as Kept,
   generation: 0, older: [] as Message[], more: false,
   online: false, refreshTimer: undefined as ReturnType<typeof setTimeout> | undefined, lastDayCheck: 0,
   voice: null as VoiceCall | null, voiceAvailable: false,
@@ -36,6 +40,17 @@ export const store = {
 try {
   store.debug = localStorage.getItem('waddleby.debugMessages') === 'true'
 } catch { /* Storage can be disabled in private browsing. */ }
+
+try {
+  const saved = JSON.parse(localStorage.getItem('waddleby.layout') ?? '{}') as Partial<Kept>
+  store.sidebar = store.kept.sidebar = saved.sidebar === true
+  if (['today', 'tasks', 'artifacts'].includes(saved.pane ?? '')) store.kept.pane = saved.pane!
+} catch { /* Storage can be disabled in private browsing. */ }
+export function saveLayout() {
+  try {
+    localStorage.setItem('waddleby.layout', JSON.stringify(store.kept))
+  } catch { /* The layout still works until the page closes. */ }
+}
 
 export const phases = new Map<string, string>()
 export const appDrafts = new Map<string, { text: string; rev: number }>()

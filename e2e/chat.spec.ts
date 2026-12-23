@@ -43,11 +43,13 @@ test('a dropped socket falls back to HTTP and keeps the message', async ({ page,
 test('drafts stay with their conversation', async ({ page, open }) => {
   await open()
   await page.getByLabel(composer).fill('Main draft')
+  await page.getByRole('button', { name: 'Chats' }).click()
   await page.getByRole('link', { name: 'Rail trip' }).click()
+  await expect(page.locator('.side')).toBeHidden()
   await expect(page.getByText('This conversation has its own tasks')).toBeVisible()
   await expect(page.getByLabel(composer)).toHaveValue('')
   await page.getByLabel(composer).fill('Rail draft')
-  await page.getByRole('link', { name: 'Pip', exact: true }).click()
+  await page.getByRole('button', { name: 'Back to Pip' }).click()
   await expect(page.getByLabel(composer)).toHaveValue('Main draft')
 })
 
@@ -125,10 +127,33 @@ test('a workflow needs two complete steps', async ({ page, server, open, look })
   expect(JSON.parse(server.sent('work.change')[0]!.answer)).toHaveLength(2)
 })
 
-test('the topic menu closes when focus leaves it', async ({ page, open }) => {
+test('the sidebar finds topics and stays open when kept @phone', async ({ page, server, open, look }) => {
+  const phone = test.info().project.name === 'phone'
   await open()
-  await page.getByLabel('Topic options').first().click()
-  await expect(page.getByRole('button', { name: 'New topic' })).toBeVisible()
-  await page.getByLabel(composer).focus()
-  await expect(page.getByRole('button', { name: 'New topic' })).toBeHidden()
+  await page.getByRole('button', { name: 'Chats' }).click()
+  const side = page.locator('.side')
+  await expect(side.getByRole('link', { name: 'Pip Needs you' })).toHaveAttribute('aria-current', 'page')
+  await expect(side.getByRole('link', { name: 'Old lease' })).toHaveCount(0)
+  await look('chats')
+  const options = side.getByLabel('Topic options')
+  await options.click()
+  await expect(side.getByRole('button', { name: 'Archived' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(side.getByRole('button', { name: 'Archived' })).toBeHidden()
+  await expect(side).toBeVisible()
+  await options.click()
+  await side.getByRole('button', { name: 'Archived' }).click()
+  await expect(side.getByRole('link', { name: 'Old lease' })).toBeVisible()
+  await options.click()
+  await side.getByRole('button', { name: 'Search topics' }).click()
+  await page.keyboard.type('garden')
+  await expect(side.locator('.chats a')).toHaveText(['GGarden studio'])
+  if (phone) return
+  await options.click()
+  await side.getByRole('button', { name: 'Keep this list open' }).click()
+  await side.getByRole('link', { name: 'Garden studio' }).click()
+  await expect(side).toBeVisible()
+  server.calls.length = 0
+  await open() // A fresh page on the same device.
+  await expect(side).toBeVisible()
 })

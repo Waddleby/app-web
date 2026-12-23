@@ -2,7 +2,6 @@ import { dialog, editor, modal, notice } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { content } from './layout'
-import { store } from './store'
 
 export const div = (cls: string, text?: string | number) => el('div', cls, text)
 export function act(label: string, handler: () => unknown, cls = '') {
@@ -105,7 +104,7 @@ export function entry(label: string, value: string | undefined, save: (text: str
     }
   }
 }
-export function empty(text: string, help = '', parent: Element = content, symbol = store.section) {
+export function empty(text: string, help = '', parent: Element = content, symbol = 'chat') {
   const area = div('room-empty')
   area.append(icon(symbol), el('strong', '', text), el('p', '', help))
   parent.append(area)

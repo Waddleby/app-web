@@ -228,7 +228,7 @@ export function appStudio(doc) {
 }
 
 export function dockApp(doc) {
-  if ((store.topic||store.page.chatId)!==doc.topicId || store.section!=='chat') return
+  if ((store.topic||store.page.chatId)!==doc.topicId) return
   const first=inspector.hidden
   store.appDock=doc
   inspector.hidden=false

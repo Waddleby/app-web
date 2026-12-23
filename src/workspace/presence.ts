@@ -41,7 +41,6 @@ export function showActivity() {
   pose(root, state)
   title.setAttribute('aria-label', (store.topic ? topicName(store.topic) : store.ws.identity.name) + ' · ' + state)
   const typing =
-    store.section === 'chat' &&
     activeTurns().some((m) => m.state === 'running' && ['writing', 'finishing'].includes(phases.get(m.id) ?? ''))
   const current = content.querySelector('.typing')
   if (!typing) {

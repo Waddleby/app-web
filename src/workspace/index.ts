@@ -4,10 +4,12 @@ import { dialog } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { preferences } from './activity'
 import { closeInspector } from './inspector'
-import { content, foot, inspector, root, syncStatus, title, toolbar } from './layout'
+import { content, foot, inspector, pane, root, syncStatus } from './layout'
+import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from './panes'
 import { showActivity } from './presence'
-import { appDrafts, type OpenPage, phases, store } from './store'
-import { draw, pages, reload, schedule } from './sync'
+import { renderSidebar, searchTopics } from './sidebar'
+import { appDrafts, type List, type OpenPage, phases, store } from './store'
+import { draw, reload, schedule } from './sync'
 
 window.addEventListener('pagehide', () => {
   store.voice?.end()
@@ -19,36 +21,47 @@ document.addEventListener('keydown', (e) => {
     closeInspector()
     return
   }
-  if (e.key === 'Escape') root.classList.remove('drawer')
-  const filter = document.querySelector<HTMLElement>('.topic-filter')
-  if ((e.metaKey || e.ctrlKey) && e.key === 'f' && filter) {
+  if (e.key === 'Escape') {
+    if (store.sidebar && !store.kept.sidebar) closeSidebar()
+    else if (store.pane && !store.kept.pane) closePane()
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'f' && store.page) {
     e.preventDefault()
-    if (matchMedia('(max-width:760px)').matches) root.classList.add('drawer')
-    root.classList.remove('collapsed')
-    filter.hidden = false
-    filter.focus()
+    if (!store.sidebar) openSidebar()
+    searchTopics()
   }
 })
+
+watchWidth()
 
 export const client = { preferences, reload, open }
 function open(state: SettingsPanel) {
   if (store.owner?.chatId!==state.chatId) appDrafts.clear()
+  const same = !!store.page && store.owner?.chatId === state.chatId
   store.owner = state
   const [view = '', key = ''] = location.hash.slice(1).split('/')
-  store.section = ['today', 'tasks', 'artifacts'].includes(view) ? view : 'chat'
-  store.topic = store.section === 'chat' && /^[0-9a-f-]{36}$/.test(key) ? key : ''
-  if (store.section !== 'chat' || store.openCall || store.appDock && store.appDock.topicId!==(store.topic||state.chatId)) closeInspector()
-  else if (!store.appDock) inspector.replaceChildren()
+  // A list opens beside the conversation that is already there.
+  const list = Object.hasOwn(lists, view) ? (view as List) : ''
+  const topic = list ? store.topic : /^[0-9a-f-]{36}$/.test(key) ? key : ''
+  const stays = same && topic === store.topic
+  store.topic = topic
+  if ((list && !inspector.hidden) || (!stays && (store.openCall || (store.appDock && store.appDock.topicId !== (topic || state.chatId))))) closeInspector()
+  else if (!stays && !store.appDock) inspector.replaceChildren()
+  arrange(list)
+  if (stays) {
+    draw()
+    renderSidebar()
+    if (list && !pane.contains(document.activeElement)) pane.querySelector<HTMLElement>('.close-list')?.focus({ preventScroll: true })
+    reload()
+    return
+  }
   store.generation++
   store.page = null as unknown as OpenPage
   store.older = []
   store.more = false
   store.voice?.end()
   foot.replaceChildren()
-  toolbar.replaceChildren()
   content.replaceChildren(el('p', 'loading', 'Loading…'))
-  root.classList.remove('drawer')
-  title.textContent = pages[store.section] || 'Chat'
   if (!store.api) {
     store.api = connect(
       schedule,
@@ -68,12 +81,12 @@ function open(state: SettingsPanel) {
       },
     )
     setInterval(() => {
-      if (document.visibilityState === 'visible' && (!store.online || (store.section === 'today' && Date.now() - store.lastDayCheck > 60000 && !root.contains(document.activeElement)))) schedule()
+      if (document.visibilityState === 'visible' && (!store.online || (store.pane === 'today' && Date.now() - store.lastDayCheck > 60000 && !root.contains(document.activeElement)))) schedule()
     }, 6000)
     http('/voice')
       .then((r) => {
         store.voiceAvailable = !!r.enabled
-        if (store.api && store.page && store.section === 'chat') draw()
+        if (store.api && store.page) draw()
       })
       .catch(() => {})
   }

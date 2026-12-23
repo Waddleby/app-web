@@ -2,7 +2,8 @@ Waddleby web client
 Copyright 2026 Waddleby contributors
 
 The Apache License applies to original code. The bundle includes PDF.js, which
-is also under the Apache License. See LICENSE.pdfjs.
+is also under the Apache License. See LICENSE.pdfjs. It also includes Sofia Sans
+and Sofia Sans Condensed under the SIL Open Font License. See LICENSE.sofiasans.
 
 See ARTWORK.md for the sources of integration artwork. Product and service
 marks belong to their respective owners. This project is independent of the

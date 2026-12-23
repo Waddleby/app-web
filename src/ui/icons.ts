@@ -20,7 +20,11 @@ const icons: Record<string, string> = {
   settings:
     'M3 7h5m5 0h8M3 17h10m5 0h3M13 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
   pair: 'M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M8 18h2m8-5v8m-4-4h8',
-  menu: 'M3 5h18M3 12h18M3 19h18',
+  sidebar: 'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM9 4v16',
+  back: 'm15 6-6 6 6 6',
+  down: 'm6 9 6 6 6-6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  pin: 'm14 3 7 7-3 1-4 5v4L4 10h4l5-4zM9 15l-6 6',
   topic: 'M4 4h16v13H9l-5 4z',
   phone: 'M5 3h4l2 5-3 3q2 4 6 6l3-3 5 2v4q-1 3-6 1Q4 17 3 7 2 3 5 3Z',
   clip: 'm9 14 8-8a2 2 0 0 1 3 3L10 19a5 5 0 0 1-7-7L14 1',

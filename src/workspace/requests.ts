@@ -31,7 +31,7 @@ export function ask(r: Request) {
         .join('\n') || pretty(r.state),
     )
     card.append(receipt)
-    if (r.state === 'answered' && question && store.section === 'chat' && r.messageId)
+    if (r.state === 'answered' && question && r.messageId && r.topicId === (store.topic || store.page.chatId))
       card.append(
         act(
           'Correct answer',
