@@ -35,6 +35,11 @@ test('a voice call delegates work and saves its transcript', async ({ page, serv
   await page.getByRole('button', { name: 'Tasks', exact: true }).click()
   await expect(page.locator('.pane').getByText('Compare seat reservations')).toBeVisible()
   await expect(page.locator('.call-strip')).toBeVisible()
+  // The controls stay in reach when an item takes the whole window.
+  await page.evaluate(() => { location.hash = 'artifacts' })
+  await page.locator('.pane').getByText('Packing list').click()
+  await page.getByLabel('Use the whole window').click()
+  await page.getByRole('button', { name: 'Mute' }).click()
   await page.getByRole('button', { name: 'End', exact: true }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{
     chatId, turns: [{ owner: true, startMs: 100, text: 'Check the trains' }, { owner: false, startMs: 1000, text: 'On it.' }],
@@ -57,6 +62,9 @@ test('an app keeps typed inputs in its frame and runs an action', async ({ page,
   await frame.getByRole('button', { name: 'Go' }).click()
   await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'run_program', status: 'interact', title: 'go', answer: '{"city":"Bern"}' }])
   expect(await page.locator('.program-frame').getAttribute('sandbox')).toBe('allow-same-origin')
+  await page.locator('.stage').getByRole('button', { name: 'Ask Pip to revise' }).click()
+  await expect(page.getByLabel('Message Pip')).toHaveValue(/^Update the app "Trip planner" \(version 2\)/)
+  await expect(frame.locator('input')).toBeVisible()
   await page.getByRole('button', { name: 'Edit & preview' }).click()
   await page.getByLabel('App source').fill('changed')
   await expect(page.getByText('Unsaved changes from version 2')).toBeVisible()

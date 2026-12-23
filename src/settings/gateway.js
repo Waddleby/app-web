@@ -399,7 +399,25 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     if (discover && !a.fixed) submit(true)
   }
   const safe = s => String(s).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ch => '\\u' + ch.charCodeAt(0).toString(16))
-  let shown
+  // The same request can be open beside the chat and in Settings.
+  const shown = new Set()
+  // Text the owner changed but has not sent. Closing or losing a review keeps it.
+  const edits = new Map()
+  // The workspace shows a review beside the chat. Settings and setup use the dialog.
+  let place = inDialog
+  function inDialog({ title, closed }) {
+    const heading = modal(title)
+    const dismiss = button('×', () => dialog.close(), 'review-close')
+    dismiss.setAttribute('aria-label', 'Close without deciding')
+    dialog.addEventListener('close', closed, { once: true })
+    return {
+      heading, dismiss, live: () => dialog.open && heading.isConnected, close: () => dialog.close(),
+      fill(...parts) {
+        editor.replaceChildren(...parts)
+        dismiss.focus({ preventScroll: true })
+      },
+    }
+  }
   async function openReview(id) {
     try {
       const info = await call('/gateway')
@@ -414,13 +432,22 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const multiple = batch.length > 1
     const card = item.card?.version === 1 ? item.card : null
     const same = batch.every(row => row.service === item.service && row.label === item.label)
-    const title = modal(multiple ? 'Review ' + batch.length + ' actions' : safe(card?.title || human(item.query.tool)))
+    let timer
+    const entry = {ids:batch.map(r=>r.id),disable}
+    const surface = place({
+      key: 'review:' + item.id, label: 'Review', close: 'Close without deciding',
+      title: multiple ? 'Review ' + batch.length + ' actions' : safe(card?.title || human(item.query.tool)),
+      closed() {
+        clearTimeout(timer)
+        shown.delete(entry)
+      },
+    })
+    if (!surface) return
     const header = el('div', 'review-heading')
     const identity = el('div', 'review-account')
-    identity.append(title, el('span', '', same ? safe((item.provider || providerTitle(item.service)) + ' · ' + item.label) : 'Check each destination before approving.'))
-    const dismiss = button('×', () => dialog.close(), 'review-close')
-    dismiss.setAttribute('aria-label', 'Close without deciding')
-    header.append(icon(same ? item.service : 'plugins'), identity, dismiss)
+    identity.append(surface.heading, el('span', '', same ? safe((item.provider || providerTitle(item.service)) + ' · ' + item.label) : 'Check each destination before approving.'))
+    header.append(icon(same ? item.service : 'plugins'), identity)
+    if (surface.dismiss) header.append(surface.dismiss)
     const panel = el('div','action-review')
     const expiry = new Date(Math.min(...batch.map(r=>Date.parse(r.expires))))
     const note = el('small', 'review-expiry', (item.workflow ? 'Workflow step' : 'One-time approval') + ' · Expires at ' + expiry.toLocaleTimeString())
@@ -449,9 +476,13 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
           if (field.label === 'Message' && row.editField && field.value === safe(field.value)) {
             const input = el('textarea')
             input.rows = 4
-            input.value = field.value
+            input.value = edits.get(row.id) ?? field.value
             input.setAttribute('aria-label','Message for ' + safe(row.label))
-            input.oninput = update
+            input.oninput = () => {
+              if (input.value === field.value) edits.delete(row.id)
+              else edits.set(row.id, input.value)
+              update()
+            }
             value.replaceChildren(input)
             Object.assign(choice,{input, original:field.value})
           }
@@ -468,7 +499,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       box.append(details)
       return choice
     })
-    const close = button('Close',()=>dialog.close(),'secondary')
+    const close = button('Close',()=>surface.close(),'secondary')
     let submitting = false, stale = false
     function disable(text) {
       if (!panel.isConnected || submitting) return
@@ -476,14 +507,10 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       note.textContent = text
       footer.replaceChildren(close)
     }
-    const timer = setTimeout(()=>disable('This request has expired.'),Math.max(0,expiry.getTime()-Date.now()))
-    shown = {ids:batch.map(r=>r.id),disable}
-    dialog.addEventListener('close',()=>{
-      clearTimeout(timer)
-      if (shown?.ids.includes(item.id)) shown = null
-    },{once:true})
+    timer = setTimeout(()=>disable('This request has expired.'),Math.max(0,expiry.getTime()-Date.now()))
+    shown.add(entry)
     async function decide(action) {
-      if (stale || submitting || !panel.isConnected || !dialog.open) return
+      if (stale || submitting || !panel.isConnected || !surface.live()) return
       if (expiry <= new Date()) return disable('This request has expired.')
       const decisions = choices.map(({row,check,input,original})=>{
         const approve = action === 'approve' && check.checked
@@ -499,10 +526,13 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       catch {
         submitting = false
         footer.inert = false
-        disable('Couldn’t confirm the outcome. Check the connected app before trying again.')
+        const text = 'Couldn’t confirm the outcome. Check the connected app before trying again.'
+        if (panel.isConnected) disable(text)
+        else notice(text)
         return
       }
-      if (panel.isConnected) dialog.close()
+      for (const {row} of choices) edits.delete(row.id)
+      if (panel.isConnected) surface.close()
       const receipt = {completed:'Completed', denied:'Not approved', changed:'The item changed. Ask for a new review.'}
       if (multiple && result.outcomes) {
         const count = state => result.outcomes.filter(r=>r.state===state).length
@@ -519,14 +549,17 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     }
     update()
     footer.append(button(multiple?'Skip all':card?.reject || 'Deny request',()=>decide('deny'),'secondary'),approve)
-    editor.replaceChildren(header, panel, note, footer)
-    dismiss.focus({preventScroll:true})
+    if (surface.fill) surface.fill(header, panel, note, footer)
+    else {
+      surface.body.replaceChildren(header, panel)
+      surface.foot.replaceChildren(note, footer)
+    }
   }
 
   function syncReviews(items) {
     if (!items) return
     const current = items.filter(item=>item.state === 'pending')
-    if (shown && shown.ids.some(id=>!current.some(item=>item.id===id))) shown.disable('This request is no longer pending.')
+    for (const entry of shown) if (entry.ids.some(id=>!current.some(item=>item.id===id))) entry.disable('This request is no longer pending.')
     reviews = current
   }
   function reviewRow(item) {
@@ -543,6 +576,10 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
   }
   return {
     syncReviews, reviewRow,
+    showIn(present) {
+      // Inside Settings a review stays a dialog, with the buttons in their usual place.
+      place = piece => document.querySelector('#settings').open ? inDialog(piece) : present(piece)
+    },
     async load(groups) {
       if (groups) {
         for (const key of Object.keys(titles)) delete titles[key]

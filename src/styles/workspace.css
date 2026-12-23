@@ -408,7 +408,7 @@ button.task-check {
   justify-content: space-between;
   margin-top: 0;
 }
-.web-detail pre,
+:is(.web-detail, .stage) pre,
 .reading,
 .web-detail .details-body {
   white-space: pre-wrap;
@@ -416,7 +416,7 @@ button.task-check {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.web-detail pre {
+:is(.web-detail, .stage) pre {
   background: var(--fill);
   padding: 12px;
   border-radius: 10px;
@@ -927,7 +927,7 @@ button.task-check {
 
 
 dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
-.web-detail .sheet-window { overflow:auto; max-height:55vh; min-width:0; margin-block:14px; }
+:is(.web-detail, .stage) .sheet-window { overflow:auto; max-height:55vh; min-width:0; margin-block:14px; }
 .artifact-table { border-spacing:0; min-width:100%; }
 .artifact-table :is(th, td) { min-width:150px; padding:5px; text-align:left; border-bottom:1px solid var(--line); }
 .artifact-table td input { width:100%; min-width:130px; }
@@ -986,19 +986,6 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .app-preview .program-frame { height:100% }
 .app-preview[aria-busy=true] { opacity:.6 }
 .app-studio + .row-actions small { flex:1; min-width:min(230px,100%); margin-right:auto }
-
-@media(min-width:1001px) {
-  .conversation-inspector.app-dock { width:min(48vw,800px) }
-}
-.app-dock .dock-bar {
-  display:flex; align-items:center; gap:8px; padding-inline:16px;
-  height:var(--header-height); flex:none; border-bottom:1px solid var(--line);
-}
-.dock-bar strong { flex:1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
-.app-dock > .secondary { margin:12px 16px; min-height:42px }
-.app-dock .row-actions { flex-wrap:wrap }
-.app-dock .program-frame { height:54dvh }
-.app-dock .row-actions select { width:auto }
 
 /* One surface for every floating button: 44 px, icon first, its name on hover. */
 #workspace :is(.tool, .who.is-topic, .list-tools, .compose > .round) {
@@ -1121,8 +1108,10 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .room-tools {
   justify-self: end;
 }
+/* The name stays in the middle while there is room, and gives way before the buttons do. */
 #workspace .room-head {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
+  column-gap: 8px;
   align-items: start;
   flex: none;
   padding: 20px 20px 8px;
@@ -1203,7 +1192,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 }
 #workspace .who.is-topic {
   gap: 9px;
-  max-width: 270px;
+  max-width: min(270px, 100%);
   padding: 0 13px 0 5px;
 }
 .tile {
@@ -1222,7 +1211,8 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 
 /* The sidebar and the lists share one shape on either side of the conversation. */
 .side,
-.pane {
+.pane,
+.stage {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1238,6 +1228,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   margin: 16px 0 16px 16px;
 }
 .pane,
+.stage,
 .conversation-inspector {
   grid-column: 3;
 }
@@ -1245,7 +1236,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   width: clamp(360px, 32vw, 440px);
   margin: var(--tools) 16px 16px 0;
 }
-#workspace.inspecting .pane {
+#workspace.inspecting :is(.pane, .stage) {
   display: none;
 }
 .pane-head {
@@ -1464,6 +1455,247 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
     visibility: hidden;
   }
 }
+/* The open item leads and the conversation stays beside it. */
+.stage {
+  width: 58vw;
+  max-width: 940px;
+  margin: var(--tools) 16px 16px 0;
+}
+.with-sidebar .stage {
+  width: calc((100vw - 300px) * 0.58);
+}
+.stage-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 12px 12px 4px 28px;
+}
+.stage-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 560;
+}
+#workspace .stage-head .round {
+  width: 40px;
+  height: 40px;
+}
+.stage-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px 32px 32px;
+}
+.stage-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  max-width: 660px;
+  min-height: 100%;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.stage-paper:has(.sheet-window, .program-view) {
+  max-width: none;
+}
+.stage h1 {
+  font: 720 clamp(30px, 3vw, 42px)/1.08 var(--condensed);
+  letter-spacing: -0.4px;
+  text-wrap: balance;
+}
+.stage-paper > .inline-link {
+  margin: -8px 0 0 -6px;
+}
+.stage .reading {
+  font-size: 18px;
+  line-height: 1.6;
+}
+.reading > * + * {
+  margin-top: 14px;
+}
+.reading :is(h2, h3) {
+  margin-top: 26px;
+  font: 700 24px/1.2 var(--condensed);
+  letter-spacing: 0;
+}
+.reading h3 {
+  font-size: 20px;
+}
+.reading ul {
+  padding-left: 22px;
+}
+.table-frame {
+  overflow-x: auto;
+}
+.reading table {
+  border-collapse: collapse;
+  min-width: 50%;
+  white-space: normal;
+}
+.reading :is(th, td) {
+  padding: 8px 24px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.reading th {
+  color: var(--muted);
+  font-size: 16px;
+}
+.stage-paper > :is(input, .fold, .program-view, .sheet-window) {
+  width: 100%;
+  margin: 0;
+}
+.stage-note {
+  margin-top: -6px;
+}
+.stage .large-picture {
+  max-height: none;
+  margin: 0;
+  border-radius: 14px;
+}
+.stage-text {
+  flex: 1;
+  min-height: 260px;
+  font-size: 18px;
+  line-height: 1.6;
+  resize: none;
+  field-sizing: content;
+}
+.stage-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+  margin: 0 32px;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--line);
+}
+.stage-foot:empty {
+  display: none;
+}
+.stage-foot .row-actions {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.stage-foot small {
+  flex: 1;
+  min-width: 150px;
+}
+#workspace .stage-foot button {
+  min-height: 44px;
+  border-radius: 22px;
+}
+#workspace .stage :is(.secondary, .stage-foot .row-actions button:not(.primary)) {
+  padding-inline: 16px;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--ink);
+}
+#workspace .stage .secondary:hover {
+  background: var(--hover);
+}
+.stage-changed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--orange);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--orange) 14%, var(--panel));
+}
+.stage .program-frame {
+  height: 56dvh;
+}
+/* The header and a running call stay in reach. */
+#workspace.whole-stage:not(.inspecting) :is(.room, .stage) {
+  grid-column: 2 / 4;
+  grid-row: 1;
+}
+#workspace.whole-stage .stage {
+  z-index: 3;
+  width: auto;
+  max-width: none;
+  margin: calc(var(--room-head) + 4px) 16px 16px;
+}
+
+/* An approval reads like the letter it sends. */
+.stage .review-heading {
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+  padding: 0;
+}
+.stage .review-account span {
+  font-size: 16px;
+}
+.stage .action-review {
+  width: 100%;
+  padding: 0;
+  overflow: visible;
+}
+.stage .review-fields {
+  padding: 0;
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 18px;
+}
+.stage .review-fields dt,
+.stage :is(.review-effect, .review-details summary, .stage-note, .stage-foot small) {
+  font-size: 16px;
+}
+.stage .review-fields > div:has(textarea) {
+  align-items: start;
+}
+.stage .review-fields > div:has(textarea) dt {
+  padding-top: 11px;
+}
+.stage .review-fields textarea {
+  padding: 10px 14px;
+  font-size: 18px;
+  line-height: 1.5;
+  field-sizing: content;
+  background: var(--panel);
+}
+.stage-foot .review-expiry {
+  flex: 1 1 100%;
+  padding: 0;
+}
+.stage-foot .review-actions {
+  flex: 1;
+  padding: 0;
+  border: 0;
+}
+#workspace .stage .review-actions .primary {
+  flex: 1;
+  max-width: 380px;
+}
+#workspace .stage .inline-link {
+  font-size: 16px;
+}
+.review-actions .primary:not(.review-danger, :disabled) {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+#workspace .review-actions .primary:not(.review-danger, :disabled):hover {
+  background: color-mix(in srgb, var(--yellow) 88%, var(--ink));
+}
+#workspace .review-actions .review-danger:not(:disabled) {
+  background: #b52630;
+  color: white;
+}
+
 /* Between a phone and a wide window the conversation gets a second row for its name. */
 @media (min-width: 761px) and (max-width: 1080px) {
   #workspace.with-sidebar .room-head {
@@ -1473,6 +1705,9 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 @media (max-width: 1000px) {
   .pane {
     width: 46vw;
+  }
+  .stage {
+    width: 53vw;
   }
 }
 @media (max-width: 760px) {
@@ -1546,18 +1781,40 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   .who.is-topic :is(.tile, svg) {
     display: none;
   }
-  #workspace :is(.side, .pane) {
+  #workspace :is(.side, .pane, .stage) {
     position: absolute;
     inset: var(--room-head) 0 var(--room-foot);
     z-index: 3;
     width: 100%;
     margin: 0;
   }
+  #workspace.whole-stage .stage {
+    grid-area: 1 / 1;
+    inset: var(--room-head) 0 0;
+    margin: 0;
+  }
+  #workspace.whole-stage:not(.inspecting) .room {
+    grid-area: 1 / 1;
+  }
   #workspace .chat-row {
     min-height: 48px;
   }
   #workspace .pane-head [aria-label='Keep this list open'] {
     display: none;
+  }
+  .stage-head {
+    padding: 8px 8px 0 20px;
+  }
+  #workspace .stage-head .round {
+    width: 44px;
+    height: 44px;
+  }
+  .stage-body {
+    padding: 8px 20px 20px;
+  }
+  .stage-foot {
+    margin: 0 20px;
+    padding: 10px 0 12px;
   }
   .places {
     display: grid;
@@ -1588,6 +1845,12 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .side-chat .compose {margin:0 12px}
 .side-chat .compose-text {max-height:120px}
 .side-chat-note {padding:8px 20px 14px;color:var(--muted);font-size:13px;line-height:1.4}
+/* An open item keeps its own buttons free. The question moves over the conversation, above the message field. */
+@media(min-width:761px) {
+  .with-stage .side-chat {right:auto;left:20px;bottom:calc(var(--room-foot) + 4px);width:min(400px,42vw - 56px);height:min(560px,calc(100dvh - var(--room-foot) - 110px))}
+  .with-stage.with-sidebar .side-chat {left:320px;width:min(400px,(100vw - 300px)*0.42 - 56px)}
+  .whole-stage .side-chat {left:auto;right:36px;bottom:120px;width:min(400px,calc(100% - 72px));height:min(560px,calc(100dvh - 260px))}
+}
 @media(max-width:760px) {
   .side-chat {inset:0;width:100%;height:100dvh;border:0;border-radius:0}
 }

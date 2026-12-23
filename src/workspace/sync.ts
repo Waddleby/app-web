@@ -5,6 +5,7 @@ import { reason } from '../ui/dom'
 import { uuid } from '../ui/format'
 import { preferences } from './activity'
 import { composer } from './composer'
+import { syncDocument } from './documents'
 import { renderHeader } from './header'
 import { renderInspector } from './inspector'
 import { content, foot, pane, root, scroller, sidebar, syncStatus } from './layout'
@@ -34,6 +35,7 @@ export function draw() {
   timeline()
   renderInspector()
   renderPane()
+  syncDocument()
   scroller.scrollTop = y
 }
 export function historyPage(before?: number) {

@@ -68,7 +68,7 @@ export function renderHeader() {
   count.textContent = requests ? String(requests) : ''
   toggles.today.setAttribute('aria-label', requests ? 'For You, ' + requests + ' waiting' : 'For You')
   for (const key of ['today', 'tasks', 'artifacts'] as const)
-    toggles[key].setAttribute('aria-expanded', String(store.pane === key && inspector.hidden))
+    toggles[key].setAttribute('aria-expanded', String(store.pane === key && inspector.hidden && !store.stage))
   home.hidden = !store.topic
   home.dataset.tip = 'Back to ' + name
   home.setAttribute('aria-label', home.dataset.tip)

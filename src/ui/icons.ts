@@ -24,6 +24,8 @@ const icons: Record<string, string> = {
   sidebar: 'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM9 4v16',
   back: 'm15 6-6 6 6 6',
   down: 'm6 9 6 6 6-6',
+  expand: 'M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7',
+  shrink: 'M20 10h-6V4m0 6 7-7M4 14h6v6m0-6-7 7',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   pin: 'm14 3 7 7-3 1-4 5v4L4 10h4l5-4zM9 15l-6 6',
   topic: 'M4 4h16v13H9l-5 4z',

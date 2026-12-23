@@ -1,5 +1,6 @@
-import type { CallRecord, ChatFile, DayPlan, Document, Message, Page, SettingsPanel, SocketSend, Workspace } from '../api/contract'
+import type { CallRecord, ChatFile, DayPlan, Message, Page, SettingsPanel, SocketSend, Workspace } from '../api/contract'
 import type { Socket } from '../api/wire'
+import type { Piece } from './stage'
 
 /** The server always sends an identity once setup is complete. reload() returns to setup without one. */
 export type OpenWorkspace = Workspace & Required<Pick<Workspace, 'identity'>>
@@ -35,7 +36,7 @@ export const store = {
   online: false, refreshTimer: undefined as ReturnType<typeof setTimeout> | undefined, lastDayCheck: 0,
   voice: null as VoiceCall | null, voiceAvailable: false,
   debug: false,
-  appDock: null as Document | null, openCall: '', preference: null as string | null,
+  stage: null as Piece | null, openCall: '', preference: null as string | null,
 }
 try {
   store.debug = localStorage.getItem('waddleby.debugMessages') === 'true'

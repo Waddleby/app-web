@@ -1,13 +1,15 @@
 import type { SettingsPanel } from '../api/contract'
 import { connect, http } from '../api/wire'
+import { tools } from '../settings/services'
 import { dialog } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { preferences } from './activity'
 import { closeInspector } from './inspector'
-import { content, foot, inspector, pane, root, syncStatus } from './layout'
+import { content, foot, inspector, pane, phone, root, syncStatus } from './layout'
 import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from './panes'
 import { showActivity } from './presence'
 import { renderSidebar, searchTopics } from './sidebar'
+import { closeStage, present } from './stage'
 import { appDrafts, type List, type OpenPage, phases, store } from './store'
 import { draw, reload, schedule } from './sync'
 
@@ -22,7 +24,8 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (e.key === 'Escape') {
-    if (store.sidebar && !store.kept.sidebar) closeSidebar()
+    if (store.stage) closeStage(true)
+    else if (store.sidebar && !store.kept.sidebar) closeSidebar()
     else if (store.pane && !store.kept.pane) closePane()
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'f' && store.page) {
@@ -33,6 +36,7 @@ document.addEventListener('keydown', (e) => {
 })
 
 watchWidth()
+tools.showIn(present)
 
 export const client = { preferences, reload, open }
 function open(state: SettingsPanel) {
@@ -45,8 +49,10 @@ function open(state: SettingsPanel) {
   const topic = list ? store.topic : /^[0-9a-f-]{36}$/.test(key) ? key : ''
   const stays = same && topic === store.topic
   store.topic = topic
-  if ((list && !inspector.hidden) || (!stays && (store.openCall || (store.appDock && store.appDock.topicId !== (topic || state.chatId))))) closeInspector()
-  else if (!stays && !store.appDock) inspector.replaceChildren()
+  if ((list && !inspector.hidden) || (!stays && store.openCall)) closeInspector()
+  else if (!stays) inspector.replaceChildren()
+  // On a phone the item covers the conversation or list that was just chosen.
+  if (store.stage && (list || (phone.matches && !stays))) closeStage()
   arrange(list)
   if (stays) {
     draw()

@@ -3,7 +3,10 @@ import { button, el, reason } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { content } from './layout'
 
-export const div = (cls: string, text?: string | number) => el('div', cls, text)
+// A declaration, because modules that import each other build their frames with it.
+export function div(cls: string, text?: string | number) {
+  return el('div', cls, text)
+}
 export function act(label: string, handler: () => unknown, cls = '') {
   return button(
     label,
@@ -48,6 +51,56 @@ export function words<T extends Element>(target: T, text?: string) {
       } else target.append(piece)
     }
   }
+  return target
+}
+const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll('\\|', '|'))
+/** Lays out the headings, lists, tables and code of a document. Everything else stays as written. */
+export function prose<T extends Element>(target: T, text = '') {
+  const lines = text.split('\n')
+  let plain: string[] = [], items: HTMLElement | null = null
+  const flush = () => {
+    const body = plain.join('\n').replace(/^\n+|\s+$/g, '')
+    if (body) target.append(words(el('p'), body))
+    plain = []
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const bullet = /^[-*] (.+)$/.exec(line)
+    if (!bullet) items = null
+    const heading = /^(#{1,6}) (.+)$/.exec(line)
+    if (heading) {
+      flush()
+      target.append(words(el(heading[1]!.length < 3 ? 'h2' : 'h3'), heading[2]))
+    } else if (bullet) {
+      flush()
+      if (!items) target.append((items = el('ul')))
+      items.append(words(el('li'), bullet[1]))
+    } else if (line.startsWith('```')) {
+      const end = lines.findIndex((next, n) => n > i && /^```\s*$/.test(next))
+      if (end < 0) {
+        plain.push(line)
+        continue
+      }
+      flush()
+      target.append(el('pre', '', lines.slice(i + 1, end).join('\n')))
+      i = end
+    } else if (line.trim().startsWith('|') && /^[\s|:-]*-[\s|:-]*$/.test(lines[i + 1] ?? '')) {
+      flush()
+      const table = el('table')
+      const head = table.createTHead().insertRow()
+      for (const cell of cells(line)) head.append(words(el('th'), cell))
+      const body = table.createTBody()
+      for (i += 2; lines[i]?.trim().startsWith('|'); i++) {
+        const row = body.insertRow()
+        for (const cell of cells(lines[i]!)) words(row.insertCell(), cell)
+      }
+      i--
+      const frame = div('table-frame')
+      frame.append(table)
+      target.append(frame)
+    } else plain.push(line)
+  }
+  flush()
   return target
 }
 export function show(title: string, description = '') {
