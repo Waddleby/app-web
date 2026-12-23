@@ -108,6 +108,22 @@ test('a call goes on in another chat and still gets its answer', async ({ page, 
   expect(server.sent('POST /v1/chat/calls')[0]!.topicId).toBeUndefined()
 })
 
+test('settings leave the controls of a call in reach @phone', async ({ page, server, open }) => {
+  await fakeCall(page, server)
+  await open()
+  await page.getByRole('button', { name: 'Start voice call' }).click()
+  await page.getByRole('button', { name: 'Start call' }).click()
+  for (const width of test.info().project.name === 'phone' ? [390] : [900, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.evaluate(() => { location.hash = 'settings/activity' })
+    await expect(page.locator('#settings')).toBeVisible()
+    // Covered by the settings, the card hands over to the line.
+    await page.locator(width < 1100 ? '.call-line' : '.call-card').getByRole('button', { name: /^(Mute|Unmute)$/ }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#settings')).toBeHidden()
+  }
+})
+
 test('a lost connection ends the call and says so', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open('#chat/' + railTopic)

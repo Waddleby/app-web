@@ -47,7 +47,8 @@ body.in-workspace > :is(main, header) {
   display: block;
   padding: 10px;
 }
-.side {
+.side,
+#settings {
   grid-column: 1;
 }
 .room {
@@ -1502,6 +1503,31 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   color: white;
 }
 
+/* Too narrow for both, so the settings cover the chat. The header and a running call stay in reach. */
+#workspace.settings-cover #settings {
+  grid-column: 1 / 4;
+  grid-row: 1;
+  z-index: 3;
+  width: auto;
+  margin: calc(var(--room-head) + 4px) 16px 16px;
+}
+#workspace.settings-cover :is(.room, .stage) {
+  grid-column: 1 / 4;
+  grid-row: 1;
+}
+.with-settings .stage-expand {
+  display: none !important;
+}
+@media (min-width: 1100px) {
+  .with-settings .room-start {
+    visibility: hidden;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1560px) {
+  #workspace.with-settings .room-head {
+    padding-top: 76px;
+  }
+}
 /* Between a phone and a wide window the conversation gets a second row for its name. */
 @media (min-width: 761px) and (max-width: 1080px) {
   #workspace.with-sidebar .room-head {
@@ -1591,6 +1617,16 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
     position: absolute;
     inset: var(--room-head) 0 var(--room-foot);
     z-index: 3;
+    width: 100%;
+    margin: 0;
+  }
+  #workspace.settings-cover :is(.room, .stage) {
+    grid-area: 1 / 1;
+  }
+  #workspace.settings-cover #settings {
+    position: absolute;
+    grid-area: 1 / 1;
+    inset: var(--room-head) 0 0;
     width: 100%;
     margin: 0;
   }

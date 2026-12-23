@@ -1,11 +1,12 @@
 import type { SettingsPanel } from '../api/contract'
 import { connect, http } from '../api/wire'
+import { closeSettings } from '../settings/navigation'
 import { tools } from '../settings/services'
 import { dialog } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { preferences } from './activity'
 import { closeInspector } from './inspector'
-import { content, foot, inspector, pane, phone, root, syncStatus } from './layout'
+import { content, foot, inspector, pane, phone, root, settings, syncStatus } from './layout'
 import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from './panes'
 import { showActivity } from './presence'
 import { renderSidebar, searchTopics } from './sidebar'
@@ -18,20 +19,22 @@ window.addEventListener('pagehide', () => {
   store.api?.close()
 })
 document.addEventListener('keydown', (e) => {
-  if (root.hidden || dialog.open || $<HTMLDialogElement>('#settings').open || document.querySelector('.trace-sheet[open]')) return
+  if (root.hidden || dialog.open || document.querySelector('.trace-sheet[open]')) return
   if (e.key === 'Escape' && !inspector.hidden) {
     closeInspector()
     return
   }
   if (e.key === 'Escape') {
     if (store.stage) closeStage(true)
+    else if (settings.open) closeSettings()
     else if (store.sidebar && !store.kept.sidebar) closeSidebar()
     else if (store.pane && !store.kept.pane) closePane()
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'f' && store.page) {
     e.preventDefault()
-    if (!store.sidebar) openSidebar()
-    searchTopics()
+    if (settings.open && settings.contains(document.activeElement)) return $('#query').focus()
+    openSidebar()
+    if (!settings.open) searchTopics()
   }
 })
 

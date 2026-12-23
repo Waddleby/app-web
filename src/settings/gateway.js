@@ -399,11 +399,11 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     if (discover && !a.fixed) submit(true)
   }
   const safe = s => String(s).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ch => '\\u' + ch.charCodeAt(0).toString(16))
-  // The same request can be open beside the chat and in Settings.
+  // Every open review. Another one can replace it before it is decided.
   const shown = new Set()
   // Text the owner changed but has not sent. Closing or losing a review keeps it.
   const edits = new Map()
-  // The workspace shows a review beside the chat. Settings and setup use the dialog.
+  // The workspace shows a review beside the chat. Without it, a review is a dialog.
   let place = inDialog
   function inDialog({ title, closed }) {
     const heading = modal(title)
@@ -576,10 +576,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
   }
   return {
     syncReviews, reviewRow,
-    showIn(present) {
-      // Inside Settings a review stays a dialog, with the buttons in their usual place.
-      place = piece => document.querySelector('#settings').open ? inDialog(piece) : present(piece)
-    },
+    showIn(present) { place = present },
     async load(groups) {
       if (groups) {
         for (const key of Object.keys(titles)) delete titles[key]

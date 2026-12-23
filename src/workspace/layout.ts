@@ -17,7 +17,9 @@ export const stage = el('section', 'stage')
 stage.hidden = true
 export const syncStatus = el('small', 'sync')
 titleBox.append(syncStatus)
-root.append(sidebar, room, pane, stage)
+/** Settings and Activity, in the place of the sidebar. */
+export const settings = $<HTMLDialogElement>('#settings')
+root.append(settings, sidebar, room, pane, stage)
 export const inspector = el('aside', 'conversation-inspector')
 inspector.setAttribute('aria-label', 'Conversation details')
 inspector.hidden = true
@@ -28,6 +30,8 @@ shade.hidden = true
 root.append(shade, inspector)
 export const compact = matchMedia('(max-width: 1000px)')
 export const phone = matchMedia('(max-width: 760px)')
+/** Room for the settings and the conversation. Below this the settings cover it. */
+export const roomy = matchMedia('(min-width: 1100px)')
 /** Room for the sidebar and a list at the same time. */
 export const wide = matchMedia('(min-width: 1200px)')
 // Lists and items cover the messages at most. The header, a running call and, beside a list, the message field stay.

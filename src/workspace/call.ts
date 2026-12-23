@@ -106,7 +106,7 @@ export function showCall(controls: CallControls) {
   function place() {
     const here = store.topic === controls.topic && !phone.matches
     box.hidden = !here
-    const needed = !here || !seen || root.classList.contains('whole-stage')
+    const needed = !here || !seen || root.matches('.whole-stage, .settings-cover')
     if (strip.hidden === !needed) return
     const before = strip.offsetHeight
     strip.hidden = !needed

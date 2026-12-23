@@ -1,3 +1,4 @@
+import { closeSettings } from '../settings/navigation'
 import { companion } from '../ui/bird'
 import { dialog, editor } from '../ui/dialog'
 import { button, el } from '../ui/dom'
@@ -6,7 +7,7 @@ import { icon } from '../ui/icons'
 import { documentView } from './documents'
 import { fileRow } from './files'
 import { details, renderHeader } from './header'
-import { compact, inspector, room, root, shade, sidebar } from './layout'
+import { compact, inspector, room, root, settings, shade, sidebar } from './layout'
 import { learning, notes } from './memory'
 import { act, disclosure, div, entry, item, show, symbol } from './parts'
 import { birdState } from './presence'
@@ -39,6 +40,7 @@ export function inspect() {
     closeInspector()
     return
   }
+  if (settings.open && !closeSettings()) return
   inspector.hidden = false
   positionInspector()
   renderInspector()

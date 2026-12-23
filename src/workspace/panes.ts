@@ -1,8 +1,9 @@
+import { closeSettings } from '../settings/navigation'
 import { el } from '../ui/dom'
 import { artifacts } from './artifacts'
 import { renderHeader, toggles } from './header'
 import { closeInspector } from './inspector'
-import { foot, inspector, pane, phone, root, scroller, sidebar, stage, wide } from './layout'
+import { foot, inspector, pane, phone, roomy, root, scroller, settings, sidebar, stage, wide } from './layout'
 import { act, div, empty, entry, symbol } from './parts'
 import { renderSidebar } from './sidebar'
 import { closeStage, keepingNewest } from './stage'
@@ -17,24 +18,30 @@ export const lists: Record<List, string> = { today: 'For You', tasks: 'Tasks', a
 const conversation = () => (store.topic ? '#chat/' + store.topic : '#chat')
 
 export function showPanes() {
-  const whole = !!store.stage && stage.classList.contains('is-wide')
+  // Settings take the place of the sidebar. What was open there or as a list returns when they close.
+  const inSettings = settings.open, covered = inSettings && !roomy.matches
+  // An item opened from Settings covers the chat and leaves the settings beside it.
+  const whole = !!store.stage && (inSettings || stage.classList.contains('is-wide'))
   keepingNewest(() => {
-    sidebar.hidden = !store.sidebar
+    sidebar.hidden = !store.sidebar || inSettings
     // An open item lies over the list it came from. Closing it shows the list again.
-    pane.hidden = !store.pane || !!store.stage
+    pane.hidden = !store.pane || !!store.stage || inSettings
     stage.hidden = !store.stage
-    root.classList.toggle('with-sidebar', store.sidebar)
-    root.classList.toggle('with-pane', !!store.pane && !store.stage)
+    root.classList.toggle('with-sidebar', store.sidebar && !inSettings)
+    root.classList.toggle('with-pane', !!store.pane && !store.stage && !inSettings)
     root.classList.toggle('with-stage', !!store.stage)
     root.classList.toggle('whole-stage', whole)
+    root.classList.toggle('with-settings', inSettings)
+    root.classList.toggle('settings-cover', covered)
   })
   // What is covered leaves the tab order. A phone has room for one thing at a time.
-  scroller.inert = whole || (phone.matches && (store.sidebar || !!store.pane || !!store.stage))
-  foot.inert = whole
+  scroller.inert = whole || covered || (phone.matches && (store.sidebar || !!store.pane || !!store.stage))
+  foot.inert = whole || covered
   renderHeader()
   store.voice?.redraw()
 }
 export function openSidebar() {
+  if (settings.open && !closeSettings()) return
   if (!wide.matches && !closeStage()) return
   store.sidebar = true
   if (!wide.matches) {
@@ -58,7 +65,7 @@ export function leaveSidebar() {
   showPanes()
 }
 export function openList(list: List) {
-  if (store.pane === list && inspector.hidden && !store.stage) return closePane()
+  if (store.pane === list && inspector.hidden && !store.stage && !settings.open) return closePane()
   if (!closeStage()) return
   if (!inspector.hidden) closeInspector()
   if (location.hash === '#' + list) return
@@ -134,6 +141,7 @@ export function arrange(asked: List | '') {
 }
 /** A smaller window has no room for everything. The list being used stays. */
 export function watchWidth() {
+  roomy.addEventListener('change', showPanes)
   for (const width of [wide, phone])
     width.addEventListener('change', () => {
       if (!store.page) return

@@ -12,7 +12,7 @@ import { exploreTable } from './tables'
 import { draft, goto, topicName } from './topics'
 
 const version = (d: Pick<Document, 'rev' | 'current'>) => d.current ?? d.rev
-/** The versions on screen, beside the chat or in a dialog over Settings. Newer ones are offered, never swapped in. */
+/** The versions on screen. Newer ones are offered, never swapped in. */
 const open = new Set<{ id: string; seen: number; heading: HTMLElement }>()
 function opened(d: Document, label: string, seen: number) {
   const entry = { id: d.id, seen, heading: el('h1') as HTMLElement }

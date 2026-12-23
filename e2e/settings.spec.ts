@@ -19,6 +19,60 @@ test('settings search narrows the sections', async ({ page, open }) => {
   await expect(page).toHaveURL(/#chat$/)
 })
 
+test('settings stand beside the chat and lead back to the list @phone', async ({ page, server, open, look }) => {
+  const phone = test.info().project.name === 'phone'
+  await open('#tasks')
+  await page.getByLabel('Message Pip').fill('Half a thought')
+  await page.getByRole('button', { name: 'Chats' }).click()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  const settings = page.locator('#settings'), field = page.getByLabel('Message Pip')
+  await expect(settings).toBeVisible()
+  await expect(page.locator('.pane')).toBeHidden()
+  if (phone) await look('settings-index')
+  else {
+    await field.fill('Still writing')
+    await expect(settings).toBeVisible()
+  }
+  await settings.getByLabel('Back to chats').click()
+  await expect(settings).toBeHidden()
+  await expect(page.locator('.side')).toBeVisible()
+  await expect(field).toHaveValue(phone ? 'Half a thought' : 'Still writing')
+  expect(server.sent('chat.send')).toEqual([])
+})
+
+test('a review opened in settings leaves them where they are @phone', async ({ page, server, open, look }) => {
+  await open('#settings/connectors')
+  await page.locator('#settings').getByRole('button', { name: /Send email/ }).click()
+  const stage = page.locator('.stage')
+  await expect(stage.getByText('lake.hotel@example.org').first()).toBeVisible()
+  await look('settings-review')
+  await page.keyboard.press('Escape')
+  await expect(stage).toBeHidden()
+  await expect(page.locator('#settings')).toBeVisible()
+  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#settings')).toBeHidden()
+  await expect(page.getByText('leaves platform 7')).toBeVisible()
+})
+
+test('unsaved settings are not lost by opening something else', async ({ page, open }) => {
+  await open('#settings/account')
+  const name = page.getByLabel('Full name')
+  await name.fill('Robin Example')
+  for (const button of [/^For You/, /conversation details/]) {
+    const asked = page.waitForEvent('dialog')
+    const clicked = page.getByRole('button', { name: button }).click()
+    await (await asked).dismiss()
+    await clicked
+    await expect(name).toHaveValue('Robin Example')
+  }
+  await expect(page).toHaveURL(/#settings\/account$/)
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: /^For You/ }).click()
+  await expect(page.locator('#settings')).toBeHidden()
+  await expect(page.locator('.pane').getByText('Book the early train')).toBeVisible()
+})
+
 test('one passkey can be removed', async ({ page, server, open }) => {
   await open('#settings/security')
   await expect(page.locator('.device-line')).toHaveText([/iCloud Keychain.*Added 1 April 2031/, /^PasskeyRemove$/])
