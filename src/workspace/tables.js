@@ -1,14 +1,19 @@
-import { dialog, editor, notice } from '../ui/dialog'
+import { notice } from '../ui/dialog'
 import { button, el } from '../ui/dom'
 import { documentView } from './documents'
-import { act, div, show } from './parts'
+import { act, div } from './parts'
+import { present } from './stage'
 import { work } from './sync'
 
-export function exploreTable(doc, sheet) {
-  const rows = sheet.rows.map(row => row.slice())
+export function exploreTable(doc, table) {
+  const rows = table.rows.map(row => row.slice())
   const original = doc.editableBody || doc.body
   const changed = new Set()
-  show(doc.title, 'Version ' + doc.rev + ' · Sorting and filtering only change this view.')
+  const sheet = present({
+    key: 'table:' + doc.id, label: 'Table · Version ' + doc.rev, title: doc.title,
+    leave: () => !changed.size || confirm('Discard unsaved table changes?'),
+  })
+  if (!sheet) return
   const search = el('input')
   search.type = 'search'
   search.placeholder = 'Filter rows'
@@ -18,18 +23,11 @@ export function exploreTable(doc, sheet) {
   const header = grid.createTHead().insertRow()
   const body = grid.createTBody(), totals = grid.createTFoot().insertRow()
   const feedback = el('small')
-  const close = editor.querySelector('.detail-close')
-  const leave = e => {
-    if (changed.size && !confirm('Discard unsaved table changes?')) { e.preventDefault(); e.stopImmediatePropagation() }
-  }
-  close.addEventListener('click', leave, true)
-  dialog.addEventListener('cancel',leave)
-  dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',leave),{once:true})
   const save = act('Save version',async () => {
     const lines = original.split('\n')
     for (const r of changed) {
       if (rows[r].some(cell => /[|\\\r\n]/.test(cell))) throw Error('Use the Markdown editor for pipes and backslashes.')
-      lines[sheet.first + r] = '| ' + rows[r].join(' | ') + ' |'
+      lines[table.first + r] = '| ' + rows[r].join(' | ') + ' |'
     }
     await work('edit_document',{target:doc.id,rev:doc.rev,title:doc.title,answer:lines.join('\n')})
     changed.clear()
@@ -41,10 +39,10 @@ export function exploreTable(doc, sheet) {
     save.disabled = !changed.size
     feedback.textContent = ids.length + ' visible rows' + (changed.size ? ' · ' + changed.size + ' edited' : '')
     totals.replaceChildren()
-    for (let c=0; c<sheet.header.length; c++) {
+    for (let c=0; c<table.header.length; c++) {
       const cell = totals.insertCell()
       const values = ids.map(r=>rows[r][c])
-      if (!ids.length || !values.every(number) || /^(latitude|longitude)$/i.test(sheet.header[c])) continue
+      if (!ids.length || !values.every(number) || /^(latitude|longitude)$/i.test(table.header[c])) continue
       const scale = Math.max(...values.map(v=>(v.split('.')[1]||'').length))
       const sum = values.reduce((n,v) => n + BigInt(v.replace('.','') + '0'.repeat(scale - (v.split('.')[1]||'').length)),0n)
       const decimal = (sum<0n?-sum:sum).toString().padStart(scale+1,'0')
@@ -60,13 +58,13 @@ export function exploreTable(doc, sheet) {
     body.replaceChildren()
     for (const i of ids) {
       const row = body.insertRow()
-      sheet.header.forEach((label,c)=>{
+      table.header.forEach((label,c)=>{
         const cell = row.insertCell(), field = el('input')
         field.value = rows[i][c]
         field.setAttribute('aria-label', label+' · Row '+(i+1))
         field.oninput = () => {
           rows[i][c] = field.value
-          if (rows[i].some((x,k)=>x!==sheet.rows[i][k])) changed.add(i)
+          if (rows[i].some((x,k)=>x!==table.rows[i][k])) changed.add(i)
           else changed.delete(i)
           recalc(ids)
         }
@@ -77,7 +75,7 @@ export function exploreTable(doc, sheet) {
       })
     }
     recalc(ids)
-    const place = sheet.header.findIndex(label=>/^(place|location|address)$/i.test(label))
+    const place = table.header.findIndex(label=>/^(place|location|address)$/i.test(label))
     route.hidden = place < 0 || ids.length < 2
     if (!route.hidden) route.onclick = () => {
       const stops = ids.map(i=>rows[i][place].trim()).filter(Boolean)
@@ -90,7 +88,7 @@ export function exploreTable(doc, sheet) {
     }
   }
   const route = button('Open route in Maps',()=>{})
-  sheet.header.forEach((name,c)=>{
+  table.header.forEach((name,c)=>{
     const th = el('th')
     th.append(act(name,()=>{
       direction=sort===c?-direction:1
@@ -103,8 +101,7 @@ export function exploreTable(doc, sheet) {
   })
   search.oninput=render
   viewport.append(grid)
-  const actions = div('actions')
-  actions.append(feedback,route,save)
-  editor.append(search,viewport,actions)
+  sheet.body.append(el('small','stage-note','Sorting and filtering only change this view.'),search,viewport)
+  sheet.foot.append(feedback,act('Back to document',()=>documentView(doc)),route,save)
   render()
 }

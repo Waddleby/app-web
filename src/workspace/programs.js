@@ -1,14 +1,13 @@
 import { dialog, editor, notice } from '../ui/dialog'
-import { $, el } from '../ui/dom'
-import { list, pretty, uuid, when } from '../ui/format'
-import { composer } from './composer'
-import { documentView } from './documents'
-import { closeInspector, positionInspector } from './inspector'
-import { compact, inspector } from './layout'
-import { act, disclosure, div, show, symbol } from './parts'
+import { el } from '../ui/dom'
+import { pretty, uuid, when } from '../ui/format'
+import { documentView, markNewVersion } from './documents'
+import { act, disclosure, div, show } from './parts'
 import { appDrafts, store } from './store'
 import { work } from './sync'
-import { draft } from './topics'
+
+/** Closing a dialog keeps its content for a moment. An item beside the chat is removed at once. */
+const shown = box => box.isConnected && (!dialog.contains(box) || dialog.open)
 
 export function renderProgram(doc) {
   const app = doc.program
@@ -26,15 +25,15 @@ export function renderProgram(doc) {
   for (const label of app.access) box.append(el('code','',label))
   let sending = false, timer, refreshID=0, edited=false, held=false
   const refresh = async () => {
-    if (!box.isConnected || (!dialog.open && !inspector.contains(box)) || sending) return
+    if (!shown(box) || sending) return
     const id=++refreshID
     try {
       const {document: latest} = await store.api.request('document.get',{id:doc.id},'/documents/'+doc.id)
-      if (id!==refreshID || !box.isConnected || (!dialog.open && !inspector.contains(box)) || sending) return
+      if (id!==refreshID || !shown(box) || sending) return
       box.removeAttribute('aria-busy')
       if (latest.rev !== doc.rev) {
-        if(inspector.contains(box)&&latest.program) dockApp(latest)
-        else box.replaceChildren(act('Version changed · Open latest',()=>documentView(doc)))
+        // The bar above the item offers the new version. Typed inputs stay until then.
+        markNewVersion(doc,latest.current??latest.rev)
         return
       }
       if (JSON.stringify(app)!==JSON.stringify(latest.program)) {
@@ -111,7 +110,7 @@ export function renderProgram(doc) {
       surface.addEventListener('input',e=>{if(e.isTrusted) edited=true})
       document.addEventListener('click',e=>{
         const b=e.target.closest('button[data-action]')
-        if(!b||!e.isTrusted||busy||(!dialog.open&&!inspector.contains(box)))return
+        if(!b||!e.isTrusted||busy||!shown(box))return
         const data=Object.create(null)
         for(const field of surface.querySelectorAll('input[name],textarea[name],select[name]')){
           if(field.type==='radio'&&!field.checked)continue
@@ -225,45 +224,4 @@ export function appStudio(doc) {
   editor.append(studio,actions)
   update()
   input.focus()
-}
-
-export function dockApp(doc) {
-  if ((store.topic||store.page.chatId)!==doc.topicId) return
-  const first=inspector.hidden
-  store.appDock=doc
-  inspector.hidden=false
-  inspector.classList.add('app-dock')
-  inspector.setAttribute('aria-label','App · '+doc.title)
-  const bar=div('dock-bar')
-  const close=symbol('close','Close app',closeInspector)
-  bar.append(el('strong','',doc.title),act('Edit',()=>appStudio(doc)),close)
-  const body=div('inspector-body')
-  body.append(renderProgram(doc))
-  const revise=act('Ask '+store.ws.identity.name+' to revise',()=>{
-    const d=draft()
-    if (d.text || d.sending || d.quote || d.file) return notice('Finish your existing chat draft first.')
-    d.text='Update the app '+JSON.stringify(doc.title)+' (version '+doc.rev+'). Here’s what I’d like to change.\n'
-    if (compact.matches) closeInspector()
-    composer()
-    $('#compose-text')?.focus()
-  },'secondary')
-  revise.disabled=!!store.ws.topics.find(t=>t.id===store.topic)?.archived
-  inspector.replaceChildren(bar,body,revise)
-  positionInspector()
-  if (first) close.focus()
-}
-
-export async function syncDock() {
-  const current=store.appDock
-  const meta=list(store.ws.documents).find(d=>d.id===current.id&&d.topicId===(store.topic||store.page.chatId))
-  if (!meta?.interactive) return closeInspector()
-  if (current.rev===meta.rev && !!meta.pinnedApp===!!current.pinnedApp && !!meta.appAlerts===!!current.appAlerts && !inspector.hidden) return
-  try {
-    const {document: latest}=await store.api.request('document.get',{id:current.id},'/documents/'+current.id)
-    if (store.appDock!==current) return
-    if (!latest.program) return closeInspector()
-    dockApp(latest)
-  } catch {
-    if (store.appDock===current) { closeInspector(); notice('Couldn’t load the updated app. Reopen it from Artifacts.') }
-  }
 }

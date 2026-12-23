@@ -1,4 +1,4 @@
-import { approval, chatId, history, railTopic } from './fixtures'
+import { approval, chatId, gatewaySettings, history, railTopic } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -78,6 +78,49 @@ test('an external action is reviewed before it is approved', async ({ page, serv
   expect(server.sent('POST /v1/settings/gateway')).toEqual([{ action: 'approve', id: approval.id }])
 })
 
+test('an approval stays beside the chat and closing it decides nothing @phone', async ({ page, server, open, look }) => {
+  const phone = test.info().project.name === 'phone'
+  const reviews = structuredClone(gatewaySettings)
+  Object.assign(reviews.reviews[0]!, { editField: 'body' })
+  server.replies.set('GET /v1/settings/gateway', reviews)
+  server.replies.set('POST /v1/settings/gateway', { state: 'completed' })
+  await open('#today')
+  const stage = page.locator('.stage'), pane = page.locator('.pane')
+  await pane.getByRole('button', { name: /Send email/ }).click()
+  await expect(stage.getByText('lake.hotel@example.org').first()).toBeVisible()
+  await expect(stage.getByText('Gmail · Studio')).toBeVisible()
+  await expect(pane).toBeHidden()
+  await look('review')
+  const message = stage.getByLabel('Message for Studio')
+  await message.fill('Is the garden room free on Friday and Saturday?')
+  // The conversation keeps working, and a refresh keeps the edited text.
+  await page.getByLabel(composer).fill('Thanks')
+  await server.changed()
+  await expect(message).toHaveValue('Is the garden room free on Friday and Saturday?')
+  await stage.getByLabel('Close without deciding').click()
+  await expect(stage).toBeHidden()
+  await expect(pane.getByText('Book the early train')).toBeVisible()
+  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
+  await pane.getByRole('button', { name: /Send email/ }).click()
+  await expect(message).toHaveValue('Is the garden room free on Friday and Saturday?')
+  await expect(page.getByLabel(composer)).toHaveValue('Thanks')
+  if (!phone) await expect(page.getByText('leaves platform 7')).toBeVisible()
+  await stage.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('#notice')).toHaveText('Completed')
+  await expect(stage).toBeHidden()
+  expect(server.sent('POST /v1/settings/gateway')).toEqual([{ action: 'decide', id: approval.id, decisions: [{ id: approval.id, action: 'approve', text: 'Is the garden room free on Friday and Saturday?' }] }])
+})
+
+test('an approval with an unknown outcome is not offered again', async ({ page, server, open }) => {
+  server.replies.set('POST /v1/settings/gateway', Error('500'))
+  await open()
+  await page.getByRole('button', { name: /Send email/ }).click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.stage').getByText('Couldn’t confirm the outcome. Check the connected app before trying again.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+  expect(server.sent('POST /v1/settings/gateway')).toHaveLength(1)
+})
+
 test('a request handled on another device closes for review', async ({ page, server, open }) => {
   await open()
   await page.getByRole('button', { name: /Send email/ }).click()
@@ -98,6 +141,32 @@ test('conversation details list work, files and memory', async ({ page, open, lo
   await expect(page.getByText('Prefers window seats')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('.inspector-body')).toHaveCount(0)
+})
+
+test('a review opened in Settings stays above it', async ({ page, server, open }) => {
+  await open('#settings/connectors')
+  await page.locator('#settings').getByRole('button', { name: /Send email/ }).click()
+  await expect(page.locator('#editor').getByText('lake.hotel@example.org').first()).toBeVisible()
+  await expect(page.locator('.stage')).toBeHidden()
+  await page.getByLabel('Close without deciding').click()
+  await expect(page.locator('#settings')).toBeVisible()
+  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
+})
+
+test('closing a document returns to the conversation details @phone', async ({ page, open }) => {
+  await open()
+  await page.getByRole('button', { name: /conversation details/ }).click()
+  await page.getByRole('button', { name: 'Documents' }).click()
+  await page.locator('.inspector-body').getByText('Packing list').click()
+  await expect(page.locator('.stage').getByRole('heading', { name: 'Packing list' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('.inspector-body').getByText('Packing list').click()
+  if (test.info().project.name !== 'phone') return
+  // Following a link out of it leads to the chat, not back to the details.
+  await page.locator('.stage').getByRole('button', { name: /^In Main Chat/ }).click()
+  await expect(page.locator('.stage')).toBeHidden()
+  await expect(page.locator('.inspector-body')).toHaveCount(0)
+  await expect(page.getByText('leaves platform 7')).toBeVisible()
 })
 
 test('memory can be corrected', async ({ page, server, open }) => {

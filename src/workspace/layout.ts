@@ -1,7 +1,7 @@
 import { chatRoom } from '../ui/chat'
 import { $, el } from '../ui/dom'
-import { closeInspector, positionInspector } from './inspector'
-import { act } from './parts'
+
+// The page's elements. This imports no view, so every view finds them ready.
 
 export const root = $('#workspace')
 export const { room, header, titleBox, title, toolbar, scroller, content, foot } = chatRoom(el)
@@ -12,26 +12,30 @@ sidebar.hidden = true
 /** For You, Tasks or Artifacts, beside the conversation. */
 export const pane = el('aside', 'pane')
 pane.hidden = true
+/** The one item being read or decided, beside the conversation. */
+export const stage = el('section', 'stage')
+stage.hidden = true
 export const syncStatus = el('small', 'sync')
 titleBox.append(syncStatus)
-root.append(sidebar, room, pane)
+root.append(sidebar, room, pane, stage)
 export const inspector = el('aside', 'conversation-inspector')
 inspector.id = 'transcriptPanel'
 inspector.setAttribute('aria-label', 'Conversation details')
 inspector.hidden = true
-export const shade = act('', closeInspector, 'inspector-shade')
+export const shade = el('button', 'inspector-shade')
+shade.type = 'button'
 shade.setAttribute('aria-label', 'Dismiss conversation details')
 shade.hidden = true
 root.append(shade, inspector)
 export const compact = matchMedia('(max-width: 1000px)')
-compact.onchange = positionInspector
 export const phone = matchMedia('(max-width: 760px)')
 /** Room for the sidebar and a list at the same time. */
 export const wide = matchMedia('(min-width: 1200px)')
-// On a phone the lists cover the conversation and leave its header and message field.
+// Lists and items cover the messages at most. The header, a running call and, beside a list, the message field stay.
 const edges = new ResizeObserver(() => {
-  root.style.setProperty('--room-head', header.offsetHeight + 'px')
+  root.style.setProperty('--room-head', scroller.offsetTop + 'px')
   root.style.setProperty('--room-foot', foot.offsetHeight + 'px')
 })
 edges.observe(header)
+edges.observe(scroller)
 edges.observe(foot)

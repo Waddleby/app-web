@@ -1,6 +1,8 @@
 import { dialog } from '../ui/dialog'
 import { composer } from './composer'
+import { phone } from './layout'
 import { leaveSidebar } from './panes'
+import { closeStage } from './stage'
 import { type Draft, drafts, store } from './store'
 
 export function topicName(id?: string) {
@@ -10,6 +12,7 @@ export function goto(id: string) {
   location.hash = id && id !== store.page.chatId ? 'chat/' + id : 'chat'
   if (dialog.open) dialog.close()
   leaveSidebar()
+  if (phone.matches) closeStage()
   // A list can prepare a draft for the conversation that is already open beside it.
   const field = document.querySelector<HTMLTextAreaElement>('#compose-text')
   if ((id === store.page.chatId ? '' : id) === store.topic && field && field.value !== draft().text) composer()

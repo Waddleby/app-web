@@ -10,7 +10,6 @@ import { compact, inspector, room, root, shade, sidebar } from './layout'
 import { learning, notes } from './memory'
 import { act, disclosure, div, entry, item, show, symbol } from './parts'
 import { birdState } from './presence'
-import { syncDock } from './programs'
 import { projectPanel } from './project'
 import { pending, requestView } from './requests'
 import { scheduleView } from './schedules'
@@ -18,6 +17,9 @@ import { store } from './store'
 import { work } from './sync'
 import { commitmentRows, taskRows } from './tasks'
 import { goto } from './topics'
+
+shade.onclick = () => closeInspector()
+compact.onchange = () => positionInspector()
 
 export function positionInspector() {
   root.classList.toggle('transcribing', !!store.openCall)
@@ -27,8 +29,6 @@ export function positionInspector() {
   room.inert = sidebar.inert = visible && (compact.matches || root.classList.contains('is-expanded'))
 }
 export function closeInspector() {
-  store.appDock = null
-  inspector.classList.remove('app-dock')
   const call = store.openCall && document.getElementById('message-' + store.openCall)?.querySelector('.call-entry')
   store.openCall = ''
   root.classList.remove('is-expanded')
@@ -56,7 +56,6 @@ export function inspect() {
 }
 let tab = 'Tasks'
 export function renderInspector() {
-  if (store.appDock) { syncDock(); return }
   if (inspector.hidden || !store.page || store.openCall) return
   const previous = inspector.querySelector('.inspector-body')?.scrollTop || 0
   const t = store.ws.topics.find((v) => v.id === store.topic)

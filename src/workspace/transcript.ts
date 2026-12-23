@@ -8,7 +8,7 @@ import { act, div } from './parts'
 import { store } from './store'
 
 export async function transcript(m: Message & Required<Pick<Message, 'call'>>) {
-  if (store.openCall || store.appDock) closeInspector()
+  if (store.openCall) closeInspector()
   store.openCall = m.id
   inspector.hidden = false
   inspector.classList.add('transcript-panel')

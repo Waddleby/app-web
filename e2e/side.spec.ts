@@ -26,6 +26,18 @@ test('a side question stays out of the conversation until it is kept @phone', as
   await expect.poll(() => server.asides.size).toBe(0)
 })
 
+test('a side question leaves the buttons of an open item free', async ({ page, open }) => {
+  await open()
+  await page.getByRole('button', { name: /Send email/ }).click()
+  await page.getByRole('button', { name: 'Ask on the side' }).click()
+  const side = (await page.getByRole('complementary', { name: 'Side question' }).boundingBox())!
+  const stage = (await page.locator('.stage').boundingBox())!
+  expect(side.x + side.width).toBeLessThan(stage.x)
+  await page.getByLabel('Message Pip').fill('Both at once')
+  await page.locator('.stage').getByLabel('Close without deciding').click()
+  await expect(page.getByLabel('Message Pip')).toHaveValue('Both at once')
+})
+
 test('a side question belongs to its topic and can be retried', async ({ page, server, open }) => {
   server.sideAnswer = { state: 'failed' }
   await open('#chat/' + railTopic)

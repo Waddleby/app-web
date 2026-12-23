@@ -1,9 +1,9 @@
 import { download, retrieve } from '../api/files'
 import type { ChatFile } from '../api/contract'
-import { editor } from '../ui/dialog'
 import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
-import { act, item, show } from './parts'
+import { act, item } from './parts'
+import { present } from './stage'
 import { images, store } from './store'
 import { topicName } from './topics'
 
@@ -31,14 +31,13 @@ export function fileRow(parent: Element, f: ChatFile) {
     })
     row.firstElementChild!.replaceWith(img)
     img.onclick = () => {
-      show(f.name)
+      const sheet = present({ key: 'file:' + f.id, label: 'Picture · ' + topicName(f.topicId), title: f.name })
+      if (!sheet) return
       const big = el('img', 'large-picture')
       big.src = img.src
       big.alt = f.name
-      editor.append(
-        big,
-        act('Download', () => getFile(f), 'primary'),
-      )
+      sheet.body.append(big)
+      sheet.foot.append(act('Download', () => getFile(f), 'secondary'))
     }
   }
 }

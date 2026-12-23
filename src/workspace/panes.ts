@@ -2,9 +2,10 @@ import { el } from '../ui/dom'
 import { artifacts } from './artifacts'
 import { renderHeader, toggles } from './header'
 import { closeInspector } from './inspector'
-import { inspector, pane, phone, root, scroller, sidebar, wide } from './layout'
+import { foot, inspector, pane, phone, root, scroller, sidebar, stage, wide } from './layout'
 import { act, div, empty, entry, symbol } from './parts'
 import { renderSidebar } from './sidebar'
+import { closeStage, keepingNewest } from './stage'
 import { type List, saveLayout, store } from './store'
 import { reload, work } from './sync'
 import { tasks } from './tasks'
@@ -16,15 +17,24 @@ export const lists: Record<List, string> = { today: 'For You', tasks: 'Tasks', a
 const conversation = () => (store.topic ? '#chat/' + store.topic : '#chat')
 
 export function showPanes() {
-  sidebar.hidden = !store.sidebar
-  pane.hidden = !store.pane
-  root.classList.toggle('with-sidebar', store.sidebar)
-  root.classList.toggle('with-pane', !!store.pane)
-  // On a phone a list covers the messages, so they leave the tab order.
-  scroller.inert = phone.matches && (store.sidebar || !!store.pane)
+  const whole = !!store.stage && stage.classList.contains('is-wide')
+  keepingNewest(() => {
+    sidebar.hidden = !store.sidebar
+    // An open item lies over the list it came from. Closing it shows the list again.
+    pane.hidden = !store.pane || !!store.stage
+    stage.hidden = !store.stage
+    root.classList.toggle('with-sidebar', store.sidebar)
+    root.classList.toggle('with-pane', !!store.pane && !store.stage)
+    root.classList.toggle('with-stage', !!store.stage)
+    root.classList.toggle('whole-stage', whole)
+  })
+  // What is covered leaves the tab order. A phone has room for one thing at a time.
+  scroller.inert = whole || (phone.matches && (store.sidebar || !!store.pane || !!store.stage))
+  foot.inert = whole
   renderHeader()
 }
 export function openSidebar() {
+  if (!wide.matches && !closeStage()) return
   store.sidebar = true
   if (!wide.matches) {
     if (!inspector.hidden) closeInspector()
@@ -47,7 +57,8 @@ export function leaveSidebar() {
   showPanes()
 }
 export function openList(list: List) {
-  if (store.pane === list && inspector.hidden) return closePane()
+  if (store.pane === list && inspector.hidden && !store.stage) return closePane()
+  if (!closeStage()) return
   if (!inspector.hidden) closeInspector()
   if (location.hash === '#' + list) return
   location.hash = list
@@ -102,20 +113,21 @@ export function renderPane() {
 }
 /** Shows the list an address asks for, or the one the owner keeps open. */
 export function arrange(asked: List | '') {
+  const room = wide.matches || !store.stage
   if (asked && store.kept.pane && asked !== store.kept.pane) {
     store.kept.pane = asked
     saveLayout()
   }
   if (phone.matches) {
     store.pane = asked
-    store.sidebar &&= !asked
+    store.sidebar &&= !asked && room
   } else if (wide.matches) {
     store.pane = asked || store.kept.pane
     store.sidebar ||= store.kept.sidebar
   } else {
     if (asked) store.sidebar = false
     store.pane = asked || (store.sidebar ? '' : store.kept.pane)
-    store.sidebar ||= store.kept.sidebar && !store.pane
+    store.sidebar = room && (store.sidebar || (store.kept.sidebar && !store.pane))
   }
   showPanes()
 }
