@@ -1,7 +1,8 @@
 import { actions } from './form'
 import { app } from './state'
-import { editor, field, modal } from '../ui/dialog'
+import { editor, field, modal, notice } from '../ui/dialog'
 import { button, el } from '../ui/dom'
+import { pretty } from '../ui/format'
 
 const weekdays = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
 export function hoursLabel(h) {
@@ -13,40 +14,72 @@ export const timingModes = {
   personal: 'After work',
   anytime: 'No timing rule',
 }
-export function editTiming(area, rule) {
-  modal('Notification timing', area)
+// Pip and the Apple app know open source by this key.
+const areaKey = (name) => {
+  const words = name.trim().toLowerCase().replace(/\s+/g, ' ')
+  const known = Object.keys(app.state.attention.areas || {}).find((key) => key.replaceAll('_', ' ') === words)
+  return known || (words === 'open source' ? 'open_source' : words)
+}
+/** Edits the rule of one area. Without an area it adds a rule. */
+export function editTiming(area, rule = { mode: 'personal' }) {
+  if (area) modal('Notification timing', pretty(area))
+  else modal('Add a rule', 'Choose when updates about one part of your life reach you.')
+  const areas = app.state.attention.areas || {}
+  let title
+  if (!area) {
+    title = field(editor, 'Area', 'area', '', 'text', 'Volunteering', true)
+    title.maxLength = 48
+    const unused = el('datalist')
+    unused.id = 'unused-areas'
+    unused.append(...Object.keys(areas).filter((key) => areas[key].mode === 'anytime').map((key) => new Option('', pretty(key))))
+    title.setAttribute('list', unused.id)
+    editor.append(unused)
+  }
   const mode = el('select')
   mode.name = 'mode'
-  for (const [key, label] of Object.entries(timingModes)) mode.append(new Option(label, key))
+  for (const [key, label] of Object.entries(timingModes)) if (key !== 'anytime') mode.append(new Option(label, key))
   mode.value = rule.mode
   const label = el('label', '', 'Delivery')
   label.append(mode)
   editor.append(label)
-  const name = field(editor, 'Brief name (optional)', 'digest', rule.digest || '')
+  field(editor, 'Brief name (optional)', 'digest', rule.digest || '')
   const help = el('p')
   editor.append(help)
   mode.onchange = () => {
-    name.disabled = mode.value === 'anytime'
     help.textContent = {
       work: 'Only critical alerts can interrupt outside work hours.',
       work_briefs:
         'Group routine updates at work start and lunch. Important updates can interrupt, subject to quiet hours.',
       personal:
         'During work hours, hold routine updates until work ends. Important updates can interrupt.',
-      anytime: 'Follow your usual notification preferences.',
     }[mode.value]
   }
   mode.onchange()
-  actions(editor, 'Save', (d) => ({
-    command: {
-      action: 'set_attention',
-      chatId: app.state.chatId,
-      mode: 'codex',
-      rev: app.state.attention.rev,
-      commandId: crypto.randomUUID(),
-      attention: { mode: d.mode, area, digest: d.digest?.trim() || undefined },
-    },
-  }))
+  // A plain button, so that Enter in a field always saves.
+  let removing = false
+  const remove = area && button('Remove rule', () => {
+    removing = true
+    editor.requestSubmit()
+  }, 'danger')
+  actions(editor, area ? 'Save' : 'Add rule', (d) => {
+    const attention = { mode: d.mode, area: area || areaKey(title.value), digest: d.digest?.trim() || undefined }
+    if (removing) Object.assign(attention, { mode: 'anytime', digest: undefined })
+    removing = false
+    if (!/^[\p{L}\p{Nd}_ -]{1,48}$/u.test(attention.area)) throw Error('Use letters, numbers, spaces or hyphens for the area.')
+    if (!area && (areas[attention.area]?.mode ?? 'anytime') !== 'anytime')
+      throw Error('This area already has a rule. Close this and choose Edit beside it.')
+    return {
+      command: {
+        action: 'set_attention',
+        chatId: app.state.chatId,
+        mode: 'codex',
+        rev: app.state.attention.rev,
+        commandId: crypto.randomUUID(),
+        attention,
+      },
+    }
+  }, remove, '', ({ command }) =>
+    notice(command.attention.mode === 'anytime' ? 'Rule removed. These updates now follow your usual preferences.' : 'Settings saved'))
 }
 export function editHours() {
   const hours = app.state.attention

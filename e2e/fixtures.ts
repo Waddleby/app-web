@@ -10,7 +10,7 @@ const hex = (c: string, n = 32) => c.repeat(n)
 const identity = { rev: 2, name: 'Pip', color: 'Lake' }
 const attention = {
   rev: 1, hoursSet: true, days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00',
-  areas: { work: { mode: 'work' } },
+  areas: { work: { mode: 'work' }, open_source: { mode: 'personal', digest: 'Evening' } },
   learned: [{ id: id(60), text: 'Prepare client meetings 20 minutes ahead', kind: 'meeting' }],
 }
 const question = {
