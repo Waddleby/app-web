@@ -65,7 +65,7 @@ export function present(piece: Piece): Sheet | undefined {
   if (before && before.leave?.() === false) return
   if (!before) {
     origin = document.activeElement as HTMLElement | null
-    fromDetails = !inspector.hidden && !store.openCall
+    fromDetails = !inspector.hidden
   }
   const { label, shut, body, paper, foot } = frame()
   const y = before?.key === piece.key ? body.scrollTop : 0

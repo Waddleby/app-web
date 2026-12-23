@@ -22,25 +22,16 @@ shade.onclick = () => closeInspector()
 compact.onchange = () => positionInspector()
 
 export function positionInspector() {
-  root.classList.toggle('transcribing', !!store.openCall)
   const visible = !inspector.hidden
   root.classList.toggle('inspecting', visible)
   shade.hidden = !visible || !compact.matches
-  room.inert = sidebar.inert = visible && (compact.matches || root.classList.contains('is-expanded'))
+  room.inert = sidebar.inert = visible && compact.matches
 }
 export function closeInspector() {
-  const call = store.openCall && document.getElementById('message-' + store.openCall)?.querySelector('.call-entry')
-  store.openCall = ''
-  root.classList.remove('is-expanded')
-  inspector.classList.remove('transcript-panel')
-  inspector.setAttribute('aria-label', 'Conversation details')
   inspector.hidden = true
   inspector.replaceChildren()
   positionInspector()
-  if (call) {
-    call.setAttribute('aria-expanded', 'false')
-    call.focus({ preventScroll: true })
-  } else details.focus({ preventScroll: true })
+  details.focus({ preventScroll: true })
   renderHeader()
 }
 export function inspect() {
@@ -56,7 +47,7 @@ export function inspect() {
 }
 let tab = 'Tasks'
 export function renderInspector() {
-  if (inspector.hidden || !store.page || store.openCall) return
+  if (inspector.hidden || !store.page) return
   const previous = inspector.querySelector('.inspector-body')?.scrollTop || 0
   const t = store.ws.topics.find((v) => v.id === store.topic)
   const id = store.topic || store.page.chatId

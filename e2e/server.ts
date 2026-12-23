@@ -7,14 +7,15 @@ export type Call = { via: string; body: Json }
 
 export class Server {
   calls: Call[] = []
-  // Method or "VERB /path" to a replacement reply, an Error to reject, or null to stay silent.
+  // Method or "VERB /path" to a replacement reply, a function of the request, an Error to reject, or null to stay silent.
   replies = new Map<string, unknown>()
   sockets: WebSocketRoute[] = [] // Signed in and ready for frames.
   socketOpen = true
 
   #answer(name: string, body: Json): unknown {
     this.calls.push({ via: name, body })
-    if (this.replies.has(name)) return this.replies.get(name)
+    const reply = this.replies.get(name)
+    if (this.replies.has(name)) return typeof reply === 'function' ? reply(body) : reply
     const side = /^(\w+) \/v1\/chat\/side\/([0-9a-f-]{36})(\/keep)?$/.exec(name)
     if (side) return this.#side(side[1]!, side[2]!, !!side[3], body)
     switch (name) {
