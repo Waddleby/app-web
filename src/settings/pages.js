@@ -1,4 +1,3 @@
-import { call, passkey, supportsPasskeys } from '../api/access'
 import { appearance, personality } from './assistant'
 import { edit } from './connector'
 import { editHours, editTiming, hoursLabel, morning, timingModes } from './day'
@@ -6,6 +5,7 @@ import { actions } from './form'
 import { journeys } from './journeys'
 import { canLeave } from './navigation'
 import { openPairing } from './pair-device'
+import { passkeys } from './passkeys'
 import { deviceList, passwordEditor, profileForm } from './preferences'
 import { row } from './rows'
 import { app } from './state'
@@ -95,62 +95,11 @@ export function display(key) {
     section('Password', [
       row('', 'Change password', 'Use at least 8 characters', () => passwordEditor(ui), '›'),
     ])
-    const manage = async () => {
-      modal('Passkeys', 'Your password will keep working on other devices.')
-      const info = await call('/login')
-      if (!supportsPasskeys() || !info.passkey)
-        editor.append(
-          el('p', '', 'Open the configured HTTPS hostname in a browser with passkey support.'),
-        )
-      else {
-        editor.append(
-          button(
-            'Add a passkey',
-            async (event) => {
-              const save = event.currentTarget
-              save.disabled = true
-              try {
-                await passkey(true)
-                dialog.close()
-                notice('Passkey added')
-              } catch (e) {
-                problem(editor, e.message)
-              } finally {
-                save.disabled = false
-              }
-            },
-            'primary',
-          ),
-        )
-        if (info.passkey === 'registered')
-          editor.append(
-            button(
-              'Remove all passkeys',
-              async () => {
-                if (!confirm('Remove all passkeys? Your password will still work.')) return
-                try {
-                  await call('/passkey/remove', 'POST', {})
-                  dialog.close()
-                  notice('Passkeys removed')
-                } catch (e) {
-                  problem(editor, e.message)
-                }
-              },
-              'danger',
-            ),
-          )
-      }
-      editor.append(button('Close', () => dialog.close()))
-    }
-    section('Sign-in', [
-      row(
-        '',
-        'Passkeys',
-        'Use your device to sign in',
-        () => manage().catch((e) => problem(editor, e.message)),
-        '›',
-      ),
-    ])
+    const saved = el('div')
+    section('Passkeys', [saved], passkeys(saved))
+    list.append(
+      el('small', '', 'Use your device to sign in. Your password keeps working. Removing a passkey here doesn’t delete it from your password manager.'),
+    )
   }
   if(key==='journeys') journeys(list,{el,button,field,notice,edit})
   if (key === 'day') {

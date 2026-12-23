@@ -36,6 +36,8 @@ export interface Routes {
   'POST /v1/settings/passkey/register': { body: undefined; result: PasskeyChallenge }
   'POST /v1/settings/passkey/create': { body: WebCredential; result: null }
   'POST /v1/settings/passkey/remove': { body: undefined; result: null }
+  'POST /v1/settings/passkey/revoke': { body: PasskeyRevocation; result: null }
+  'GET /v1/settings/passkeys': { body: undefined; result: PasskeyList }
   'GET /v1/settings/plan': { body: undefined; result: PlanStatus }
   'POST /v1/settings/plan': { body: undefined; result: PlanStart }
   'GET /v1/settings/gateway': { body: undefined; result: GatewaySettings }
@@ -286,6 +288,17 @@ export type ReviewResponse =
   | {
       state: 'running' | 'completed' | 'denied' | 'unconfirmed' | 'changed' | 'expired'
     }
+export type PasskeyList = {
+  id: string
+  /**
+   * Where the passkey is kept, or Passkey if unknown.
+   */
+  name: string
+  /**
+   * Absent for passkeys added before this was recorded.
+   */
+  added?: string
+}[]
 export type DeviceList = {
   id: string
   platform: string
@@ -348,6 +361,7 @@ export interface Contract {
   ChangePassword?: ChangePassword
   SettingsLogin?: SettingsLogin
   SettingsEdit?: SettingsEdit
+  PasskeyRevocation?: PasskeyRevocation
   DeviceAction?: DeviceAction
   PairDevice?: PairDevice
   Identifier?: Identifier
@@ -520,6 +534,7 @@ export interface Contract {
   SkillLibrary?: SkillLibrary
   SettingsPanel?: SettingsPanel
   SettingsSession?: SettingsSession
+  PasskeyList?: PasskeyList
   PasskeyChallenge?: PasskeyChallenge
   MeetResult?: MeetResult
   SettingsEnrollment?: SettingsEnrollment
@@ -869,6 +884,9 @@ export interface DoUndoAdaptation {
   commandId: Identifier
   action: 'undo_adaptation'
   target: Identifier
+}
+export interface PasskeyRevocation {
+  id: string
 }
 export interface PairDevice {
   code: string
