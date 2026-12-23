@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.4.0'
+export const contractVersion = '1.5.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -26,6 +26,7 @@ export interface Methods {
 export interface Routes {
   'POST /v1/settings/journeys': { body: TravelRequest; result: TravelPage }
   'POST /v1/settings/review': { body: ReviewAction; result: ReviewResponse }
+  'POST /v1/settings/home': { body: HomeEdit; result: HomeDevices }
   'POST /v1/settings/people': { body: PeopleEdit; result: PeopleReview }
   'POST /v1/settings/meet': { body: MeetQuery; result: MeetResult }
   'GET /v1/settings/setup': { body: undefined; result: SetupProgress }
@@ -224,7 +225,6 @@ export type WorkChange =
   | DoDecline
   | DoConfirmWrite
   | DoCheckedWrite
-  | DoRetryHome
   | DoDismissUpdate
   | DoDraftComment
   | DoBookingUpdate
@@ -352,6 +352,7 @@ export interface Contract {
   ReviewAction?: ReviewAction
   ReviewBatch?: ReviewBatch
   SingleReview?: SingleReview
+  HomeEdit?: HomeEdit
   PeopleEdit?: PeopleEdit
   MeetQuery?: MeetQuery
   CallRecord?: CallRecord
@@ -446,7 +447,6 @@ export interface Contract {
   DoDecline?: DoDecline
   DoConfirmWrite?: DoConfirmWrite
   DoCheckedWrite?: DoCheckedWrite
-  DoRetryHome?: DoRetryHome
   DoDismissUpdate?: DoDismissUpdate
   DoDraftComment?: DoDraftComment
   DoBookingUpdate?: DoBookingUpdate
@@ -525,6 +525,8 @@ export interface Contract {
   ReviewResponse?: ReviewResponse
   GatewayReview?: GatewayReview
   GatewayTool?: GatewayTool
+  HomeSelection?: HomeSelection
+  HomeDevices?: HomeDevices
   PeopleReview?: PeopleReview
   GatewayAccount?: GatewayAccount
   GatewaySettings?: GatewaySettings
@@ -749,6 +751,18 @@ export interface ReviewBatch {
     action: 'approve' | 'deny'
     text?: string
   }[]
+}
+export interface HomeEdit {
+  action: 'list' | 'save'
+  id: string
+  rev?: string
+  devices?: HomeSelection
+}
+/**
+ * Shared devices by exact entity ID. A missing device is not shared.
+ */
+export interface HomeSelection {
+  [k: string]: 'read' | 'control' | undefined
 }
 export interface PeopleEdit {
   action: 'list' | 'search' | 'link' | 'remove'
@@ -1716,16 +1730,6 @@ export interface DoCheckedWrite {
   target: Identifier
 }
 /**
- * Request renewed review of an eligible Home Assistant action.
- */
-export interface DoRetryHome {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'retry_home'
-  target: Identifier
-}
-/**
  * Connector event ID.
  */
 export interface DoDismissUpdate {
@@ -2525,6 +2529,19 @@ export interface GatewayTool {
   fingerprint: string
   schema: null
 }
+export interface HomeDevices {
+  rev: string
+  devices: HomeSelection
+  choices?: {
+    id: string
+    name?: string
+    area?: string
+    class?: string
+    diagnostic?: boolean
+    hidden?: boolean
+    actions?: boolean
+  }[]
+}
 export interface PeopleReview {
   enabled: boolean
   rev: string
@@ -2558,6 +2575,10 @@ export interface GatewayAccount {
   signed?: boolean
   pending?: boolean
   accessIssue?: 'denied' | 'sign_in' | 'service_disabled'
+  /**
+   * Home Assistant devices the owner shared.
+   */
+  devices?: number
   id: string
   name: string
   service: string
@@ -3002,7 +3023,6 @@ export interface Request {
   answer?: string
   before?: string
   blocked?: string
-  canRetry?: boolean
   canReview?: boolean
   checked?: boolean
   continuation?: string

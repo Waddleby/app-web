@@ -23,6 +23,14 @@ const failures: Record<string, Record<number, string>> = {
     502: 'Check the provider, account permissions and search details.',
     0: 'Unable to load this journey.',
   },
+  '/home': {
+    404: 'This account was removed. Refresh settings.',
+    409: 'The selection changed elsewhere. Reopen Devices.',
+    422: 'Choose up to 1,000 devices.',
+    424: 'Home Assistant refused the token. Create a new one and replace it under Manage account.',
+    502: 'Couldn’t reach Home Assistant. Check its address and that it’s running.',
+    0: 'Couldn’t load your devices. Please try again.',
+  },
   '/gateway': {
     403: 'The provider denied discovery. Check the service and your organization’s access policy.',
     409: 'Permissions changed. Refresh settings and try again.',
