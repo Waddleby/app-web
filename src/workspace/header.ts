@@ -4,7 +4,7 @@ import { el } from '../ui/dom'
 import { list } from '../ui/format'
 import { icon } from '../ui/icons'
 import { inspect } from './inspector'
-import { header, inspector, phone, title, toolbar } from './layout'
+import { header, inspector, pane, phone, settings, sidebar, title, toolbar } from './layout'
 import { act, div, symbol } from './parts'
 import { birdState } from './presence'
 import { closeSidebar, openList, openSidebar } from './panes'
@@ -23,7 +23,7 @@ function tool(key: string, label: string, handler: () => unknown) {
 }
 // These stay in place while the page refreshes, so focus is never lost.
 export const toggles: Record<'chats' | List, HTMLButtonElement> = {
-  chats: tool('sidebar', 'Chats', () => (store.sidebar ? closeSidebar() : openSidebar())),
+  chats: tool('sidebar', 'Chats', () => (store.sidebar && !settings.open ? closeSidebar() : openSidebar())),
   today: tool('today', 'For You', () => openList('today')),
   tasks: tool('tasks', 'Tasks', () => openList('tasks')),
   artifacts: tool('artifacts', 'Artifacts', () => openList('artifacts')),
@@ -63,12 +63,12 @@ export function renderHeader() {
   waiting.hidden = !others.length
   waiting.setAttribute('aria-label', 'Another chat needs you')
   toggles.chats.dataset.tip = phone.matches ? 'Menu' : 'Chats'
-  toggles.chats.setAttribute('aria-expanded', String(store.sidebar))
+  toggles.chats.setAttribute('aria-expanded', String(!sidebar.hidden))
   const requests = pending().length + tools.reviews().length
   count.textContent = requests ? String(requests) : ''
   toggles.today.setAttribute('aria-label', requests ? 'For You, ' + requests + ' waiting' : 'For You')
   for (const key of ['today', 'tasks', 'artifacts'] as const)
-    toggles[key].setAttribute('aria-expanded', String(store.pane === key && inspector.hidden && !store.stage))
+    toggles[key].setAttribute('aria-expanded', String(store.pane === key && !pane.hidden && inspector.hidden))
   home.hidden = !store.topic
   home.dataset.tip = 'Back to ' + name
   home.setAttribute('aria-label', home.dataset.tip)

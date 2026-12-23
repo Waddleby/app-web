@@ -6,6 +6,7 @@ import { notice } from '../ui/dialog'
 import { $, avatar, button, el } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { client } from '../workspace/index'
+import { openSidebar, showPanes } from '../workspace/panes'
 
 const panel = $('#settings')
 const phone = matchMedia('(max-width: 680px)')
@@ -83,26 +84,30 @@ function showSettings(requested) {
   client.preferences(utility || key === 'day' ? key : null)
   if (libraryPage) library.show(app.state, title)
   else if (!utility) display(key)
-  if (!panel.open) panel.showModal()
+  if (!panel.open) panel.show()
+  backLabel()
+  showPanes()
   panel.querySelector('.settings-pane').scrollTop = 0
   if (phone.matches && !showIndex) $('#back').focus({ preventScroll: true })
 }
-function closeSettings() {
-  if (!panel.open || !canLeave()) return
+/** False when the owner keeps unsaved changes. */
+export function closeSettings() {
+  if (!panel.open) return true
+  if (!canLeave()) return false
   panel.close()
   client.preferences(null)
   history.replaceState(null, '', returnTo)
   document.title = 'Waddleby'
+  showPanes()
+  return true
 }
-$('#close-settings').onclick = closeSettings
-panel.oncancel = (e) => {
-  e.preventDefault()
-  closeSettings()
-}
-panel.onclick = (e) => {
-  if (e.target === panel) closeSettings()
+$('#close-settings').onclick = () => closeSettings()
+const inSection = () => phone.matches && !panel.classList.contains('index-only')
+function backLabel() {
+  $('#back').ariaLabel = $('#back').title = inSection() ? 'Back to settings' : 'Back to chats'
 }
 $('#back').onclick = () => {
+  if (!inSection()) return openSidebar()
   choose('')
   $('#settings-nav button')?.focus()
 }
@@ -122,6 +127,7 @@ phone.onchange = () => {
     panel.classList.toggle('index-only', index)
     $('#settings-title').textContent =
       phone.matches && !index ? $('#page-title').textContent : 'Settings'
+    backLabel()
   }
 }
 export function route() {
@@ -156,6 +162,7 @@ export function route() {
     }
     panel.close()
     client.preferences(null)
+    showPanes()
   }
   const path = location.hash || '#chat'
   if (initial || returnTo !== path) client.open(app.state)

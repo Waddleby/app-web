@@ -1,10 +1,10 @@
-import { dialog, editor } from '../ui/dialog'
-import { $, el } from '../ui/dom'
+import { dialog } from '../ui/dialog'
+import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { details, renderHeader } from './header'
 import { closeInspector, inspect } from './inspector'
 import { inspector, scroller, stage, wide } from './layout'
-import { div, show, symbol } from './parts'
+import { div, symbol } from './parts'
 import { showPanes } from './panes'
 import { store } from './store'
 
@@ -19,7 +19,7 @@ export interface Piece {
   leave?: () => boolean
   closed?: () => void
 }
-/** Where an item is shown. Its parts stay the same beside the chat and in a dialog. */
+/** Where an item is shown. */
 export interface Sheet {
   heading: HTMLElement
   body: HTMLElement
@@ -37,6 +37,7 @@ function build() {
     stage.classList.toggle('is-wide')
     showStage()
   })
+  expand.classList.add('stage-expand')
   const shut = symbol('close', 'Close', () => closeStage(true))
   const head = div('stage-head'), body = div('stage-body'), paper = div('stage-paper'), foot = div('stage-foot')
   head.append(label, expand, shut)
@@ -55,12 +56,8 @@ function showStage() {
   expand.setAttribute('aria-label', expand.title)
   showPanes()
 }
-/** Settings is a modal window. What is opened from it has to be a dialog above it. */
-const covered = () => $<HTMLDialogElement>('#settings').open
-
 /** Opens an item beside the conversation. Undefined means the owner kept the one that is open. */
 export function present(piece: Piece): Sheet | undefined {
-  if (covered()) return inDialog(piece)
   const before = store.stage
   if (before && before.leave?.() === false) return
   if (!before) {
@@ -88,24 +85,6 @@ export function present(piece: Piece): Sheet | undefined {
   })
   if (!before || !stage.contains(document.activeElement)) shut.focus({ preventScroll: true })
   return { heading, body: paper, foot, live: () => store.stage === piece, close: () => void (store.stage === piece && closeStage(true)) }
-}
-function inDialog(piece: Piece): Sheet {
-  show(piece.title, piece.label)
-  const { leave, closed } = piece
-  const heading = editor.querySelector('h2')!
-  const mine = () => dialog.open && heading.isConnected
-  if (leave) {
-    const ask = (e: Event) => {
-      if (!mine() || leave()) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-    }
-    editor.querySelector('.detail-close')!.addEventListener('click', ask, true)
-    dialog.addEventListener('cancel', ask)
-    dialog.addEventListener('close', () => dialog.removeEventListener('cancel', ask), { once: true })
-  }
-  if (closed) dialog.addEventListener('close', closed, { once: true })
-  return { heading, body: editor, foot: editor, live: mine, close: () => void (mine() && dialog.close()) }
 }
 /** Closing decides nothing. `back` returns to the details the item came from. A list is still underneath. */
 export function closeStage(back = false) {

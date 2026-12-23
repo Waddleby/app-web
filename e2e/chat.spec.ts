@@ -143,16 +143,6 @@ test('conversation details list work, files and memory', async ({ page, open, lo
   await expect(page.locator('.inspector-body')).toHaveCount(0)
 })
 
-test('a review opened in Settings stays above it', async ({ page, server, open }) => {
-  await open('#settings/connectors')
-  await page.locator('#settings').getByRole('button', { name: /Send email/ }).click()
-  await expect(page.locator('#editor').getByText('lake.hotel@example.org').first()).toBeVisible()
-  await expect(page.locator('.stage')).toBeHidden()
-  await page.getByLabel('Close without deciding').click()
-  await expect(page.locator('#settings')).toBeVisible()
-  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
-})
-
 test('closing a document returns to the conversation details @phone', async ({ page, open }) => {
   await open()
   await page.getByRole('button', { name: /conversation details/ }).click()

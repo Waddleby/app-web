@@ -8,7 +8,6 @@ export function notice(text: string) {
   clearTimeout(timer)
   const feedback = $('#notice')
   if (dialog.open) dialog.append(feedback)
-  else if ($<HTMLDialogElement>('#settings').open) $('#settings').append(feedback)
   else document.body.append(feedback)
   feedback.textContent = text
   feedback.hidden = false
