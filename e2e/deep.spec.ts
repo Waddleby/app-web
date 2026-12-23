@@ -32,6 +32,9 @@ test('a voice call delegates work and saves its transcript', async ({ page, serv
     event({ type: 'session.output_transcript.delta', start_ms: 1000, end_ms: 1500, delta: 'On it.' })
   })
   await expect.poll(() => server.sent('chat.send')).toMatchObject([{ chatId, body: 'Check the trains', voiceRequest: true }])
+  await page.getByRole('button', { name: 'Tasks', exact: true }).click()
+  await expect(page.locator('.pane').getByText('Compare seat reservations')).toBeVisible()
+  await expect(page.locator('.call-strip')).toBeVisible()
   await page.getByRole('button', { name: 'End', exact: true }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{
     chatId, turns: [{ owner: true, startMs: 100, text: 'Check the trains' }, { owner: false, startMs: 1000, text: 'On it.' }],
