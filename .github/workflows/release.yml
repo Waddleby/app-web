@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir release
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="$(git show -s --format=%cI HEAD)" \
-            -cf - -C dist . -C .. LICENSE LICENSE.pdfjs NOTICE | gzip -n > "release/waddleby-web-$VERSION.tar.gz"
+            -cf - -C dist . -C .. LICENSE LICENSE.pdfjs LICENSE.sofiasans NOTICE | gzip -n > "release/waddleby-web-$VERSION.tar.gz"
           (cd release && sha256sum ./*.tar.gz > SHA256SUMS)
       - name: Sign provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
