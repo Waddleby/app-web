@@ -166,6 +166,18 @@ export const gatewaySettings = {
     query: { action: 'call_mcp_tool', tool: 'send_message', account: 'studio.gmail', arguments: '{"to":"lake.hotel@example.org"}' },
   }],
 }
+export const homeAccount = { ...gatewaySettings.accounts[0]!, id: 'homeassistant_0123456789abcdef', name: 'Flat', service: 'homeassistant', poll: false, pollStatus: undefined, fixed: true, devices: 0, tools: [tool('read_device_history', 'allow'), tool('control_device', 'ask', false)] }
+export const homeDevices = {
+  rev: 'h1', devices: { 'light.desk': 'control', 'sensor.old_meter': 'read' },
+  choices: [
+    { id: 'light.desk', name: 'Desk lamp', area: 'Study', actions: true },
+    { id: 'sensor.study_temperature', name: 'Study temperature', area: 'Study', class: 'temperature' },
+    { id: 'binary_sensor.window', name: 'Window', area: 'Study', class: 'window' },
+    { id: 'lock.front_door', name: 'Front door', area: 'Hallway', actions: true },
+    { id: 'sensor.router_signal', name: 'Router signal', diagnostic: true },
+    { id: 'vacuum.rosie', name: 'Rosie', actions: true },
+  ],
+}
 const trip = {
   origin: 'Bern', destination: 'Zürich HB', train: 'IC 61', platform: '7', departure: '2031-05-03T10:02:00Z',
   arrival: '2031-05-03T10:58:00Z', transfers: 0, delayMinutes: 0,
@@ -190,7 +202,7 @@ export const voice = { enabled: false }
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['GatewaySettings', gatewaySettings],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
   ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]

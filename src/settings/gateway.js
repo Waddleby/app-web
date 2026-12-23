@@ -1,3 +1,4 @@
+import { homeEditor } from './home'
 import { peopleEditor } from './people'
 import { call } from '../api/access'
 
@@ -6,7 +7,7 @@ function providerTitle(id) {
   return titles[id] || (id === 'host' ? 'Managed MCP' : id)
 }
 const labels = { allow: 'Always allow', ask: 'Always ask', blocked: 'Blocked', mixed: 'Mixed' }
-const pollTools = { weather: 'get_forecast', holidays: 'list_holidays', maps: 'calculate_route', sbb: 'check_journeys', tasks: 'list_tasks', drive: 'list_recent_files', gmail: 'search_threads', calendar: 'list_events', linear: 'ListIssues', github: 'list_notifications', homeassistant: 'GetLiveContext' }
+const pollTools = { weather: 'get_forecast', holidays: 'list_holidays', maps: 'calculate_route', sbb: 'check_journeys', tasks: 'list_tasks', drive: 'list_recent_files', gmail: 'search_threads', calendar: 'list_events', linear: 'ListIssues', github: 'list_notifications' }
 const workApps = ['github', 'linear', 'notion']
 const reasons = {
   initial: 'First check', waiting: 'Waiting for a reply', overnight: 'Quiet hours',
@@ -40,6 +41,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
   let accounts = [], reviews = []
   const forItem = id => accounts.filter(a => a.id === id || a.id.startsWith(id + '.'))
   const people = book => peopleEditor(providerTitle,book)
+  const devices = a => homeEditor(a, async () => { await refresh(); notice('Devices saved for ' + a.name) })
   function show(a, discover = false) {
     modal(accountName(a))
     editor.classList.add('permissions')
@@ -49,6 +51,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     close.setAttribute('aria-label', 'Close permissions')
     title.append(close)
     editor.append(el('p', '', 'Permissions apply to this account only. Review changes here or on a paired device.'))
+    if (a.service === 'homeassistant') editor.append(button('Choose devices…', () => devices(a), 'secondary'))
     if (a.service === 'contacts') editor.append(button('Review people and links…', () => people(a), 'secondary'))
     if (Object.hasOwn(googleAPIs, a.service)) {
       const denied = a.accessIssue === 'denied'
@@ -554,7 +557,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     },
     accounts: () => accounts,
     title: service => providerTitle(service),
-    show, people,
+    show, people, devices,
     append(box, id) {
       for (const a of forItem(id)) box.append(row(a.service,
         providerTitle(a.service) + ' permissions', a.tools.length ? a.tools.filter(t => t.mode !== 'blocked').length + ' of ' + a.tools.length + ' enabled' + (a.poll ? ' · Polling on' : '') : 'Discover tools and choose access', () => show(a), '›'))

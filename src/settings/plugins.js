@@ -178,17 +178,19 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
           const routes = tools.accounts().filter(a => a.id === e.id || a.id.startsWith(e.id + '.'))
           for (const route of routes.length ? routes : [null]) {
             const name = id === 'mcp' ? e.name : tools.title(route?.service) || g.form.name
+            const home = route?.service === 'homeassistant'
             const connection = state.connections.find(c => c.id === e.id)
             const issue = {offline:'Offline', partial:'Partial sync', delayed:'Out of date', read_failed:'Read failed'}[connection?.status]
             const note = [id === 'mcp' ? 'MCP server' : e.name, route?.poll ? '' : issue,
-              route?.tools.length ? route.poll ? pollingLabel(route) : '' : 'Set up permissions'].filter(Boolean).join(' · ')
+              route?.tools.length ? home && route.accessIssue || route.poll ? pollingLabel(route) : route.devices === 0 ? 'Choose devices' : route.devices ? route.devices + ' devices shared' : '' : 'Set up permissions'].filter(Boolean).join(' · ')
             if (!matches(name, note, g.form.name, e.tools || [], 'connector')) continue
-            const open = () => route ? tools.show(route) : edit(id, e)
+            const open = () => home ? tools.devices(route) : route ? tools.show(route) : edit(id, e)
             const choices = []
+            if (home) choices.push(['Devices', open])
             if (route?.service === 'contacts') choices.push(['People and links', () => tools.people(route)])
-            if (route) choices.push(['Permissions', open])
+            if (route) choices.push(['Permissions', () => tools.show(route)])
             choices.push([id === 'mcp' ? 'Manage server' : 'Manage account', () => edit(id, e)],
-              [id === 'mcp' ? 'Add server' : 'Add another account', () => edit(id)])
+              ...(home ? [] : [[id === 'mcp' ? 'Add server' : 'Add another account', () => edit(id)]]))
             active.push({id: route?.service || id, name, note, open, choices})
           }
         }

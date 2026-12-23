@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings, passkeys } from './fixtures'
+import { chatId, gatewaySettings, homeAccount, homeDevices, passkeys, settings } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -115,3 +115,22 @@ for (const [service, tool, offered] of [['linear', 'ListIssues', true], ['github
     await expect(page.getByText('They need a classic token')).toBeVisible()
     await expect(check).toHaveCount(0)
   })
+
+test('home devices are shared only after the owner picks them', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', { ...settings, groups: { homeassistant: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'Home Assistant' }, entries: [{ id: homeAccount.id, name: 'Flat' }] } } })
+  server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount], reviews: [] })
+  server.replies.set('POST /v1/settings/home', homeDevices)
+  await open('#settings/connectors')
+  await page.getByRole('button', { name: /^Home Assistant.*Choose devices/ }).click()
+  await page.getByRole('button', { name: /^Study/ }).click()
+  await expect(page.getByText('2 shared · 1 with control')).toBeVisible()
+  await look('home-devices')
+  await page.getByLabel('Window', { exact: true }).selectOption('read')
+  await page.getByLabel('All in Hallway').selectOption('control')
+  await page.getByLabel('All in No longer in Home Assistant').selectOption('')
+  await page.getByRole('button', { name: 'Save devices' }).click()
+  await expect(page.locator('#notice')).toHaveText('Devices saved for Flat')
+  expect(server.sent('POST /v1/settings/home')[1]).toEqual({
+    action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' },
+  })
+})

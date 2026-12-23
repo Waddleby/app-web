@@ -659,6 +659,8 @@ dialog:has(.permissions) { width:min(730px,calc(100% - 24px)); }
 .automation label { overflow-wrap:anywhere; }
 .review-args { margin:0; background:var(--bg); border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; display:block; unicode-bidi:plaintext; }
 .permissions .actions { position:sticky; bottom:-26px; padding-block:12px; background:var(--panel); border-top:1px solid var(--line); }
+.home-device { min-width:0; overflow-wrap:anywhere; display:grid; gap:2px; }
+.home-count { margin-right:auto; align-self:center; }
 @media(max-width:520px){
   dialog:has(.permissions) { padding:20px; }
   .permissions select { flex-basis:115px; width:115px; font-size:13px; padding:0; }
