@@ -1,5 +1,6 @@
 import { http } from '../api/wire'
 import { savedLinks } from '../settings/links'
+import { drawPace } from '../settings/pace'
 import { tools } from '../settings/services'
 import { dialog, editor } from '../ui/dialog'
 import { $, el } from '../ui/dom'
@@ -27,6 +28,7 @@ export function preferences(key) {
     pane.append(el('p', '', 'Loading…'))
     return
   }
+  if (key === 'day') drawPace()
   if (key === 'day')
     actions.append(
       act(store.ws.paused ? 'Resume background work' : 'Pause background work', async () => {

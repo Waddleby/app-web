@@ -5,6 +5,7 @@ import { actions } from './form'
 import { journeys } from './journeys'
 import { linksPage } from './links'
 import { canLeave } from './navigation'
+import { editQuiet, paceSection, quietLabel } from './pace'
 import { openPairing } from './pair-device'
 import { passkeys } from './passkeys'
 import { deviceList, passwordEditor, profileForm } from './preferences'
@@ -106,6 +107,7 @@ export function display(key) {
   if(key==='journeys') journeys(list,{el,button,field,notice,edit})
   if (key === 'links') linksPage(list)
   if (key === 'day') {
+    paceSection(list)
     const daily = []
     daily.push(
       row(
@@ -134,7 +136,8 @@ export function display(key) {
         editHours,
       ),
     )
-    list.append(...daily)
+    if (app.state.attention.quietStart) daily.push(row('', 'Quiet hours', quietLabel(), editQuiet))
+    section('Your hours', daily)
     const rules = Object.entries(app.state.attention.areas || {}).filter(
       ([, r]) => r.mode !== 'anytime' && timingModes[r.mode],
     )

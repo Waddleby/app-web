@@ -8,7 +8,7 @@ export const taskId = id(10)
 const hex = (c: string, n = 32) => c.repeat(n)
 
 const identity = { rev: 2, name: 'Pip', color: 'Lake' }
-const attention = {
+const attention = { quietStart: '22:00', quietEnd: '07:00',
   rev: 1, hoursSet: true, days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00',
   areas: { work: { mode: 'work' }, open_source: { mode: 'personal', digest: 'Evening' } },
   learned: [{ id: id(60), text: 'Prepare client meetings 20 minutes ahead', kind: 'meeting' }],

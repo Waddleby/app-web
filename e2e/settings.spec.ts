@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, passkeys, settings, ticketAccounts, ticketSettings } from './fixtures'
+import { chatId, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -183,6 +183,43 @@ test('links show who decided them and can be changed @phone', async ({ page, ser
   page.once('dialog', (d) => d.accept())
   await box.getByRole('button', { name: /Kim.*Rail trip/ }).click()
   await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'forget_link', rev: 2 }])
+})
+
+test('the owner sets how much Pip does by itself @phone', async ({ page, server, open, look }) => {
+  await open('#settings/day')
+  await expect(page.getByLabel('Balanced')).toBeChecked()
+  await look('settings-pace')
+  await page.getByLabel('Quiet', { exact: false }).first().check()
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'initiative', title: 'Quiet' }])
+  server.replies.set('work.change', Error('unavailable'))
+  await page.getByLabel('Proactive').click()
+  await expect(page.getByLabel('Balanced')).toBeChecked()
+})
+
+test('a paused server hides a level it cannot report', async ({ page, server, open }) => {
+  server.replies.set('chat.history', { ...history, workspace: { ...workspace, paused: true, initiative: 'Quiet' } })
+  await open('#settings/day')
+  await expect(page.getByText('Background work is paused')).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
+})
+
+test('quiet hours are changed and turned off', async ({ page, server, open }) => {
+  await open('#settings/day')
+  const row = page.getByRole('button', { name: /Quiet hours/ }), editor = page.locator('#editor')
+  await expect(row).toContainText('22:00–07:00')
+  await row.click()
+  await editor.getByLabel('To').fill('22:00')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor.getByText('Choose two different times.')).toBeVisible()
+  await editor.getByLabel('To').fill('08:30')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  await row.click()
+  await editor.getByRole('button', { name: 'Turn off' }).click()
+  await expect.poll(() => server.sent('POST /v1/settings').map((c) => c.command.attention)).toEqual([
+    { mode: 'quiet', start: '22:00', end: '08:30' }, { mode: 'quiet', start: '00:00', end: '00:00' },
+  ])
 })
 
 test('an account shows its area beside its permissions', async ({ page, server, open }) => {

@@ -19,7 +19,7 @@ const sections = [
   ],
   ['connectors', 'Connectors', 'integrations apps permissions accounts approvals mcp'],
   ['skills', 'Skills', 'instructions guides'],
-  ['day', 'Your Day', 'work hours brief morning notification attention learned undo'],
+  ['day', 'Your Day', 'work hours quiet hours brief morning notification attention learned undo background proactive balanced web research follow-ups pause'],
   ['links', 'Linked', 'linked work personal account area sender topic day vacation rules'],
   ['journeys','Places & Travel','weather holidays journeys sbb maps tickets routes'],
   ['activity', 'Activity', 'history usage debug messages'],

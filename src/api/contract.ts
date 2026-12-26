@@ -1574,6 +1574,11 @@ export interface DoSetAttention {
         area: 'work' | 'busy' | 'off' | 'travel' | 'vacation' | 'auto'
       }
     | {
+        mode: 'quiet'
+        start: string
+        end: string
+      }
+    | {
         mode: 'sign_in_now' | 'sign_in_morning' | 'sign_in_off'
       }
 }
@@ -2823,6 +2828,8 @@ export interface Attention {
   adaptive?: boolean
   meetingLead?: number
   signIn?: 'now' | 'morning' | 'off'
+  quietStart?: string
+  quietEnd?: string
   learned?: {
     id: Identifier
     text: string
