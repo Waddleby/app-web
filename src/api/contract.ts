@@ -284,6 +284,7 @@ export type WorkChange =
   | DoEditWatch
   | DoEditDelivery
   | DoLoginCodes
+  | DoResearchTeam
   | DoMarkMissed
   | DoClearMissed
   | DoRateUpdate
@@ -516,6 +517,7 @@ export interface Contract {
   DoEditWatch?: DoEditWatch
   DoEditDelivery?: DoEditDelivery
   DoLoginCodes?: DoLoginCodes
+  DoResearchTeam?: DoResearchTeam
   DoMarkMissed?: DoMarkMissed
   DoClearMissed?: DoClearMissed
   DoRateUpdate?: DoRateUpdate
@@ -599,6 +601,7 @@ export interface Contract {
   Evidence?: Evidence
   ContextHit?: ContextHit
   Lab?: Lab
+  TimingTrial?: TimingTrial
   Trial?: Trial
   Evaluation?: Evaluation
   Scenario?: Scenario
@@ -2361,6 +2364,17 @@ export interface DoLoginCodes {
   status: 'hide' | 'notify' | 'show'
 }
 /**
+ * Whether larger questions get several researchers and a source check. Uses the attention revision.
+ */
+export interface DoResearchTeam {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'research_team'
+  rev: number
+  status: 'on' | 'off'
+}
+/**
  * Decision Lab event ID.
  */
 export interface DoMarkMissed {
@@ -2840,6 +2854,7 @@ export interface Attention {
   meetingLead?: number
   signIn?: 'now' | 'morning' | 'off'
   loginCodes?: 'hide' | 'notify' | 'show'
+  researchTeam?: boolean
   quietStart?: string
   quietEnd?: string
   learned?: {
@@ -3481,6 +3496,7 @@ export interface Lab {
   silent?: {
     [k: string]: number | undefined
   }
+  timing?: TimingTrial
   tokens: number
 }
 export interface Trial {
@@ -3535,6 +3551,20 @@ export interface LabEvent {
   state: string
   toolBytes: number
   vote: string
+}
+/**
+ * What the learned notification threshold changed, or would have changed while mode is observe. Right and wrong compare each change with the owner's own reaction.
+ */
+export interface TimingTrial {
+  answers: number
+  hold: number
+  holdRight: number
+  holdWrong: number
+  mode: 'observe' | 'adaptive' | 'off'
+  raise: number
+  raiseRight: number
+  raiseWrong: number
+  scored: number
 }
 export interface MemorySnapshot {
   book: string
