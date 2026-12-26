@@ -192,6 +192,27 @@ const linkedAccount = (accountId: string, name: string, service: string) => ({ .
 export const linkedAccounts = {
   accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')], reviews: [],
 }
+/** An SBB profile and two mailboxes. Only Studio may be read. */
+export const ticketSettings = {
+  ...settings, groups: {
+    ...settings.groups,
+    sbb: {
+      ...settings.groups.sbb,
+      form: { ...settings.groups.sbb.form, fields: [
+        { key: 'name', type: 'text', label: 'Label', required: true }, { key: 'origin', type: 'text', label: 'Preferred departure stop' },
+        { key: 'gmail', type: 'text', label: 'Import SBB receipts from Gmail' },
+      ] },
+      entries: [{ id: 'commute.sbb', name: 'Commute', origin: 'Bern', gmail: 'garden.gmail' }],
+    },
+  },
+}
+const mailTools = (mode: string) => [tool('search_threads', mode), tool('get_message', mode)]
+export const ticketAccounts = {
+  accounts: [
+    { ...linkedAccount('studio.gmail', 'Studio', 'gmail'), tools: mailTools('allow') },
+    { ...linkedAccount('garden.gmail', 'Garden', 'gmail'), tools: mailTools('ask') },
+  ], reviews: [],
+}
 export const homeAccount = { ...gatewaySettings.accounts[0]!, id: 'homeassistant_0123456789abcdef', name: 'Flat', service: 'homeassistant', poll: false, pollStatus: undefined, fixed: true, devices: 0, tools: [tool('read_device_history', 'allow'), tool('control_device', 'ask', false)] }
 export const homeDevices = {
   rev: 'h1', devices: { 'light.desk': 'control', 'sensor.old_meter': 'read' },
