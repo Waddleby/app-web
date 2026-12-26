@@ -8,52 +8,52 @@ let session = '',
 const failures: Record<string, Record<number, string>> = {
   '/password': {
     403: 'Check your current password.',
-    422: 'Use a different password of 8 characters or more, up to 512 bytes.',
+    422: 'Choose a new password with at least 8 characters.',
     429: 'Wait a minute before trying again.',
     0: 'Couldn’t change your password. Try again.',
   },
   '/passkey/register': {
     409: 'You can keep up to 8 passkeys. Remove one first.',
-    0: 'Couldn’t add a passkey. Check that you opened Waddleby at its HTTPS address.',
+    0: 'Couldn’t add a passkey. Open Waddleby at its HTTPS address.',
   },
   '/journeys': {
     403: 'Allow this read in connector permissions.',
     409: 'This profile changed. Reopen Places & Travel.',
-    422: 'Check the journey time and automatic permissions, or choose a supported ticket.',
-    502: 'Check the provider, account permissions and search details.',
+    422: 'Check the time, the permissions or the ticket file.',
+    502: 'No answer. Check the permissions and your search.',
     0: 'Unable to load this journey.',
   },
   '/home': {
     404: 'This account was removed. Refresh settings.',
     409: 'The selection changed elsewhere. Reopen Devices.',
     422: 'Choose up to 1,000 devices.',
-    424: 'Home Assistant refused the token. Create a new one and replace it under Manage account.',
-    502: 'Couldn’t reach Home Assistant. Check its address and that it’s running.',
+    424: 'Home Assistant refused the token. Add a new one under Manage account.',
+    502: 'Couldn’t reach Home Assistant. Is it running?',
     0: 'Couldn’t load your devices. Please try again.',
   },
   '/gateway': {
-    403: 'The provider denied discovery. Check the service and your organization’s access policy.',
+    403: 'Access denied. Check your organization’s policy.',
     409: 'Permissions changed. Refresh settings and try again.',
-    422: 'These permission changes could not be saved. Check the allowed tools and polling options.',
-    424: 'Your sign-in has expired. Reconnect this account and try again.',
-    429: 'The provider is limiting requests. Try again later.',
-    502: 'Couldn’t load tools from this server. Check that it’s available and try again.',
+    422: 'Couldn’t save these permissions. Check your choices.',
+    424: 'Your sign-in has expired. Reconnect this account.',
+    429: 'Too many requests. Try again later.',
+    502: 'Couldn’t load the tools. Is the server running?',
     0: 'Couldn’t reach the gateway. Please try again.',
   },
 }
 const general: Record<number, string> = {
   401: 'Check your password and setup details.',
   404: 'This service is no longer available. Refresh settings.',
-  409: 'Settings changed or the device limit was reached. Refresh and try again.',
-  421: 'Open settings at the web address configured for this connector’s sign-in.',
-  422: 'Check the fields and permissions. Names and credentials must be unique.',
-  429: 'Too many sign-in attempts. Wait a minute before trying again.',
+  409: 'Settings changed, or you reached the device limit. Refresh and try again.',
+  421: 'Open settings at the address you set up for this sign-in.',
+  422: 'Check the fields. Names and credentials must be unique.',
+  429: 'Too many attempts. Wait a minute.',
 }
 function failure(path: string, status: number) {
   const own = failures[path]
   if (own) return (own[status] || own[0])!
   if (path === '/login' && status === 422) return 'Use at least 8 characters, up to 512 bytes.'
-  return general[status] || 'Could not load or save settings. Check the server and retry.'
+  return general[status] || 'Couldn’t reach your settings. Is the server running?'
 }
 export function ownerSession() {
   return session
@@ -112,7 +112,7 @@ export async function passkey(register: boolean) {
     },
     body: JSON.stringify((credential as PublicKeyCredential).toJSON()),
   })
-  if (!response.ok) throw Error('Couldn’t verify this passkey. Try again or use your password.')
+  if (!response.ok) throw Error('Passkey not accepted. Try again or use your password.')
   if (!register) session = (await response.json()).session
   resetTimer()
 }

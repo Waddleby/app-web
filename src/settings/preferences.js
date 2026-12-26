@@ -13,7 +13,7 @@ const account = [
     'details',
     'More about you',
     'More about me: ',
-    'Interests, responsibilities or other useful context',
+    'Interests, responsibilities, anything useful',
   ],
 ]
 const levels = ['More', 'Less']
@@ -33,7 +33,7 @@ const writing = [
     'Visual answers',
     'Visual answers: ',
     ['Simple'],
-    'Choose Simple to favor plain text over visual explanations.',
+    'Simple means plain text instead of visuals.',
   ],
   [
     'headings',
@@ -186,7 +186,7 @@ export async function profileForm(parent, assistant, identity, ui) {
       el(
         'p',
         '',
-        'Several entries match your preferences. Review the entries below before editing these fields.',
+        'Some entries overlap. Clean them up below first.',
       ),
     )
     return
@@ -205,7 +205,7 @@ export async function profileForm(parent, assistant, identity, ui) {
     const title = el('strong')
     names.append(
       title,
-      el('small', '', 'Used in Main Chat. You can change or clear these details at any time.'),
+      el('small', '', 'Used in Main Chat.'),
     )
     header.append(avatar, names)
     box.append(header)
@@ -285,7 +285,7 @@ export async function profileForm(parent, assistant, identity, ui) {
         if (!target.isConnected || !catalog.enabled) return
         target.append(
           el('h3', '', 'Voice mode'),
-          el('p', '', 'Choose the shared voice for new calls on all devices.'),
+          el('p', '', 'For new calls on all your devices.'),
         )
         voicePanel(target, voiceDraft(catalog), ui, () =>
           Object.fromEntries(
@@ -297,7 +297,7 @@ export async function profileForm(parent, assistant, identity, ui) {
         )
       })
       .catch(() => {
-        target.textContent = 'Couldn’t load voices. Refresh settings to retry.'
+        target.textContent = 'Couldn’t load voices. Refresh to retry.'
       })
   }
   const initial = note?.body || ''
@@ -306,7 +306,7 @@ export async function profileForm(parent, assistant, identity, ui) {
     const text = encode()
     error.textContent =
       new TextEncoder().encode(text).length > 1024
-        ? 'Shorten these details to fit within 1,024 bytes.'
+        ? 'Too long. Shorten the text a little.'
         : ''
     save.disabled = !!error.textContent || text === initial
     cancel.hidden = text === initial
@@ -341,7 +341,7 @@ export async function profileForm(parent, assistant, identity, ui) {
 export function passwordEditor({ modal, editor, field, button, el, dialog, problem, notice }) {
   modal(
     'Change password',
-    'Changing your password signs out other browsers and cancels unused pairing codes. Paired devices stay connected.',
+    'This signs out other browsers. Paired devices stay connected.',
   )
   const current = field(editor, 'Current password', 'current', '', 'password', '', true)
   current.autocomplete = 'current-password'
@@ -398,7 +398,7 @@ export async function deviceList(parent, { button, el, notice, glyph }) {
                   device.platform +
                   ' paired ' +
                   when +
-                  '? It will lose access immediately and need a new code to reconnect.',
+                  '? It loses access right away.',
               )
             )
               return

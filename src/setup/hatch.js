@@ -72,7 +72,7 @@ export function hatch(root, draft, { el }, start) {
   const stage = el('div', 'hatching')
   stage.innerHTML = shell
   const title = el('h1', '', 'What will you call me?')
-  const hint = el('p', '', 'With every answer, I’ll get a little closer to hatching.')
+  const hint = el('p', '', 'Every answer brings me closer to hatching.')
   const box = el('div', 'composer')
   const name = el('input')
   Object.assign(name, {
@@ -99,7 +99,7 @@ export function hatch(root, draft, { el }, start) {
     if (name.disabled) return
     const value = name.value.trim()
     if (!value || [...value].length > 48 || /[\p{Cc}[\]<>*_`]/u.test(value)) {
-      name.setCustomValidity('Use a name of up to 48 characters without formatting marks.')
+      name.setCustomValidity('Use up to 48 characters, without formatting.')
       name.reportValidity()
       return
     }
@@ -208,7 +208,7 @@ export function hatching(root, { name, color }, { el, button }) {
     const skip = new Promise(resolve => { proceed = () => resolve({stage:'background'}) })
     const later = button('Continue to chat', proceed, 'primary')
     const timeout = setTimeout(() => {
-      hint.textContent = 'I’m still preparing your preferences. You can start chatting while I finish.'
+      hint.textContent = 'Almost done. You can start chatting already.'
       scene.append(later)
     }, 30000)
     try {

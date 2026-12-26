@@ -56,7 +56,7 @@ export function artifacts(content) {
       area.append(
         icon('artifacts'),
         el('strong', '', query || kind ? 'No matching artifacts' : 'No artifacts yet'),
-        el('p', '', 'Saved documents and shared files will appear here.'),
+        el('p', '', 'Your documents and files appear here.'),
       )
       results.append(area)
     }

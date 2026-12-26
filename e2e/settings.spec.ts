@@ -118,7 +118,7 @@ test('work hours are validated before saving', async ({ page, server, open }) =>
   await page.getByRole('button', { name: /Work hours/ }).click()
   await page.getByLabel('End', { exact: true }).fill('08:00')
   await page.getByRole('button', { name: 'Save hours' }).click()
-  await expect(page.getByRole('alert')).toHaveText('Choose at least one day and an end time later than the start.')
+  await expect(page.getByRole('alert')).toHaveText('Choose a day, and an end after the start.')
   await page.getByLabel('End', { exact: true }).fill('16:00')
   await page.getByRole('button', { name: 'Save hours' }).click()
   await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([
@@ -151,8 +151,8 @@ test('links show who decided them and can be changed @phone', async ({ page, ser
   const sent = () => server.sent('POST /v1/settings').map((c) => c.command.attention ?? c.command)
   await open('#settings/links')
   const box = page.locator('.settings-pane'), editor = page.locator('#editor')
-  await expect(box.getByText('From your calendar: Lake holiday')).toBeVisible()
-  await expect(box.getByRole('button', { name: /Studio.*Pip worked this out/ })).toBeVisible()
+  await expect(box.getByText(', from your calendar')).toBeVisible()
+  await expect(box.getByRole('button', { name: /Studio.*Learned by Pip/ })).toBeVisible()
   await expect(box.getByText('kim@example.org').first()).toBeVisible()
   await look('settings-links')
 
@@ -160,7 +160,7 @@ test('links show who decided them and can be changed @phone', async ({ page, ser
   await editor.getByLabel('Area').selectOption('Open source')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('#notice')).toHaveText('Settings saved')
-  await box.getByRole('button', { name: /Studio.*Work · You chose this/ }).click()
+  await box.getByRole('button', { name: /Studio.*Work · Set by you/ }).click()
   await expect(editor.getByText('A vacation in this calendar always counts')).toBeVisible()
   await editor.getByLabel('Area').selectOption('No area')
   await editor.getByRole('button', { name: 'Save' }).click()
@@ -200,7 +200,7 @@ test('the owner sets how much Pip does by itself @phone', async ({ page, server,
 test('a paused server hides a level it cannot report', async ({ page, server, open }) => {
   server.replies.set('chat.history', { ...history, workspace: { ...workspace, paused: true, initiative: 'Quiet' } })
   await open('#settings/day')
-  await expect(page.getByText('Background work is paused')).toBeVisible()
+  await expect(page.getByText('Paused. Resume background work')).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
 })
 
@@ -250,7 +250,7 @@ test('the ticket mailbox is chosen beside the tickets', async ({ page, server, o
   const mailbox = page.getByLabel('Find tickets in my email')
   await expect(mailbox).toHaveValue('garden.gmail')
   await expect(page.getByRole('button', { name: 'Gmail permissions' })).toBeVisible()
-  await page.getByText('A receipt does not confirm travel').scrollIntoViewIfNeeded()
+  await page.getByText('Only the text goes to your server').scrollIntoViewIfNeeded()
   await look('ticket-mailbox')
   // A new mailbox pauses automatic checks, so declining keeps the saved one.
   page.once('dialog', (d) => d.dismiss())
@@ -296,7 +296,7 @@ for (const [service, tool, offered] of [['linear', 'ListIssues', true], ['github
     await page.getByRole('button', { name: /permissions/ }).click()
     const check = page.getByLabel('Check for changes automatically')
     if (offered) return expect(check).toBeEnabled()
-    await expect(page.getByText('They need a classic token')).toBeVisible()
+    await expect(page.getByText('Automatic checks need a classic GitHub token')).toBeVisible()
     await expect(check).toHaveCount(0)
   })
 

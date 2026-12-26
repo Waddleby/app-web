@@ -26,7 +26,7 @@ export function exploreTable(doc, table) {
   const save = act('Save version',async () => {
     const lines = original.split('\n')
     for (const r of changed) {
-      if (rows[r].some(cell => /[|\\\r\n]/.test(cell))) throw Error('Use the Markdown editor for pipes and backslashes.')
+      if (rows[r].some(cell => /[|\\\r\n]/.test(cell))) throw Error('Pipes and backslashes need the Markdown editor.')
       lines[table.first + r] = '| ' + rows[r].join(' | ') + ' |'
     }
     await work('edit_document',{target:doc.id,rev:doc.rev,title:doc.title,answer:lines.join('\n')})

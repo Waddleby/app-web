@@ -210,11 +210,11 @@ function activityView(content, toolbar, activity, usage) {
   toolbar.append(act('Outcomes', async () => {
     const {lab} = await store.api.request('lab.review', {days:7}, '/lab?days=7')
     if (!toolbar.isConnected) return
-    show('Outcomes over time', 'Last 7 days compared with the previous 7 days across active conversations.')
+    show('Outcomes over time', 'Last 7 days compared with the 7 before')
     const trends = list(lab.feedback?.trends)
     for (const trend of trends) item(editor, trend.kind, trend.current + ' · previously ' + trend.previous)
-    if (!trends.length) editor.append(el('p', '', 'No feedback or workflow outcomes in either period yet.'))
-    editor.append(el('small', '', 'Undoing feedback or removing evidence can change these counts.'))
+    if (!trends.length) editor.append(el('p', '', 'Nothing to compare yet'))
+    editor.append(el('small', '', 'Counts change when you undo feedback.'))
   }, 'inline-link'))
   const toggle = el('label', 'debug-choice', 'Debug messages')
   const box = el('input')
@@ -317,7 +317,7 @@ function activityView(content, toolbar, activity, usage) {
     })
     const cost = costs.length && costs.every(Number.isFinite) ? ' · ≈ US$'+costs.reduce((a,b)=>a+b,0).toFixed(2) : ''
     item(content, 'Usage · Last 7 days', total.calls+(total.calls===1?' call · ':' calls · ')+total.tokens.toLocaleString()+' tokens'+cost,()=>{
-      show('Usage','Estimated at published API rates. Plan spending may differ.')
+      show('Usage','Estimated from API prices. Your plan may cost less.')
       for(const [i,a] of list(usage.agents).entries()) item(editor,a.model+' · '+a.tier,a.totals.tokens.toLocaleString()+' tokens · '+(costs[i]==null?'Cost unavailable':'≈ US$'+costs[i].toFixed(4)))
       if (!usage.agents?.length) for (const row of list(usage.models)) item(editor,row.name,row.calls+' calls · '+row.tokens.toLocaleString()+' tokens')
     })

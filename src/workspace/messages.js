@@ -175,7 +175,7 @@ export function timeline() {
         'p',
         '',
         store.topic
-          ? 'This conversation has its own tasks, files and memory.'
+          ? 'With its own tasks, files and memory'
           : 'What would you like to work on?',
       ),
     )

@@ -128,9 +128,9 @@ export function voicePanel(parent, draft, ui, traits, next) {
       left.append(el('span', 'voice-radio'))
       if (!onboarding) {
         const profiles = {
-          marin: ['Warm and clear · Balanced conversational tone for everyday sessions', 'M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3'],
-          cedar: ['Calm and grounded · Steady, low-key delivery for focused work', 'M2 11v2M6 8v8M10 5v14M14 9v6M18 7v10M22 11v2'],
-          coral: ['Bright and expressive · Upbeat, natural cadence for quick back-and-forth', 'M2 10v4M6 5v14M10 8v8M14 4v16M18 7v10M22 10v4'],
+          marin: ['Warm and clear', 'M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3'],
+          cedar: ['Calm and steady', 'M2 11v2M6 8v8M10 5v14M14 9v6M18 7v10M22 11v2'],
+          coral: ['Bright and lively', 'M2 10v4M6 5v14M10 8v8M14 4v16M18 7v10M22 10v4'],
         }
         const [description, path] = profiles[id] || [voice.group, profiles.marin[1]]
         const badge = el('span', 'voice-badge')
@@ -195,7 +195,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
     el(
       'small',
       '',
-      'OpenAI saves a new adult AI voice using your choice, personality and delivery settings. Your setup examples and chat history stay out of the description.',
+      'OpenAI creates and saves an AI voice from these settings. Your chats aren’t used.',
     ),
   )
   more.append(custom)
@@ -230,7 +230,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
   }
   const recover = button('Check saved voice', () => generate('recover'), 'secondary')
   const dismiss = button('Dismiss request', () => {
-    if (confirm('Stop looking for this voice? OpenAI may still have saved it.')) generate('dismiss')
+    if (confirm('Stop waiting? OpenAI may still save this voice.')) generate('dismiss')
   })
   bar.append(create, recover, dismiss)
   const cost = el('small', 'voice-cost')
@@ -255,13 +255,13 @@ export function voicePanel(parent, draft, ui, traits, next) {
   const text = el('textarea')
   text.name = 'instructions'
   text.maxLength = 500
-  text.placeholder = 'Pause between steps and pronounce dates in full.'
+  text.placeholder = 'Pause between steps. Say dates in full.'
   text.value = draft.options.instructions || ''
   text.oninput = () => {
     draft.options.instructions = text.value
     sync()
   }
-  label.append(text, el('small', '', 'Sent to OpenAI for calls. Leave out private details.'))
+  label.append(text, el('small', '', 'Goes to OpenAI. Leave out private details.'))
   advanced.append(label)
   more.append(advanced)
   panel.append(controls)
@@ -309,8 +309,8 @@ export function voicePanel(parent, draft, ui, traits, next) {
     custom.hidden = !draft.generating
     tailored.hidden = draft.generating || !included(draft.options.voice)
     cost.textContent = [...shortlist.children].every(row => included(row.dataset.id))
-      ? 'Included AI samples in English. No API credits used.'
-      : 'AI samples in English are included. Paid previews use API credits.'
+      ? 'Free AI samples in English'
+      : 'English samples are free. Other previews use API credits.'
     create.hidden = onboarding || !draft.generating || draft.catalog.pending
     picker.options[0].disabled = draft.catalog.pending
     for (const row of shortlist.children) {
@@ -362,7 +362,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
         draft.generating = false
         message.textContent = onboarding
           ? 'Voice ready. You can preview it now.'
-          : 'Voice ready. Preview it and save to use it for calls.'
+          : 'Voice ready. Save it to use it for calls.'
       } else message.textContent = 'Request dismissed.'
       voices()
       message.scrollIntoView({ block: 'center' })
@@ -376,7 +376,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
       draft.generating = false
       picker.value = draft.options.voice
       message.textContent = draft.catalog.pending
-        ? 'The request may still be processing. Check saved voices before generating another. You can also use a built-in voice.'
+        ? 'This can take a while. Check your saved voices before you create another one.'
         : e.message + ' You can keep the current voice.'
       return false
     } finally {
@@ -386,7 +386,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
   voices()
   sync()
   if (draft.catalog.pending)
-    message.textContent = 'A previous request may still be processing. Check for the saved voice.'
+    message.textContent = 'An earlier voice may still be on its way. Check your saved voices.'
   if (!onboarding) {
     const dialog = panel.closest('dialog')
     const release = () => {

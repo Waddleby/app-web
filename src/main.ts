@@ -32,7 +32,7 @@ if (result) {
         ? 'Close this tab and refresh your settings.'
         : result === 'cancelled'
           ? 'You cancelled sign-in. No settings changed.'
-          : 'Return to settings and try again. Check the OAuth client and permissions.',
+          : 'Go back to settings, check the OAuth client and try again.',
     ),
   )
 } else login(refresh)

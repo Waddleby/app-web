@@ -104,7 +104,7 @@ export function composer() {
     const aside = sideQuestion(d.text)
     if (aside !== null) {
       if (!sideSupported()) return notice('Side questions need a newer server.')
-      if (d.file || d.quote) return notice('A side question can’t include a file or a quoted message.')
+      if (d.file || d.quote) return notice('Side questions can’t include files or quotes.')
       drafts.delete(key)
       composer()
       return askAside(aside)

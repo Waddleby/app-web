@@ -23,7 +23,7 @@ const areaKey = (name) => {
 /** Edits the rule of one area. Without an area it adds a rule. */
 export function editTiming(area, rule = { mode: 'personal' }) {
   if (area) modal('Notification timing', pretty(area))
-  else modal('Add a rule', 'Choose when updates about one part of your life reach you.')
+  else modal('Add a rule', 'Choose when these updates reach you.')
   const areas = app.state.attention.areas || {}
   let title
   if (!area) {
@@ -47,11 +47,11 @@ export function editTiming(area, rule = { mode: 'personal' }) {
   editor.append(help)
   mode.onchange = () => {
     help.textContent = {
-      work: 'Only critical alerts can interrupt outside work hours.',
+      work: 'Outside work hours, only critical alerts come through.',
       work_briefs:
-        'Group routine updates at work start and lunch. Important updates can interrupt, subject to quiet hours.',
+        'Routine updates come when work starts and at lunch. Important ones come right away.',
       personal:
-        'During work hours, hold routine updates until work ends. Important updates can interrupt.',
+        'Routine updates wait until after work. Important ones come right away.',
     }[mode.value]
   }
   mode.onchange()
@@ -67,7 +67,7 @@ export function editTiming(area, rule = { mode: 'personal' }) {
     removing = false
     if (!/^[\p{L}\p{Nd}_ -]{1,48}$/u.test(attention.area)) throw Error('Use letters, numbers, spaces or hyphens for the area.')
     if (!area && (areas[attention.area]?.mode ?? 'anytime') !== 'anytime')
-      throw Error('This area already has a rule. Close this and choose Edit beside it.')
+      throw Error('This area already has a rule. Edit that one.')
     return {
       command: {
         action: 'set_attention',
@@ -79,15 +79,15 @@ export function editTiming(area, rule = { mode: 'personal' }) {
       },
     }
   }, remove, '', ({ command }) =>
-    notice(command.attention.mode === 'anytime' ? 'Rule removed. These updates now follow your usual preferences.' : 'Settings saved'))
+    notice(command.attention.mode === 'anytime' ? 'Rule removed' : 'Settings saved'))
 }
 export function editHours() {
   const hours = app.state.attention
   modal(
     'Work hours',
-    'Work and personal notification rules use this schedule in ' +
+    'Your notification rules use these hours. Time zone: ' +
       app.state.timezone +
-      '. Briefs that follow your day will move with these hours. A fixed time you chose separately stays put.',
+      '. Briefs move with them unless you set a fixed time.',
   )
   const box = el('div', 'work-days')
   const options = Object.entries(weekdays).map(([day, name]) => {
@@ -138,7 +138,7 @@ export function editHours() {
         hoursLabel(pattern) +
           ' · Based on ' +
           pattern.samples +
-          ' days of timed events. Meetings may cover only part of your working day.',
+          ' days in your calendar. Your real hours may be longer.',
       ),
     )
     help.append(
@@ -157,7 +157,7 @@ export function editHours() {
   actions(editor, 'Save hours', (d) => {
     const days = options.filter((e) => e.checked).map((e) => e.value)
     if (!days.length || d.start >= d.end)
-      throw Error('Choose at least one day and an end time later than the start.')
+      throw Error('Choose a day, and an end after the start.')
     return {
       command: {
         action: 'set_attention',
@@ -174,7 +174,7 @@ export function morning() {
   const slot = app.state.morning
   modal(
     'Morning brief',
-    'See what your brief would include right now. The preview goes to Main Chat without a push notification. It won’t move the next delivery or mark any alerts as read.',
+    'Sends a preview to Main Chat, without a notification. Your next brief comes as planned.',
   )
   if (slot)
     editor.append(
@@ -194,7 +194,7 @@ export function morning() {
     el(
       'small',
       '',
-      'Open a suggestion in the Apple app to review a draft request. Pip won’t send it for you.',
+      'Nothing in a brief is sent by itself.',
     ),
   )
   const command = {

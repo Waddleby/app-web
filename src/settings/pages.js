@@ -91,7 +91,7 @@ export function display(key) {
     section('Paired devices', [devices], pair)
     deviceList(devices, ui)
     list.append(
-      el('small', '', 'Removing a device ends its access to this server. To reconnect, pair it again.'),
+      el('small', '', 'A removed device must be paired again.'),
     )
   }
   if (key === 'security') {
@@ -101,7 +101,7 @@ export function display(key) {
     const saved = el('div')
     section('Passkeys', [saved], passkeys(saved))
     list.append(
-      el('small', '', 'Use your device to sign in. Your password keeps working. Removing a passkey here doesn’t delete it from your password manager.'),
+      el('small', '', 'Your password keeps working. A passkey you remove here stays in your password manager.'),
     )
   }
   if(key==='journeys') journeys(list,{el,button,field,notice,edit})
@@ -117,7 +117,7 @@ export function display(key) {
           ? app.state.morning.nextAt
             ? app.state.morning.title + ' · ' + app.state.morning.at + ' · ' + app.state.timezone
             : 'Paused'
-          : 'Preview today’s meetings, decisions and follow-ups',
+          : 'Meetings, decisions and follow-ups',
         morning,
         'Preview',
       ),
@@ -153,11 +153,11 @@ export function display(key) {
               'Edit',
             ),
           )
-        : [el('small', '', 'No rules. All updates follow your usual notification preferences.')],
+        : [el('small', '', 'No rules yet')],
       button('Add rule', () => editTiming(), 'secondary'),
     )
     if (rules.length && !app.state.attention.hoursSet)
-      list.append(el('small', '', 'Confirm your work hours above to set the timing for these rules.'))
+      list.append(el('small', '', 'Set your work hours so these rules can apply.'))
     const adjustments = (app.state.attention.learned || []).map((a) =>
       row(
         '',
@@ -165,7 +165,7 @@ export function display(key) {
         a.text,
         () => {
           modal('Undo this change?', a.text)
-          editor.append(el('p', '', 'I’ll keep your previous preference until you tell me otherwise.'))
+          editor.append(el('p', '', 'I’ll go back to what you had before.'))
           const command = {
             action: 'undo_adaptation',
             chatId: app.state.chatId,

@@ -11,9 +11,9 @@ import { work } from '../workspace/sync'
 type Pace = DoInitiative['title']
 // The Apple app uses the same names and words.
 const paces: [Pace, string, string][] = [
-  ['Quiet', 'Quiet', 'Answers when you ask. No briefs, research, project reviews, learning or “time to leave” alerts. Your own reminders still arrive, and connected apps can still alert you.'],
-  ['Balanced', 'Balanced', 'Prepares briefs, researches what you asked for and checks active projects every six hours.'],
-  ['Proactive', 'Proactive', 'Also checks projects every hour, searches for related information and comes back to open decisions.'],
+  ['Quiet', 'Quiet', 'Answers when you ask. Reminders and app alerts still arrive, everything else stops.'],
+  ['Balanced', 'Balanced', 'Writes briefs, does research and checks projects every six hours.'],
+  ['Proactive', 'Proactive', 'Checks projects every hour, looks further and follows up on decisions.'],
 ]
 
 export function paceSection(box: Element) {
@@ -34,7 +34,7 @@ export function drawPace() {
   const group = el('fieldset', 'pace')
   group.append(el('legend', '', `What ${name} does by itself`))
   // While paused the server reports the lowest level, not the saved one.
-  if (ws.paused) return void box.append(group, el('small', '', 'Background work is paused. Resume it to see and change this.'))
+  if (ws.paused) return void box.append(group, el('small', '', 'Paused. Resume background work to change this.'))
   for (const [value, title, detail] of paces) {
     const option = el('label'), input = el('input'), words = el('span', '', title)
     Object.assign(input, { type: 'radio', name: 'pace', value, checked: ws.initiative === value })
@@ -52,7 +52,7 @@ export function drawPace() {
       }
     }
   }
-  box.append(group, el('small', '', 'Search terms can reach search providers. No level lets it act in your accounts without your approval.'))
+  box.append(group, el('small', '', 'Research uses web search. Changes in your accounts always need your approval.'))
 }
 
 export function quietLabel() {
@@ -63,7 +63,7 @@ export function quietLabel() {
 export function editQuiet() {
   const { quietStart, quietEnd, rev } = app.state.attention
   const off = quietStart === quietEnd
-  modal('Quiet hours', 'Routine updates wait for your next brief. Urgent alerts can still come through. Your phone follows the same hours wherever you are.')
+  modal('Quiet hours', 'Routine updates wait for your next brief. Urgent alerts still come through.')
   const clock = el('div', 'time-range')
   const start = field(clock, 'From', 'start', off ? '22:00' : quietStart, 'time', '', true)
   const end = field(clock, 'To', 'end', off ? '07:00' : quietEnd, 'time', '', true)

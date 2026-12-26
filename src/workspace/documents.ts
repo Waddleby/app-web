@@ -97,7 +97,7 @@ function editText(d: Document) {
       if (appDrafts.get(d.id)?.text === text) appDrafts.delete(d.id)
       if (sheet.live()) await documentView(d)
     } catch (e) {
-      status.textContent = 'Draft kept in this tab. Check the latest version before retrying.'
+      status.textContent = 'Your draft is safe. Check the latest version first.'
       throw e
     } finally {
       input.readOnly = false

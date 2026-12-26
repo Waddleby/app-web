@@ -65,7 +65,7 @@ test('a document is edited where it is read and keeps its draft @phone', async (
   await text.fill('Socks and shirts')
   server.replies.set('work.change', Error('work_busy'))
   await stage.getByRole('button', { name: 'Save version' }).click()
-  await expect(stage.getByText('Draft kept in this tab.')).toBeVisible()
+  await expect(stage.getByText('Your draft is safe.')).toBeVisible()
   await expect(text).toHaveValue('Socks and shirts')
   // Reading the original or another chat does not lose it.
   await stage.getByRole('button', { name: 'Back to reading' }).click()
@@ -73,7 +73,7 @@ test('a document is edited where it is read and keeps its draft @phone', async (
   if (!phone) {
     await page.getByRole('button', { name: 'Chats' }).click()
     await page.getByRole('link', { name: 'Rail trip' }).click()
-    await expect(page.getByText('This conversation has its own tasks')).toBeVisible()
+    await expect(page.getByText('With its own tasks')).toBeVisible()
   }
   await stage.getByRole('button', { name: 'Resume draft' }).click()
   await expect(text).toHaveValue('Socks and shirts')

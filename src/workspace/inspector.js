@@ -140,7 +140,7 @@ export function renderInspector() {
     const promises = scoped(store.ws.commitments).filter(c => ['waiting','due'].includes(c.state))
     if (promises.length) { heading('Commitments'); commitmentRows(panel, promises) }
     heading('Scheduled')
-    if (!scheduled.length && !plans.length) hint('Ask for a reminder or recurring brief in this chat.')
+    if (!scheduled.length && !plans.length) hint('Ask for a reminder or a brief in this chat.')
     for (const plan of plans) {
       const row = item(panel, plan.title, plan.nextAt ? when(plan.nextAt) : 'Paused', () => {
         show(plan.title)

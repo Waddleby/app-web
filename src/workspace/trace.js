@@ -227,7 +227,7 @@ export function messageTrace(load, icon, assistant) {
     const costs = rounds.map(r=>Number(r.output?.['estimated API cost']?.replace('≈ US$','')))
     if (costs.length && costs.every(Number.isFinite) && (!sum('modelRounds') || sum('modelRounds')===costs.length))
       stat('Est. API cost','US$'+costs.reduce((a,b)=>a+b,0).toFixed(4))
-    stats.title = 'Estimated at published API rates. Actual plan usage may differ.'
+    stats.title = 'Estimated from API prices. Your plan may cost less.'
     empty = 'No recorded steps for this message.'
     render()
     if (pending) timer = setTimeout(update,2000)

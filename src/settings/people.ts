@@ -23,7 +23,7 @@ export function suggestions(contacts: Contact[], targets: Target[], links: Pick<
 }
 
 export function peopleEditor(title: (service: string) => string, book: { id: string; name: string }) {
-  modal('People · ' + book.name, 'Link a saved contact to an address or account ID. Pip uses confirmed links in chat when you read from that account.')
+  modal('People · ' + book.name, 'Choose which address or account belongs to a contact.')
   const root = el('div','people-editor')
   const done = button('Done', () => dialog.close(), 'secondary')
   editor.append(root, done)
@@ -77,13 +77,13 @@ export function peopleEditor(title: (service: string) => string, book: { id: str
       main.append(bar)
       const candidates = suggestions(contacts,targets,links)
       if (candidates.length) {
-        main.append(el('h3','','Suggested links'),el('small','','The same address appeared in a recent chat lookup. Check each match before linking.'))
+        main.append(el('h3','','Suggested links'),el('small','','This address came up in a chat. Is it the same person?'))
         for (const {contact,route,key} of candidates) {
           row(contact.name,routeName(route) + ' · ' + key,button('Confirm link',()=>link(contact,route,key),'secondary'))
         }
       }
       if (!contacts.length && query) main.append(el('small','','No matching saved contacts.'))
-      if (!targets.length) main.append(el('small','','Connect Gmail, Calendar, Slack, GitHub or Linear to link people.'))
+      if (!targets.length) main.append(el('small','','Connect Gmail, Calendar, Slack, GitHub or Linear first.'))
       if (targets.length && contacts.length) {
         main.append(el('h3','','Link manually'))
         const person = el('select'), target = el('select'), id = el('input')
@@ -114,7 +114,7 @@ export function peopleEditor(title: (service: string) => string, book: { id: str
         change()
         main.append(person,target,id,values,save)
       }
-    } else main.append(el('small','','Set Search contacts to Always allow to find and recognize people.'))
+    } else main.append(el('small','','To find people, set Search contacts to Always allow.'))
     main.append(el('h3','','Confirmed links'))
     if (!links.length) main.append(el('small','','No links yet.'))
     for (const l of links) {

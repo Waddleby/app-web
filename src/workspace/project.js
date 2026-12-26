@@ -20,7 +20,7 @@ export function projectPanel(panel, project) {
       work('manage_project',{target:id,rev:project.rev,title,status:'start'}))
     editor.querySelector('input').maxLength = 240
     editor.querySelector('.primary').textContent = 'Start managing'
-    editor.querySelector('.primary').before(el('small','','Prepare milestones and private drafts as the project changes. External actions still require approval.'))
+    editor.querySelector('.primary').before(el('small','','Prepares steps and drafts. Actions outside Waddleby need your approval.'))
   }
   if (goal) {
     item(panel,goal,project.managedPaused || store.ws.paused || store.ws.initiative === 'Quiet' ? 'Paused' : [project.blocker, (project.completedCount || 0) + ' of ' + (project.taskCount || 0) + ' tasks complete'].filter(Boolean).join(' · '),edit)
@@ -32,7 +32,7 @@ export function projectPanel(panel, project) {
         entry('Public research question','',title=>work('manage_project',{target:id,rev:project.rev,title,status:'research'}))
         editor.querySelector('input').maxLength=240
         editor.querySelector('.primary').textContent='Research once'
-        editor.querySelector('.primary').before(el('small','','This question may be sent to search providers. Leave out private details and confidential project information.'))
+        editor.querySelector('.primary').before(el('small','','This goes to search providers. Leave out private details.'))
       },'inline-link'))
     }
     panel.append(act('Stop managing',()=>work('manage_project',{target:id,rev:project.rev,status:'stop'}),'inline-link'))
@@ -58,15 +58,15 @@ function workflow(panel, project, hint) {
           work('workflow',{target:chain.id,rev:chain.rev,status:'revise',answer}))
         editor.querySelector('input').maxLength=320
         editor.querySelector('.primary').textContent='Prepare again'
-        editor.querySelector('.primary').before(el('small','',chain.steps[chain.current].label+' · Up to 320 characters. A new review is required.'))
+        editor.querySelector('.primary').before(el('small','',chain.steps[chain.current].label+' · Up to 320 characters. You review it again.'))
       },'inline-link'))
     }
     if(['review','paused'].includes(chain.state)) {
       panel.append(act(chain.state==='paused'?'Resume':'Pause',()=>work('workflow',{target:chain.id,rev:chain.rev,status:chain.state==='paused'?'resume':'pause'}),'inline-link'))
-      hint('Pausing withdraws this review. Resuming prepares a new one.')
+      hint('Pausing withdraws this review. You get a new one when you resume.')
     }
     panel.append(act('Stop workflow',()=>work('workflow',{target:chain.id,rev:chain.rev,status:'stop'}),'inline-link'))
-    hint('Stopping prevents further approvals. Actions already submitted may still complete.')
+    hint('This stops the next steps. Actions already sent may still finish.')
   } else panel.append(act(proposed ? 'Review plan…' : 'New workflow…', () => editWorkflow(project, proposed ? chain : null), 'inline-link'))
 }
 
@@ -75,14 +75,14 @@ async function editWorkflow(project, draft) {
   const id = project.id
   const {apps}=await store.api.request('apps.list',{},'/apps')
   const options=apps.items.flatMap(a=>list(a.actions).map(tool=>({account:a.id,revision:a.revision,tool,write:list(a.writes).includes(tool),label:[a.title,a.label,pretty(tool)].join(' · ')})))
-  show(draft?'Review workflow':'New workflow','Each step waits for your approval and confirmation from the app. Later steps can use earlier results.')
+  show(draft?'Review workflow':'New workflow','You approve each step. The next one starts when the app confirms.')
   if(!options.length){editor.append(el('p','','Allow an app action in Settings → Connectors.'));return}
   const tasks=store.ws.tasks.filter(t=>t.topicId===id&&t.state==='open')
   const steps=draft?draft.steps.map(s=>{
     const at=options.findIndex(o=>o.account===s.account && o.tool===s.tool && o.revision===s.revision)
     return {detail:s.detail,choice:at<0?'':String(at)}
   }):tasks.length>1?tasks.slice(0,6).map(t=>({task:t,detail:t.title})):[{},{}]
-  if(draft && steps.some(s=>s.choice==='')) editor.append(el('p','','An account or action changed. Select it again before starting.'))
+  if(draft && steps.some(s=>s.choice==='')) editor.append(el('p','','An account or action changed. Choose it again.'))
   const form=div('workflow-steps')
   const add=act('Add step',()=>{if(steps.length<6)steps.push({});render()},'inline-link')
   const start=act('Start workflow',async()=>{
@@ -118,7 +118,7 @@ async function editWorkflow(project, draft) {
       mark.type='checkbox'
       mark.checked=!!s.complete
       mark.onchange=()=>{s.complete=mark.checked}
-      link.append(mark,document.createTextNode('Mark task complete after the app confirms this change'))
+      link.append(mark,document.createTextNode('Complete the task when the app confirms'))
       link.hidden=!s.task||task.hidden
       task.onchange=()=>{
         s.task=tasks.find(t=>t.id===task.value)

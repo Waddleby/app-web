@@ -6,7 +6,7 @@ export function pairing({ button, el, modal, editor, field, dialog, problem }) {
   dialog.addEventListener('close', () => clearInterval(interval))
   async function open() {
     clearInterval(interval)
-    modal('Pair a device', 'Scan a QR code or paste a setup code into Waddleby.')
+    modal('Pair a device', 'Scan the QR code or paste the setup code.')
     const server = field(
       editor,
       'Server address',
@@ -24,8 +24,8 @@ export function pairing({ button, el, modal, editor, field, dialog, problem }) {
         host = new URL(server.value).hostname
       } catch {}
       help.textContent = local.includes(host)
-        ? 'This address works on this Mac only. For a mobile QR code, enter an HTTPS address your phone can reach.'
-        : 'Use an HTTPS address you control that reaches this same server.'
+        ? 'This address only works on this Mac. For your phone, enter an HTTPS address.'
+        : 'Use your own HTTPS address for this server.'
     }
     server.oninput()
     const area = el('div', 'transfer')

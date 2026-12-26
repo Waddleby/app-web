@@ -20,7 +20,7 @@ export async function sendVoice(request) {
     // A lost acknowledgement must reuse the same command and topic.
     voiceRetries.set(request.commandId, request)
     draw()
-    notice('Couldn’t confirm this request. Check Chat before retrying.')
+    notice('This may have worked. Check Chat before you retry.')
     return false
   }
 }
@@ -48,8 +48,8 @@ export function callVoice() {
     }, 'primary'),
   )
   editor.append(
-    el('p', '', 'You talk to an AI-generated voice. Microphone audio goes to OpenAI. Spoken requests can start background work in this chat. Changes outside Waddleby still need your approval.'),
-    el('p', '', 'Waddleby saves the transcript to your server for a recap. It saves no raw audio.'),
+    el('p', '', 'You talk to an AI voice. Your microphone audio goes to OpenAI. What you ask can start work in this chat. Changes outside Waddleby need your approval.'),
+    el('p', '', 'Your server keeps the transcript, not the audio.'),
     actions,
   )
 }

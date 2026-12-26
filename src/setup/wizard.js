@@ -30,17 +30,17 @@ export function chatGPT(root, { el, button }, connected) {
     const retry = button('Check again', check, 'secondary')
     if (result === 'codex') {
       status.textContent =
-        'This server uses Codex. Run this command on the Docker host and follow the sign-in instructions.'
+        'Run this command on the Docker host to sign in to Codex.'
       controls.append(el('code', '', 'docker compose exec agent codex login --device-auth'), retry)
     } else if (result !== 'disconnected') {
-      status.textContent = 'I couldn’t reach the agent. Check that the agent is running.'
+      status.textContent = 'I couldn’t reach the agent. Is it running?'
       controls.append(retry)
     } else if (location.hostname !== '127.0.0.1' || location.protocol !== 'http:') {
       status.textContent =
-        'Sign in on the Docker host with the Waddleby plan login command, or open settings through the local 127.0.0.1 address.'
+        'Run the Waddleby plan login command on the Docker host, or open settings at 127.0.0.1.'
       controls.append(retry)
     } else {
-      status.textContent = 'Open ChatGPT to authorize this installation. Return here when you’re done.'
+      status.textContent = 'Sign in to ChatGPT, then come back here.'
       const signIn = button(
         'Connect ChatGPT ↗',
         async () => {
@@ -63,7 +63,7 @@ export function chatGPT(root, { el, button }, connected) {
               },
               { once: true },
             )
-            status.textContent = 'After you finish signing in, choose Check again.'
+            status.textContent = 'Signed in? Choose Check again.'
             signIn.textContent = 'Restart sign-in ↗'
           } catch {
             if (tab && !tab.closed) tab.close()
@@ -146,18 +146,18 @@ export function setupChat(root, state, ui) {
     ],
     [
       'style',
-      'A meeting moves up and your usual train will be too late. What should I tell you first?',
+      'A meeting moves up and your train will be late. What do I tell you first?',
       [approaches[draft.approach]?.title, draft.personality.trim()].filter(Boolean).join(' · ') ||
         'Use your judgment',
     ],
     [
       'priority',
-      'What’s one thing you don’t want to slip through the cracks?',
+      'What’s one thing you don’t want to forget?',
       draft.priority.trim() || 'I’ll tell you as we go',
     ],
     [
       'guidance',
-      'When is it worth interrupting you, and what can wait?',
+      'When may I interrupt you, and what can wait?',
       draft.guidance || 'Let’s figure it out together',
     ],
     ...(draft.voice ? [['voice', 'What should I sound like?', voiceName(draft.voice)]] : []),
@@ -284,18 +284,18 @@ export function setupChat(root, state, ui) {
     if (services.length) options.append(rows)
     else
       options.append(
-        el('p', '', 'No apps are configured on this server yet. You can continue without them.'),
+        el('p', '', 'No apps are set up on this server yet. You can go on without them.'),
       )
   }
   let name
   if (current === 'ownerName') {
     hint(
-      'I’ll ask a few questions to get us started. Your replies stay in this tab until you finish. Sign-in and app permissions save separately.',
+      'A few questions to get started. Your answers stay in this tab until you finish.',
     )
     name = field('ownerName', 'Your name', 'Your first name or nickname')
   } else if (current === 'plan') {
     hint(
-      'This connects my replies to your ChatGPT account. You’ll choose which other apps I can use later.',
+      'I answer through your ChatGPT account. You choose the other apps later.',
     )
     next.disabled = true
     next.textContent = 'Let’s go'
@@ -304,7 +304,7 @@ export function setupChat(root, state, ui) {
     })
   } else if (current === 'style') {
     hint(
-      'Pick a reply or write an example. I’ll learn the style and leave out the details of this scenario.',
+      'Pick a reply or write your own. I only learn the style.',
     )
     const replies = el('fieldset', 'approaches')
     replies.setAttribute('aria-label', 'How to lead a reply')
@@ -329,12 +329,12 @@ export function setupChat(root, state, ui) {
     field('personality', 'Example reply', 'Or write a sample reply…')
   } else if (current === 'priority') {
     hint(
-      'It could be a promise you made, a project that needs attention, or someone you’re waiting to hear from.',
+      'A promise, a project, or a reply you’re waiting for.',
     )
     field('priority', 'Current priority', 'One thing to keep an eye on…')
   } else if (current === 'guidance') {
     hint(
-      'For example, “Tell me right away if a client is blocked. Save routine updates for after lunch.”',
+      'For example: “Tell me right away if a client is blocked. The rest can wait until after lunch.”',
     )
     field('guidance', 'When to interrupt', 'What would you want to hear about right away?')
   } else if (current === 'voice') {
@@ -347,27 +347,27 @@ export function setupChat(root, state, ui) {
       next,
     )
   } else if (current === 'apps') {
-    hint('Choose Permissions to allow specific tools after linking. You can also add apps later.')
+    hint('After linking, choose Permissions to pick the tools. You can add more apps later.')
     connections()
     options.append(
       el(
         'small',
         '',
-        'Connections and permissions save immediately. You can change them later in Connectors.',
+        'Saved right away. You can change it later in Connectors.',
       ),
     )
     if (automatic.length)
       hint(
-        'I’ll check accounts with background access. For Gmail, this includes up to 10 recent inbox headers when automatic checks are on. You’ll approve any changes.',
+        'I’ll look at the accounts you allowed. In Gmail that’s up to 10 recent senders and subjects. You approve every change.',
       )
     else if (accounts.length)
       hint(
-        'In Permissions, allow scheduled reads for background help. For Gmail, also enable automatic checks.',
+        'For this, turn on scheduled reads in Permissions. For Gmail, also automatic checks.',
       )
     next.textContent = linked.length ? 'Done connecting' : 'Connect later'
   } else {
     hint(
-      'I’ll save the preferences and notification rules you described. I’ll ask if I need your working hours. You can edit any reply above.',
+      'I’ll save what you told me. You can still edit your answers above.',
     )
     const learn = el('label', 'choice learn')
     const toggle = el('input')
@@ -378,7 +378,7 @@ export function setupChat(root, state, ui) {
       el(
         'small',
         '',
-        'Learn timing and let Dreamer suggest recurring preferences every two days. Review suggestions in Memory.',
+        'Learn when to reach me, and suggest preferences every two days. You review them in Memory.',
       ),
     )
     learn.append(toggle, words)
@@ -387,7 +387,7 @@ export function setupChat(root, state, ui) {
       el(
         'small',
         '',
-        'Your notes go to the model for your introduction. Brief schedules and permissions still require separate confirmation.',
+        'Your answers go to the model for your introduction.',
       ),
     )
     next.textContent = 'Finish setup'
@@ -418,7 +418,7 @@ export function setupChat(root, state, ui) {
       draft[name.name] = value
       if (!value || [...value].length > 48 || /[\p{Cc}[\]<>*_`]/u.test(value)) {
         name.setCustomValidity(
-          'Choose a name up to 48 characters without brackets, formatting marks or control characters.',
+          'Use up to 48 characters, without brackets or formatting.',
         )
         name.reportValidity()
         return
@@ -430,7 +430,7 @@ export function setupChat(root, state, ui) {
       error.textContent =
         'Instructions are ' +
         (bytes - 1024) +
-        ' bytes over the limit. Shorten your priority or interruption preferences.'
+        ' bytes too long. Shorten your answers a little.'
       error.hidden = false
       return
     }

@@ -19,7 +19,7 @@ export function passkeys(parent: Element) {
       const name = e instanceof DOMException ? e.name : ''
       // The browser reports closing its window and running out of time the same way.
       if (name === 'NotAllowedError') notice('No passkey was added.')
-      else if (name === 'InvalidStateError') notice('You already have a passkey there. Remove it first to replace it.')
+      else if (name === 'InvalidStateError') notice('There’s already a passkey. Remove it first.')
       else notice(reason(e))
     } finally {
       add.disabled = false
@@ -37,7 +37,7 @@ export function passkeys(parent: Element) {
         const when = entry.added ? 'Added ' + day(entry.added) : ''
         if (when) label.append(el('small', '', when))
         const remove = button('Remove', async () => {
-          if (!confirm(`Remove “${entry.name}”? You can’t sign in with it anymore. Your password still works.`)) return
+          if (!confirm(`Remove “${entry.name}”? Your password still works.`)) return
           remove.disabled = true
           try {
             await call('/passkey/revoke', 'POST', { id: entry.id })
@@ -53,7 +53,7 @@ export function passkeys(parent: Element) {
         list.append(line)
       }
       if (add.hidden)
-        list.append(el('p', '', 'To add a passkey, open Waddleby at its HTTPS address in a browser that supports them.'))
+        list.append(el('p', '', 'To add a passkey, open Waddleby at its HTTPS address.'))
     } catch (e) {
       list.replaceChildren(el('p', 'error', reason(e)), button('Try again', update))
     }

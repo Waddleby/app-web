@@ -47,7 +47,7 @@ export function askAside(text = '') {
       e.stopPropagation()
       closeSide()
     }
-    box.append(head, log, form, el('small', 'side-chat-note', 'Gone when you close it. ' + store.ws.identity.name + ' can look things up but not change or save anything. Questions still go to OpenAI.'))
+    box.append(head, log, form, el('small', 'side-chat-note', 'Gone when you close it. ' + store.ws.identity.name + ' can look things up here, but not change or save anything. Questions go to OpenAI.'))
     root.append(box)
     draw(panel)
   }
@@ -108,7 +108,7 @@ async function keep(panel: Open, id: string) {
 function draw(panel: Open) {
   const { log, questions, input, send } = panel
   log.replaceChildren()
-  if (!questions.length) log.append(el('p', 'side-chat-empty', 'Ask something without adding it to this conversation. ' + store.ws.identity.name + ' already knows what you were talking about.'))
+  if (!questions.length) log.append(el('p', 'side-chat-empty', 'This stays out of the conversation. ' + store.ws.identity.name + ' already knows what you were talking about.'))
   for (const q of questions) {
     const mine = chatBubble(el, true), theirs = chatBubble(el, false)
     words(mine.bubble, q.body)
