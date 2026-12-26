@@ -156,6 +156,15 @@ export type DeviceAction =
       action: 'cancel' | 'revoke'
       id: string
     }
+  | {
+      action: 'rename'
+      id: string
+      name: DeviceName
+    }
+/**
+ * One line that helps the owner recognize the device.
+ */
+export type DeviceName = string
 export type RecordQuery =
   | {
       view: 'detail'
@@ -315,6 +324,10 @@ export type PasskeyList = {
 export type DeviceList = {
   id: string
   platform: string
+  /**
+   * Chosen by the owner. Show the platform without one.
+   */
+  name?: string
   created: string
 }[]
 export type RecordsPage = Page & Required<Pick<Page, 'records'>>
@@ -383,6 +396,7 @@ export interface Contract {
   PasskeyRevocation?: PasskeyRevocation
   DeviceAction?: DeviceAction
   PairDevice?: PairDevice
+  DeviceName?: DeviceName
   Identifier?: Identifier
   BookingUpdate?: BookingUpdate
   CostInput?: CostInput
@@ -762,6 +776,8 @@ export interface Journey {
   delayMinutes?: number
   transfers: number
   cancelled?: boolean
+  board?: string
+  boardAt?: string
 }
 export interface SingleReview {
   id: string
@@ -965,6 +981,7 @@ export interface PasskeyRevocation {
 export interface PairDevice {
   code: string
   platform: 'Mac' | 'iPhone' | 'iPad'
+  name?: DeviceName
 }
 export interface BookingUpdate {
   day: string
@@ -1548,6 +1565,9 @@ export interface DoSetAttention {
     | {
         mode: 'priority' | 'normal'
         person: string
+      }
+    | {
+        mode: 'sign_in_now' | 'sign_in_morning' | 'sign_in_off'
       }
 }
 /**
@@ -2630,6 +2650,7 @@ export interface GatewayAccount {
   fixed?: boolean
   meetEvents?: boolean
   eventsAvailable?: boolean
+  events?: 'live' | 'pending' | 'unavailable'
   notes?: string
   hook?: string
   signed?: boolean
@@ -2779,6 +2800,7 @@ export interface Attention {
   }
   adaptive?: boolean
   meetingLead?: number
+  signIn?: 'now' | 'morning' | 'off'
   learned?: {
     id: Identifier
     text: string
