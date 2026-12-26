@@ -222,6 +222,19 @@ test('quiet hours are changed and turned off', async ({ page, server, open }) =>
   ])
 })
 
+test('the owner chooses what happens to login codes @phone', async ({ page, server, open, look }) => {
+  await open('#settings/day')
+  const row = page.getByRole('button', { name: /Login codes/ }), editor = page.locator('#editor')
+  await expect(row).toContainText('Hide')
+  await row.click()
+  await expect(editor.getByRole('radio', { name: /^Hide Open/ })).toBeChecked()
+  await look('settings-codes')
+  await editor.getByLabel('Hide and notify me').check()
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  expect(server.sent('POST /v1/settings')).toMatchObject([{ command: { action: 'login_codes', rev: 1, status: 'notify' } }])
+})
+
 test('an account shows its area beside its permissions', async ({ page, server, open }) => {
   server.replies.set('GET /v1/settings', { ...linkedSettings, linked: { ...linkedSettings.linked, accounts: [{ id: 'home.weather', area: 'work', origin: 'owner' }] } })
   await open('#settings/connectors/weather/home')

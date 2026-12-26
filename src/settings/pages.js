@@ -1,5 +1,6 @@
 import { appearance, personality } from './assistant'
 import { edit } from './connector'
+import { codesLabel, editCodes } from './codes'
 import { editHours, editTiming, hoursLabel, morning, timingModes } from './day'
 import { actions } from './form'
 import { journeys } from './journeys'
@@ -138,6 +139,7 @@ export function display(key) {
     )
     if (app.state.attention.quietStart) daily.push(row('', 'Quiet hours', quietLabel(), editQuiet))
     section('Your hours', daily)
+    if (app.state.attention.loginCodes) section('Privacy', [row('', 'Login codes', codesLabel(), editCodes)])
     const rules = Object.entries(app.state.attention.areas || {}).filter(
       ([, r]) => r.mode !== 'anytime' && timingModes[r.mode],
     )

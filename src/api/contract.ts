@@ -283,6 +283,7 @@ export type WorkChange =
   | DoResumeWatch
   | DoEditWatch
   | DoEditDelivery
+  | DoLoginCodes
   | DoMarkMissed
   | DoClearMissed
   | DoRateUpdate
@@ -514,6 +515,7 @@ export interface Contract {
   DoResumeWatch?: DoResumeWatch
   DoEditWatch?: DoEditWatch
   DoEditDelivery?: DoEditDelivery
+  DoLoginCodes?: DoLoginCodes
   DoMarkMissed?: DoMarkMissed
   DoClearMissed?: DoClearMissed
   DoRateUpdate?: DoRateUpdate
@@ -2348,6 +2350,17 @@ export interface DoEditDelivery {
   status: 'default' | 'brief' | 'important' | 'sunday' | 'important_sunday'
 }
 /**
+ * What happens to login codes in mail. Uses the attention revision.
+ */
+export interface DoLoginCodes {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'login_codes'
+  rev: number
+  status: 'hide' | 'notify' | 'show'
+}
+/**
  * Decision Lab event ID.
  */
 export interface DoMarkMissed {
@@ -2826,6 +2839,7 @@ export interface Attention {
   adaptive?: boolean
   meetingLead?: number
   signIn?: 'now' | 'morning' | 'off'
+  loginCodes?: 'hide' | 'notify' | 'show'
   quietStart?: string
   quietEnd?: string
   learned?: {
@@ -3532,6 +3546,10 @@ export interface Message {
   brief?: MessageBrief
   quote?: Quote
   panel?: Panel
+  loginCode?: {
+    code: string
+    expiresAt: string
+  }
   author: string
   body: string
   briefLinks?: BriefLink[]

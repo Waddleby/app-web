@@ -1,4 +1,4 @@
-import { approval, chatId, gatewaySettings, history, id, railTopic, routeReply, weatherReply } from './fixtures'
+import { approval, chatId, codeReply, gatewaySettings, history, id, railTopic, routeReply, weatherReply } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -241,6 +241,21 @@ test('a forecast is shown as a card @phone', async ({ page, server, open, look }
   await expect(card.getByRole('link', { name: 'Copied alert' })).toHaveCount(0)
   await expect(card.getByRole('link', { name: 'Apple Weather' })).toHaveAttribute('href', 'https://weatherkit.apple.com/legal-attribution.html')
   await look('weather')
+})
+
+test('a login code can be copied until it disappears @phone', async ({ page, server, open, look }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  server.replies.set('chat.history', codeReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Login code' })
+  await expect(card.getByText('482913')).toBeVisible()
+  await look('login-code')
+  await card.getByRole('button', { name: 'Copy' }).click()
+  await expect(page.locator('#notice')).toHaveText('Code copied')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('482913')
+  await page.clock.fastForward('15:00')
+  await expect(card).toHaveCount(0)
+  await expect(page.getByText('Login code from no-reply@example.org')).toBeVisible()
 })
 
 test('a route is shown as a card and opens in Apple Maps @phone', async ({ page, server, open, look }) => {

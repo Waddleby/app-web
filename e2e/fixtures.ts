@@ -8,7 +8,7 @@ export const taskId = id(10)
 const hex = (c: string, n = 32) => c.repeat(n)
 
 const identity = { rev: 2, name: 'Pip', color: 'Lake' }
-const attention = { quietStart: '22:00', quietEnd: '07:00',
+const attention = { quietStart: '22:00', quietEnd: '07:00', loginCodes: 'hide',
   rev: 1, hoursSet: true, days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00',
   areas: { work: { mode: 'work' }, open_source: { mode: 'personal', digest: 'Evening' } },
   learned: [{ id: id(60), text: 'Prepare client meetings 20 minutes ahead', kind: 'meeting' }],
@@ -246,11 +246,14 @@ export const enrollment = { create: false, hatched: true, passkey: '' }
 export const session = { session: 'fixture-session' }
 export const voice = { enabled: false }
 
+/** The code is beside the message, never in its text. */
+export const codeReply = { ...history, messages: [{ ...history.messages[1]!, body: 'Login code from no-reply@example.org. Never share it, even if someone asks.', documents: undefined, loginCode: { code: '482913', expiresAt: '2031-05-03T09:10:00Z' } }] }
+
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
   ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
-  ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
+  ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]
 const reply = (panel: object, body: string) => ({ ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body, documents: undefined, panel }] })
