@@ -1,6 +1,6 @@
 import { dialog, editor } from '../ui/dialog'
 import { el } from '../ui/dom'
-import { list, pretty, uuid, when } from '../ui/format'
+import { lastDay, list, pretty, uuid, when } from '../ui/format'
 import { act, disclosure, div, entry, item, moreRows, show, symbol } from './parts'
 import { store } from './store'
 import { schedule, work } from './sync'
@@ -98,6 +98,7 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
         )
         continue
       }
+      const edit = () => entry('Edit memory', note.body, (text) => save('edit', note, text), true)
       const row = item(
         parent,
         messageId ? note.body : note.concise || note.body,
@@ -107,10 +108,11 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
           note.lesson && originLabel(note),
           note.category === 'general' ? '' : pretty(note.category),
           note.area && pretty(note.area),
+          note.expires && 'Until ' + lastDay(note.expires),
         ]
           .filter(Boolean)
           .join(' · '),
-        () => entry('Edit memory', note.body, (text) => save('edit', note, text), true),
+        edit,
       )
       if (note.concise && !messageId) {
         const review = act(
@@ -150,6 +152,7 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
           ),
         )
       row.append(
+        act('Edit', edit, 'inline-link'),
         act('Forget', async () => {
           if (confirm('Forget this memory?')) {
             await save('forget', note)

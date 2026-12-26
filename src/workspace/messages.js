@@ -96,7 +96,7 @@ function message(m, receipt) {
     box.append(
       act(
         (m.memoriesSaved || m.memoriesSuggested) +
-          ' memories ' +
+          ((m.memoriesSaved || m.memoriesSuggested) === 1 ? ' memory ' : ' memories ') +
           (m.memoriesSaved ? 'saved' : 'suggested') +
           ' ›',
         () => {
