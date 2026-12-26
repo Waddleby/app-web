@@ -1,6 +1,6 @@
 // Fictional workspace. tests/fixtures.test.ts checks every value against the
 // pinned contract, so a schema change cannot leave the browser tests behind.
-const id = (n: number) => `${String(n).padStart(8, '0')}-1111-4111-8111-${String(n).padStart(12, '0')}`
+export const id = (n: number) => `${String(n).padStart(8, '0')}-1111-4111-8111-${String(n).padStart(12, '0')}`
 export const now = '2031-05-03T09:00:00Z'
 export const chatId = id(1)
 export const railTopic = id(2)

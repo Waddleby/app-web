@@ -1,4 +1,4 @@
-import { approval, chatId, gatewaySettings, history, railTopic } from './fixtures'
+import { approval, chatId, gatewaySettings, history, id, railTopic } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -167,6 +167,19 @@ test('memory can be corrected', async ({ page, server, open }) => {
   await page.getByRole('textbox', { name: 'Edit memory' }).fill('Prefers aisle seats')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect.poll(() => server.sent('memory.change')).toMatchObject([{ chatId, version: 5, action: 'edit', body: 'Prefers aisle seats', category: 'general' }])
+})
+
+test('a memory from a reply can be corrected in place', async ({ page, server, open }) => {
+  const note = { id: id(72), ref: 'n3', category: 'delivery', origin: 'assistant', revision: 6, observed: '2031-05-03T08:01:00Z', expires: '2031-05-05T22:00:00Z', body: 'Hold studio updates until Monday', after: 0, savedBy: id(21) }
+  const reply = history.messages.find((m) => m.id === id(21))!
+  server.replies.set('chat.history', { ...history, memory: { ...history.memory, notes: [...history.memory.notes, note] }, messages: history.messages.map((m) => (m === reply ? { ...m, memoriesSaved: 1 } : m)) })
+  await open()
+  await page.getByRole('button', { name: '1 memory saved' }).click()
+  await expect(page.getByText(/Delivery · Until/)).toBeVisible()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Edit memory' }).fill('Hold routine studio updates until Monday')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(() => server.sent('memory.change')).toMatchObject([{ action: 'edit', id: note.id, body: 'Hold routine studio updates until Monday' }])
 })
 
 test('a workflow needs two complete steps', async ({ page, server, open, look }) => {
