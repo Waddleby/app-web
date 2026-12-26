@@ -1460,6 +1460,12 @@ dialog:has(.action-review) {
 .review-choice:has(.review-select input:not(:checked)) .review-fields { opacity:.7; }
 
 
+.pace {display:grid;gap:8px;margin:0 0 10px;padding:0;border:0;min-width:0}
+.pace legend {padding:0;margin-bottom:10px;font-size:18px;font-weight:650}
+.pace label {display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--line,currentColor);border-radius:12px;cursor:pointer}
+.pace label:has(:checked) {background:var(--pale);border-color:var(--pine)}
+.pace input {width:18px;height:18px;margin:3px 0 0;accent-color:var(--pine)}
+.pace small {display:block;margin-top:2px}
 .journeys, .journey-results, .journey-card {display:grid;gap:12px;min-width:0}
 .journeys {gap:20px}
 .journey-line {display:flex;gap:12px;flex-wrap:wrap;align-items:end}
