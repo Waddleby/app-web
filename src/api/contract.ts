@@ -687,6 +687,7 @@ export interface Contract {
   MemoryPage?: MemoryPage
   TodayPage?: TodayPage
   AppsPage?: AppsPage
+  Linked?: Linked
   AppCatalog?: AppCatalog
   ActivityPage?: ActivityPage
   LabPage?: LabPage
@@ -2783,21 +2784,7 @@ export interface SettingsPanel {
   }
   connections: Connection[]
   morning?: BriefPlan
-  /**
-   * What Pip filed on its own or for the owner. Origin says who decided.
-   */
-  linked?: {
-    day: {
-      mode: string
-      origin: 'owner' | 'calendar' | 'holiday' | 'previous' | 'hours'
-      detail?: string
-    }
-    accounts: {
-      id: string
-      area: string
-      origin: 'owner' | 'learned' | 'none'
-    }[]
-  }
+  linked?: Linked
   pattern?: {
     start: string
     end: string
@@ -2906,6 +2893,21 @@ export interface BriefPlan {
   nextAt?: string
   morning?: boolean
 }
+/**
+ * What Pip filed on its own or for the owner. Origin says who decided.
+ */
+export interface Linked {
+  day: {
+    mode: string
+    origin: 'owner' | 'calendar' | 'holiday' | 'previous' | 'hours'
+    detail?: string
+  }
+  accounts: {
+    id: string
+    area: string
+    origin: 'owner' | 'learned' | 'none'
+  }[]
+}
 export interface SettingsSession {
   session: string
 }
@@ -2964,6 +2966,7 @@ export interface Page {
   approvals?: ToolApproval[]
   capabilities?: Capabilities
   apps?: AppCatalog
+  linked?: Linked
   activity?: Activity
   chatId: Identifier
   decisions?: Decisions
