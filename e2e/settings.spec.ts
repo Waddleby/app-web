@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, passkeys, settings } from './fixtures'
+import { chatId, gatewaySettings, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, passkeys, settings, ticketAccounts, ticketSettings } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -205,6 +205,48 @@ test('a journey is watched only after it is chosen', async ({ page, server, open
   await expect(page.locator('#notice')).toHaveText('Journey watch saved')
   expect(server.sent('POST /v1/settings/journeys')[2]).toMatchObject({ action: 'watch', account: 'commute.sbb', revision: 'j1', trip: { train: 'IC 61' } })
 })
+
+test('the ticket mailbox is chosen beside the tickets', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', ticketSettings)
+  server.replies.set('GET /v1/settings/gateway', ticketAccounts)
+  await open('#settings/journeys')
+  const mailbox = page.getByLabel('Find tickets in my email')
+  await expect(mailbox).toHaveValue('garden.gmail')
+  await expect(page.getByRole('button', { name: 'Gmail permissions' })).toBeVisible()
+  await page.getByText('A receipt does not confirm travel').scrollIntoViewIfNeeded()
+  await look('ticket-mailbox')
+  // A new mailbox pauses automatic checks, so declining keeps the saved one.
+  page.once('dialog', (d) => d.dismiss())
+  await mailbox.selectOption('Studio')
+  await expect(mailbox).toHaveValue('garden.gmail')
+  expect(server.sent('POST /v1/settings')).toEqual([])
+  const sbb = ticketSettings.groups.sbb
+  server.replies.set('GET /v1/settings', () => server.sent('POST /v1/settings').length
+    ? { ...ticketSettings, groups: { ...ticketSettings.groups, sbb: { ...sbb, entries: [{ ...sbb.entries[0]!, gmail: 'studio.gmail' }] } } }
+    : { ...ticketSettings, groups: { ...ticketSettings.groups, sbb: { ...sbb, rev: 'r2' } } })
+  page.once('dialog', (d) => d.accept())
+  await mailbox.selectOption('Studio')
+  await expect(page.locator('#notice')).toHaveText('Mailbox saved. Automatic checks are paused')
+  expect(server.sent('POST /v1/settings')).toEqual([
+    { service: 'sbb', rev: 'r2', formRev: sbb.formRev, entry: { id: 'commute.sbb', name: 'Commute', origin: 'Bern', gmail: 'studio.gmail' } },
+  ])
+  await expect(mailbox).toHaveValue('studio.gmail')
+  await expect(page.getByRole('button', { name: 'Gmail permissions' })).toHaveCount(0)
+})
+
+for (const [name, accounts, kept] of [['keeps', ticketAccounts, { gmail: 'garden.gmail' }], ['drops a disconnected', { accounts: [], reviews: [] }, {}]] as const)
+  test(`the SBB form ${name} ticket mailbox without asking for it`, async ({ page, server, open }) => {
+    server.replies.set('GET /v1/settings', ticketSettings)
+    server.replies.set('GET /v1/settings/gateway', accounts)
+    await open('#settings/connectors')
+    await page.getByRole('button', { name: /^SBB.*Commute/ }).click()
+    const form = page.locator('#editor')
+    await form.getByLabel('Preferred departure stop').fill('Thun')
+    await expect(form.getByText('Gmail')).toHaveCount(0)
+    await form.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([{ service: 'sbb' }])
+    expect(server.sent('POST /v1/settings')[0]!.entry).toEqual({ id: 'commute.sbb', name: 'Commute', origin: 'Thun', ...kept })
+  })
 
 for (const [service, tool, offered] of [['linear', 'ListIssues', true], ['github', 'list_notifications', true], ['github', 'issue_read', false]] as const)
   test(`${service} with ${tool} ${offered ? 'offers' : 'explains missing'} automatic checks`, async ({ page, server, open }) => {

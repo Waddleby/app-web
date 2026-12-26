@@ -1,5 +1,6 @@
 import { call } from '../api/access'
 import { itineraryText } from '../api/files'
+import { ticketMailbox } from './tickets'
 
 const send = data => call('/journeys', 'POST', data)
 const swissTime = iso => new Date(iso).toLocaleString(undefined, {
@@ -152,6 +153,7 @@ export async function journeys(list,{el,button,field,notice,edit}) {
       run('find_journeys',{args})
     },'primary'),el('small','', 'Results use Swiss local time. '+(p.poll?'One active watch per profile.':'Enable automatic checks in SBB permissions to watch a journey.')))
     tools.append(el('h2','','Tickets'),button('Show tickets',()=>run('list_tickets'),'secondary'))
+    ticketMailbox(tools,p,()=>reload(p.id))
     const upload=field(tools,'Import a PDF itinerary or text receipt','receipt','','file')
     upload.accept='.txt,.pdf'
     upload.onchange=async()=>{

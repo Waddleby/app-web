@@ -3,6 +3,7 @@ import { actions, confirmRemoval } from './form'
 import { placeSearch } from './journeys'
 import { tools } from './services'
 import { app } from './state'
+import { connectedMailbox } from './tickets'
 import { refresh } from '../start'
 import { check, dialog, editor, field, modal, notice, problem } from '../ui/dialog'
 import { button, el } from '../ui/dom'
@@ -51,6 +52,8 @@ export function edit(id, item = {}, autoLogin = false) {
     )
     return
   }
+  // The owner picks this mailbox beside their tickets. Saving the form keeps it.
+  const mailboxField = (f) => id === 'sbb' && f.key === 'gmail'
   const deferred = schema.authorization === 'pending'
   const login = schema.authorization === 'login'
   const connected = existing && group.ready?.[item.id] === 'connected'
@@ -76,6 +79,7 @@ export function edit(id, item = {}, autoLogin = false) {
   const advanced = el('details')
   advanced.append(el('summary', '', 'Advanced settings'))
   for (const f of schema.fields) {
+    if (mailboxField(f)) continue
     const area = f.advanced ? advanced : editor
     const fieldName = 'setting-' + f.key
     const value = Object.hasOwn(item, f.key) ? item[f.key] : undefined
@@ -83,14 +87,6 @@ export function edit(id, item = {}, autoLogin = false) {
     if (f.type === 'toggle') {
       input = check(area, f.label, fieldName, value ?? f.defaultOn)
       input.required = !!f.required
-    } else if(id==='sbb' && f.key==='gmail'){
-      const wrap=el('label','',f.label)
-      input=el('select')
-      input.name=fieldName
-      input.add(new Option('No mailbox',''))
-      for(const account of tools.accounts().filter(a=>a.service==='gmail'))input.add(new Option(account.name,account.id,false,value===account.id))
-      wrap.append(input)
-      area.append(wrap)
     } else if (f.type === 'select') {
       const wrap = el('label', '', f.label)
       input = el('select')
@@ -327,7 +323,7 @@ export function edit(id, item = {}, autoLogin = false) {
     (data) => {
       const entry = { id: item.id || '' }
       for (const f of schema.fields) {
-        const value = data['setting-' + f.key]
+        const value = mailboxField(f) ? connectedMailbox(item.gmail) : data['setting-' + f.key]
         if (f.type === 'toggle') entry[f.key] = !!value
         else if (value !== undefined && value !== '') {
           if (f.type === 'list') entry[f.key] = value.split(',').map((s) => s.trim())
