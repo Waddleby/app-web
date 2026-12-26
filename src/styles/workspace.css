@@ -1737,6 +1737,9 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .card .days li > :last-child,.card .low {text-align:right}
 .card .range {height:5px;border-radius:3px;background:var(--fill)}
 .card .range i {display:block;height:100%;min-width:5px;border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--orange))}
+.login-code {grid-template-columns:1fr auto;align-items:center;gap:4px 12px}
+.login-code strong {font:600 32px/1.1 var(--condensed);letter-spacing:.08em;overflow-wrap:anywhere;user-select:all}
+.login-code small {grid-column:1/-1}
 .card a.credit {justify-self:start;color:var(--muted);font-size:13px}
 .card a.open {justify-self:start;padding:9px 16px;border-radius:20px;background:var(--pale);color:var(--pine);font-weight:650;text-decoration:none}
 .card .map {position:relative;height:220px;margin:-16px -16px 0;background:var(--fill)}
