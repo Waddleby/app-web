@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { chatId, documentPage, history, railTopic, settings, topicHistory, workspace } from './fixtures'
+import { chatId, documentPage, history, railTopic, settings, topicHistory, workspace, devices } from './fixtures'
 import { type Server, expect, test } from './server'
 
 // A call without a microphone, a network or OpenAI. `hear` plays an event from the voice service.
@@ -212,6 +212,17 @@ test('a new server starts with setup', async ({ page, server, look }) => {
   await page.getByRole('button', { name: 'Name my assistant' }).click()
   await expect(page.getByRole('heading', { name: 'Hi, I’m Robin! What should I call you?' })).toBeVisible()
   await look('setup-chat')
+})
+
+test('a paired device can be renamed', async ({ page, server, open }) => {
+  await open('#settings/devices')
+  await page.getByRole('button', { name: 'Rename macOS' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Studio Mac')
+  server.replies.set('GET /v1/settings/devices', [{ ...devices[0]!, name: 'Studio Mac' }])
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  expect(server.sent('POST /v1/settings/devices')).toMatchObject([{ action: 'rename', id: devices[0]!.id, name: 'Studio Mac' }])
+  await expect(page.getByText('Studio Mac')).toBeVisible()
+  await expect(page.getByText(/^macOS · Paired/)).toBeVisible()
 })
 
 test('pairing shows a single-use code', async ({ page, server, open }) => {

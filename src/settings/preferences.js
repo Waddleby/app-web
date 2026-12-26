@@ -1,6 +1,8 @@
 import { voiceDraft, voicePanel } from './voices'
 import { call } from '../api/access'
 import { http } from '../api/wire'
+import { dialog, editor, field, modal, problem } from '../ui/dialog'
+import { button, el } from '../ui/dom'
 
 // Keep the profile readable in USER.md and SOUL.md. Only edit a note if
 // the complete text can be represented by the form without losing anything.
@@ -375,6 +377,31 @@ export function passwordEditor({ modal, editor, field, button, el, dialog, probl
     }
   }
 }
+function renameDevice(device, name, update, notice) {
+  modal('Rename device')
+  const input = field(editor, 'Name', 'name', name, 'text', device.platform, true)
+  input.maxLength = 64
+  const save = el('button', 'primary', 'Save')
+  const area = el('div', 'actions')
+  area.append(button('Cancel', () => dialog.close()), save)
+  editor.append(area)
+  editor.onsubmit = async (event) => {
+    event.preventDefault()
+    if (save.disabled) return
+    save.disabled = true
+    try {
+      await call('/devices', 'POST', { action: 'rename', id: device.id, name: input.value.trim() })
+      dialog.close()
+      notice('Device renamed')
+      await update()
+    } catch (e) {
+      problem(editor, e.message)
+    } finally {
+      save.disabled = false
+    }
+  }
+  input.select()
+}
 export async function deviceList(parent, { button, el, notice, glyph }) {
   const list = el('div', 'devices-list')
   parent.append(list)
@@ -386,17 +413,20 @@ export async function deviceList(parent, { button, el, notice, glyph }) {
       if (!devices.length) list.append(el('p', '', 'No devices paired yet.'))
       for (const device of devices) {
         const line = el('div', 'device-line')
-        const label = el('div', 'grow', device.platform)
+        const name = device.name || device.platform
+        const label = el('div', 'grow', name)
         const when = new Date(device.created).toLocaleString()
-        label.append(el('small', '', 'Paired ' + when))
+        label.append(el('small', '', (device.name ? device.platform + ' · ' : '') + 'Paired ' + when))
+        const rename = button('Rename', () => renameDevice(device, name, update, notice))
+        rename.setAttribute('aria-label', 'Rename ' + name)
         const remove = button(
           'Remove',
           async () => {
             if (
               !confirm(
-                'Remove the ' +
-                  device.platform +
-                  ' paired ' +
+                'Remove ' +
+                  (device.name ? '“' + device.name + '”, ' : 'the ' + device.platform + ' ') +
+                  'paired ' +
                   when +
                   '? It will lose access immediately and need a new code to reconnect.',
               )
@@ -414,8 +444,8 @@ export async function deviceList(parent, { button, el, notice, glyph }) {
           },
           'danger',
         )
-        remove.setAttribute('aria-label', 'Remove ' + device.platform + ' paired ' + when)
-        line.append(glyph('pair'), label, remove)
+        remove.setAttribute('aria-label', 'Remove ' + name + ' paired ' + when)
+        line.append(glyph('pair'), label, rename, remove)
         list.append(line)
       }
     } catch (e) {
