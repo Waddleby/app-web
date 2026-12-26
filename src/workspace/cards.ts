@@ -100,14 +100,15 @@ async function appleMap(box: Element, route: Route) {
   frame.title = `Map from ${route.from.name} to ${route.to.name}`
   frame.setAttribute('sandbox', 'allow-scripts')
   frame.src = '/map.html'
-  frame.hidden = true
+  // It needs its size to draw, so it waits invisibly over the sketch.
+  frame.className = 'waiting'
   const hear = (event: MessageEvent) => {
     if (event.source !== frame.contentWindow) return
     if (event.data === 'ready') frame.contentWindow!.postMessage({ token: access.token, route, dark: matchMedia('(prefers-color-scheme: dark)').matches }, '*')
     else {
       removeEventListener('message', hear)
       if (event.data !== 'shown') return frame.remove()
-      frame.hidden = false
+      frame.className = ''
       box.querySelector('svg')?.remove()
     }
   }
