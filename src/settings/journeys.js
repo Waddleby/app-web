@@ -51,7 +51,7 @@ export async function journeys(list,{el,button,field,notice,edit}) {
       if(profiles.some(p=>p.id===id)) select.value=id
       root.replaceChildren()
       if(!profiles.length) {
-        root.append(el('p','','Connect an app to save a place, look up a journey or import tickets.'))
+        root.append(el('p','','Connect an app for journeys, tickets, places or weather.'))
         for(const [key,name] of [['sbb','SBB'],['maps','Maps'],['weather','Weather'],['holidays','Public holidays']])root.append(button('Connect '+name,()=>edit(key),'secondary'))
         return
       }
@@ -131,7 +131,7 @@ export async function journeys(list,{el,button,field,notice,edit}) {
           if(query.value.trim())run('resolve_place',{args:{query:query.value.trim()}})
         },'primary'))
         if(!p.savedRoute){
-          tools.append(el('small','','Add a destination and an openrouteservice key in Connectors to check a saved route.'))
+          tools.append(el('small','','For routes, add a destination and an openrouteservice key in Connectors.'))
           return
         }
       }
@@ -151,7 +151,7 @@ export async function journeys(list,{el,button,field,notice,edit}) {
       const args={origin:origin.value.trim(),destination:dest.value.trim()}
       if(at.value)args.arriveBy=new Date(at.value).toISOString()
       run('find_journeys',{args})
-    },'primary'),el('small','', 'Results use Swiss local time. '+(p.poll?'One active watch per profile.':'Enable automatic checks in SBB permissions to watch a journey.')))
+    },'primary'),el('small','', 'Results use Swiss local time. '+(p.poll?'One active watch per profile.':'To watch a journey, turn on automatic checks in SBB permissions.')))
     tools.append(el('h2','','Tickets'),button('Show tickets',()=>run('list_tickets'),'secondary'))
     ticketMailbox(tools,p,()=>reload(p.id))
     const upload=field(tools,'Import a PDF itinerary or text receipt','receipt','','file')
@@ -163,15 +163,15 @@ export async function journeys(list,{el,button,field,notice,edit}) {
         if(file.size>10*1024*1024)throw Error('Choose a file under 10 MB.')
         const text=file.name.toLowerCase().endsWith('.pdf')?await itineraryText(new Uint8Array(await file.arrayBuffer())):await file.text()
         if(n!==sequence)return
-        if(!text.trim() || new TextEncoder().encode(text).length>64000)throw Error('Choose a readable itinerary or short text receipt.')
+        if(!text.trim() || new TextEncoder().encode(text).length>64000)throw Error('Choose a readable PDF or text file.')
         run('preview',{text},data=>{
           render(data)
           result.append(button('Save these tickets',()=>update('import',{text},'Tickets saved'),'primary'))
         })
       }catch(e){if(n===sequence)result.textContent=e.message}
     }
-    tools.append(el('small','','Only extracted text goes to your server for review. A receipt does not confirm travel.'),button('Clear manual imports',()=>{
-      if(confirm('Remove all manually imported tickets from this profile?'))update('clear',{},'Manual imports removed')
+    tools.append(el('small','','Only the text goes to your server.'),button('Clear manual imports',()=>{
+      if(confirm('Remove all imported tickets?'))update('clear',{},'Manual imports removed')
     },'secondary'))
   }
   select.onchange=show

@@ -63,10 +63,10 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
     modal('Add a skill')
     editor.append(
       el('strong', '', 'From a conversation'),
-      el('p', '', 'When you repeat a workflow, ask your assistant to suggest it as a skill. Review the steps here before enabling it in that chat.'),
+      el('p', '', 'Do you repeat something often? Ask in chat to save it as a skill.'),
       el('strong', '', 'From your server'),
-      el('p', '', 'Install a trusted SKILL.md in its own folder under the server’s skills directory. Refresh to see it here.'),
-      el('small', '', 'Skills guide replies. They can’t authorize actions or change tool permissions.'),
+      el('p', '', 'Put a SKILL.md you trust in its own folder in the server’s skills directory, then refresh.'),
+      el('small', '', 'Skills can’t approve actions or change permissions.'),
       button('Done', () => dialog.close(), 'primary'),
     )
   }
@@ -85,7 +85,7 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
     modal(s.title, catalog.topics[s.topicId] || 'Personal skill')
     const input = field(editor, 'Instructions', 'instructions', s.body, 'textarea', '', true)
     input.rows = 6
-    editor.append(el('small', '', 'Used only in this conversation. These instructions never grant access or approve an action.'))
+    editor.append(el('small', '', 'Only in this chat. It can’t approve actions.'))
     const command = (status, answer) => ({ command: {
       chatId: state.chatId, mode: 'codex', commandId: crypto.randomUUID(), action: 'personal_skill',
       target: s.id, rev: s.rev, status, answer,
@@ -210,7 +210,7 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
       } else if (!catalog) {
         list.append(el('p', 'empty', 'Loading skills…'))
       } else {
-        if (catalog.localUnavailable) list.append(el('p', 'error', 'Check the skills directory on your server. Only built-in and personal skills are available.'))
+        if (catalog.localUnavailable) list.append(el('p', 'error', 'Couldn’t read the server’s skills directory.'))
         const personalRows = catalog.personal
           .filter(s => matches(s.title, s.state, catalog.topics[s.topicId], s.body))
           .sort((a,b) => Number(b.state === 'proposed') - Number(a.state === 'proposed') || b.uses - a.uses)

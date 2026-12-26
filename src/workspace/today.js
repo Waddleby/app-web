@@ -169,7 +169,7 @@ export function today(content) {
   section('Suggested routines',list(store.ws.routineIdeas),idea=>item(content,idea.detail,pretty(idea.cadence)+' · Review',()=>reviewRoutine(idea)))
   section('Scheduled',visible.filter(v => v.group === 'pip'),focus)
   section('Can wait',visible.filter(v => v.group === 'later'),focus)
-  if (!count) empty('You’re caught up', 'Meetings, questions and upcoming tasks will appear here.', content, 'today')
+  if (!count) empty('You’re caught up', 'Your meetings, questions and tasks appear here.', content, 'today')
   for (const snooze of list(store.ws.snoozes)) {
     const r = store.ws.requests.find((r) => r.id === snooze.target)
     item(content, r?.proposal.detail || 'Snoozed item', when(snooze.until)).append(

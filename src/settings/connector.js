@@ -21,12 +21,12 @@ function loginMessage(view, name) {
   }
   return (
     {
-      idle: `Not connected. Sign in with a QR code from ${name} to start monitoring.`,
+      idle: `Not connected. Scan a QR code with ${name} to sign in.`,
       starting: 'Preparing a QR code…',
       approving: 'Approved. Finishing sign-in…',
       connecting: 'Signed in. Connecting…',
       retrying: 'Temporarily unavailable. Reconnecting…',
-      scope: 'Access to selected conversations changed. Save this profile to reconnect, or sign out and sign in again.',
+      scope: 'Access changed. Save this profile to reconnect.',
       expired: 'This QR code expired. Create a new one.',
       cancelled: 'Sign-in cancelled.',
     }[view.state] || 'Checking sign-in…'
@@ -60,17 +60,17 @@ export function edit(id, item = {}, autoLogin = false) {
   let statusLine = null
   if (deferred) {
     editor.append(el('p', 'connector-status', connected
-      ? 'Connected. Editing this profile stops the current session.'
-      : 'Sign-in unavailable. You can save this profile now. It stays inactive until you sign in.'))
+      ? 'Connected. A change ends the current session.'
+      : 'You can’t sign in yet. Save the profile now and sign in later.'))
   } else if (login) {
     statusLine = el(
       'p',
       'connector-status',
       !existing
-        ? `Save this profile, then sign in with a QR code from ${schema.name}.`
+        ? `Save first, then scan a QR code with ${schema.name}.`
         : connected
-          ? 'Connected. Saving changes restarts the current session.'
-          : `Not connected. Sign in with a QR code from ${schema.name} to activate this profile.`,
+          ? 'Connected. Saving restarts the session.'
+          : `Not connected. Scan a QR code with ${schema.name} to sign in.`,
     )
     editor.append(statusLine)
   }
@@ -149,7 +149,7 @@ export function edit(id, item = {}, autoLogin = false) {
   if (existing && oauth) check(editor, 'Sign in again to refresh access', 'authorize-again', false)
   if (existing && oauth)
     editor.append(
-      el('small', '', 'Changing OAuth access requires sign-in and a new permissions review.'),
+      el('small', '', 'After a change, sign in again and review the permissions.'),
     )
   let loginBox = null,
     loginView = null,
@@ -235,10 +235,10 @@ export function edit(id, item = {}, autoLogin = false) {
         statusLine.textContent =
           'Signed in' + (view.username ? ' as ' + view.username : '') + '. Connecting to ' + schema.name + '…'
       else if (view.state === 'scope')
-        statusLine.textContent = 'Access changed. Review and save this profile to reconnect.'
+        statusLine.textContent = 'Access changed. Save this profile to reconnect.'
       else if (loginPending(view)) statusLine.textContent = 'Signing in to ' + schema.name + '…'
       else
-        statusLine.textContent = `Not connected. Sign in with a QR code from ${schema.name} to activate this profile.`
+        statusLine.textContent = `Not connected. Scan a QR code with ${schema.name} to sign in.`
     }
     const state = view.state
     if (state === 'qr' && view.qr) {
@@ -249,7 +249,7 @@ export function edit(id, item = {}, autoLogin = false) {
     }
     const text = el('p', 'login-message')
     if (state === 'qr') {
-      text.textContent = `In the Discord app on your phone, open Settings → Scan QR Code and scan this code.`
+      text.textContent = `On your phone, open Discord, then Settings, then Scan QR Code.`
       loginBox.append(text)
       const seconds = Math.ceil((Date.parse(view.expires) - Date.now()) / 1000)
       const caption = el(

@@ -147,7 +147,7 @@ export function route() {
       history.replaceState(null, '', '#settings/connectors')
       const group = app.state.groups[setup[1]]
       const profile = setup[2] && group?.entries?.find(item => item.id === setup[2])
-      if (!group || (setup[2] && !profile)) notice('This connector or profile is no longer available.')
+      if (!group || (setup[2] && !profile)) notice('This connector is gone.')
       else edit(setup[1], profile || {})
     }
     return

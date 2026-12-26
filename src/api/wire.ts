@@ -2,25 +2,25 @@ import { ownerSession } from './access'
 import type { Methods, Routes } from './contract'
 
 const labels: Record<string, string> = {
-  voice_creation_failed: 'Couldn’t create a voice. Check project access and the voice limit.',
-  voice_preview_failed: 'Couldn’t play the preview. Check Live availability and credits.',
+  voice_creation_failed: 'Couldn’t create a voice. Check your OpenAI access and voice limit.',
+  voice_preview_failed: 'Couldn’t play the preview. Check your OpenAI credits.',
   invalid_voice_settings: 'Check your voice choice and instructions.',
-  voice_changed: 'Voice settings changed or a request is running. Reopen Voice mode to refresh.',
+  voice_changed: 'Voice settings changed. Reopen this page.',
   voice_disabled: 'Live voice is disabled on this server.',
   preview_busy: 'A preview is already in progress.',
   voice_settings_unavailable: 'Voice settings are unavailable.',
   chat_changed: 'The workspace changed. Reload before sending.',
-  chat_conflict: 'This message has already changed. Refresh and check its status.',
-  invalid_work: 'This action is no longer available. Check your selection and try again.',
+  chat_conflict: 'This message changed. Refresh to see it.',
+  invalid_work: 'This isn’t available anymore. Check your choice.',
   invalid_message: 'Check the message length and attachment.',
   invalid_file: 'This file could not be processed.',
   voice_unavailable: 'The voice provider is unavailable.',
-  work_busy: 'Another operation is in progress. Try again shortly.',
-  work_changed: 'This item changed on another device. Refresh and try again.',
+  work_busy: 'Still busy. Try again in a moment.',
+  work_changed: 'This changed on another device. Refresh and try again.',
   memory_changed: 'Memory changed on another device. Refresh and try again.',
 }
 function failure(code: string) {
-  return Error(labels[code] || 'Couldn’t complete that request. Refresh and try again.')
+  return Error(labels[code] || 'That didn’t work. Refresh and try again.')
 }
 type Verb<B> = undefined extends B ? 'GET' : 'POST'
 type Result<K> = K extends keyof Routes ? Routes[K]['result'] : any
@@ -109,7 +109,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       clearTimeout(heartbeat)
       for (const item of pending.values()) {
         clearTimeout(item.timer)
-        item.reject(Error('Connection interrupted. Check the conversation before retrying.'))
+        item.reject(Error('Connection lost. Check the chat before you retry.'))
       }
       pending.clear()
       if (ended) return
@@ -141,7 +141,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
         const id = crypto.randomUUID()
         const timer = setTimeout(() => {
           pending.delete(id)
-          reject(Error('Request timed out. Check the result before retrying.'))
+          reject(Error('No answer in time. Check the result before you retry.'))
           socket.close()
         }, 20000)
         pending.set(id, { resolve, reject, timer })

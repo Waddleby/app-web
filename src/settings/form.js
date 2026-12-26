@@ -29,7 +29,7 @@ export function actions(form, label, callback, extra, success = 'Settings saved'
         const name = app.state.groups?.[change.service]?.form.name
         modal(
           name ? 'Connect ' + name : 'Connect account',
-          'Choose the account to link, then return here to refresh your connections.',
+          'Choose the account, then come back here.',
         )
         const link = el('a', 'primary', name ? 'Sign in with ' + name + ' ↗' : 'Open sign-in ↗')
         Object.assign(link, { href: value.url, target: '_blank', rel: 'noopener noreferrer' })
@@ -65,6 +65,6 @@ export function actions(form, label, callback, extra, success = 'Settings saved'
   }
 }
 export function confirmRemoval(title, body) {
-  modal(title, 'New requests will use the updated settings. Existing history is kept.')
+  modal(title, 'Your history stays.')
   actions(editor, 'Confirm removal', () => body)
 }

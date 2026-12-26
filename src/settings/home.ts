@@ -35,7 +35,7 @@ export function rooms(choices: Choice[], shared: HomeSelection, query = '') {
 export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: () => unknown = () => {}) {
   modal('Devices · ' + account.name)
   editor.classList.add('permissions')
-  editor.append(el('p', '', 'Pip only knows the devices you share here. View shares live changes and history. Control also lets Pip propose actions, and you approve each one.'))
+  editor.append(el('p', '', 'Pip sees only what you share here. With Control it can also suggest actions, and you approve each one.'))
   const status = el('p', 'blank', 'Loading your devices…')
   status.setAttribute('role', 'status')
   const cancel = button('Cancel', () => dialog.close())
@@ -46,7 +46,7 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
     try {
       const page = await call('/home', 'POST', { action: 'list', id: account.id })
       if (!status.isConnected) return
-      if (!page.choices?.length) { status.textContent = 'Home Assistant has no devices this user can see.'; return }
+      if (!page.choices?.length) { status.textContent = 'This Home Assistant user can’t see any devices.'; return }
       render(page, page.choices)
     } catch (e) {
       status.textContent = reason(e)

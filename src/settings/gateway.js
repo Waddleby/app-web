@@ -51,7 +51,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const close = button('×', () => dialog.close(), 'close')
     close.setAttribute('aria-label', 'Close permissions')
     title.append(close)
-    editor.append(el('p', '', 'Permissions apply to this account only. Review changes here or on a paired device.'))
+    editor.append(el('p', '', 'Only for this account.'))
     const area = areaButton(a)
     if (area) editor.append(area)
     if (a.service === 'homeassistant') editor.append(button('Choose devices…', () => devices(a), 'secondary'))
@@ -62,7 +62,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       const disabled = a.accessIssue === 'service_disabled'
       setup.open = denied || disabled
       setup.append(el('summary', '', disabled ? pollingLabel(a) : denied ? 'Google denied the last request' : 'Google Cloud setup'))
-      setup.append(el('small', '', 'Enable this API in the OAuth client’s project and check your Workspace access policy.'))
+      setup.append(el('small', '', 'Turn on this API in Google Cloud and check your Workspace policy.'))
       const links = el('div')
       const link = el('a', '', providerTitle(a.service) + ' API ↗')
       Object.assign(link, {href: 'https://console.cloud.google.com/apis/library/' + googleAPIs[a.service] + '.googleapis.com', target: '_blank', rel: 'noopener noreferrer'})
@@ -137,7 +137,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
           body.automation = auto.checked
           if (hook) {
             if (hook.checked && secret.value && (secret.value.length < 16 || /[^!-~]/.test(secret.value))) {
-              throw Error('Use a unique signing secret with 16–256 printable characters and no spaces.')
+              throw Error('Use a new secret with 16 to 256 characters and no spaces.')
             }
             body.webhook = hook.checked
             if (hook.checked && secret.value) body.secret = secret.value
@@ -170,10 +170,10 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     }
     if (!a.tools.length) {
       editor.append(el('p', 'blank', Object.hasOwn(googleAPIs, a.service)
-        ? 'Couldn’t load permissions. Refresh settings and try again.'
+        ? 'Couldn’t load permissions. Refresh and try again.'
         : workApps.includes(a.service)
-          ? 'Find the available tools to review their permissions. Common reads start allowed, everyday changes ask every time and everything else starts blocked.'
-          : 'Discover available tools to choose permissions. New and changed tools start blocked.'), error, cancel)
+          ? 'Load the tools first. Common reads start allowed, everyday changes ask you, and the rest is blocked.'
+          : 'Load the tools first. New and changed ones start blocked.'), error, cancel)
       if (discover && !a.fixed) submit(true)
       return
     }
@@ -251,19 +251,19 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const tool = pollTools[a.service]
     const poll = selections.has(tool) && check(automation, 'Check for changes automatically', 'poll', a.poll)
     if (!poll && a.service === 'github') {
-      automation.append(el('small', '', 'Automatic checks read your GitHub notifications. They need a classic token with the notifications or repo scope. Fine-grained tokens don’t work. After replacing the token, refresh the tools.'))
+      automation.append(el('small', '', 'Automatic checks need a classic GitHub token with the notifications or repo scope. After replacing the token, refresh the tools.'))
     }
     if (poll && a.service === 'calendar') {
-      automation.append(el('small', '', 'Automatic checks use Google Calendar’s API to read the next 48 hours on your primary calendar. Meeting recaps also look back four hours.'))
+      automation.append(el('small', '', 'Reads the next 48 hours of your main calendar. For recaps, also the last four hours.'))
     }
     if (poll && a.service === 'gmail') {
-      automation.append(el('small', '', 'Automatic checks use Gmail’s history API with your existing sign-in. Setup checks up to 10 inbox headers from the last 48 hours. After that, Pip checks the sender and subject of new inbox messages. Message bodies and attachments stay out of these checks.'))
+      automation.append(el('small', '', 'Reads only the sender and subject of new emails. The first check looks at up to 10 emails from the last 48 hours.'))
     }
     const interval = {
       weather:'Forecasts update every 30 minutes.',
       holidays:'Holiday calendars update every six hours.',
-      maps:'Hourly route checks need a destination and an openrouteservice key.',
-      sbb:'Checks run every 15 minutes and every minute from one hour before a watched departure until scheduled arrival.',
+      maps:'Checked every hour. Needs a destination and an openrouteservice key.',
+      sbb:'Checked every 15 minutes, and every minute around a watched journey.',
     }[a.service]
     const wasFast = !!(a.poll && Date.parse(a.fastUntil) > Date.now())
     const fast = poll && check(automation, wasFast ? 'Check every minute until ' + when(a.fastUntil) : 'Check every minute for one hour', 'fast', wasFast)
@@ -293,13 +293,13 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       notes.value = a.notes || ''
       if (notes.selectedIndex < 0) notes.selectedIndex = 0
       group.append(notes,el('small','', notes.options.length === 1
-        ? 'Allow scheduled reads for Read Meet transcript in Google Meet, or Search files and Read file content in Drive.'
-        : 'About 20 minutes after each meeting, I’ll check the selected account for a transcript or notes. Meet uses the call code and time. Drive searches by title. Follow-ups stay unsent.'))
+        ? 'First allow scheduled reads in Google Meet (Read Meet transcript) or Drive (Search files, Read file content).'
+        : 'About 20 minutes after a meeting I look for its transcript or notes there. I never send follow-ups myself.'))
       automation.append(group)
       if (a.eventsAvailable) {
         events = check(automation, 'Check as soon as Google finishes a transcript', 'meetEvents', !!a.meetEvents)
         const detail = el('span')
-        detail.append(events.nextSibling, el('small','','Waddleby subscribes to transcript events for upcoming Meet calls. The scheduled check stays on as a backup.'))
+        detail.append(events.nextSibling, el('small','','Google tells Waddleby when a transcript is ready. The scheduled check stays on as a backup.'))
         events.parentElement.append(detail)
       }
     }
@@ -322,8 +322,8 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
         hint.textContent = poll.disabled
           ? 'Set ' + human(tool) + ' to Always allow and enable scheduled reads.'
           : poll.checked
-            ? interval || 'Checks adapt to activity and work hours, slowing to every 30 minutes during quiet hours. Faster checks leave notification rules unchanged.'
-            : 'The first check sets a baseline. No alerts for existing items.' 
+            ? interval || 'Checks follow your activity and work hours. In quiet hours they run every 30 minutes.'
+            : 'You won’t get alerts for what’s already there.' 
       }
       syncHook?.()
       update()
@@ -370,7 +370,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
             if (secret.type === 'password') toggle.click()
             secret.select()
             update()
-          } catch { notice('Request a new verification token from Notion, then try again.') }
+          } catch { notice('Request a new token in Notion, then try again.') }
         })
         panel.append(verify)
       }
@@ -386,14 +386,14 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
         secret.disabled = toggle.disabled = !hook.checked || (notion && (!a.hook || a.signed))
         if (!hook.checked) secret.value = ''
         hint.textContent = !allowed
-          ? notion ? 'Enable scheduled reads and allow Notion Fetch.' : 'Allow scheduled reads and turn on automatic checks first.'
-          : !a.hook ? 'Save to create a callback path. Expose only that path over public HTTPS.'
-          : !a.signed ? notion ? 'Register the URL in Notion. Get the token here, verify it in Notion, then save permissions.' : 'Register the URL with ' + providerTitle(a.service) + ' and save its unique signing secret here (at least 16 characters).'
-          : notion ? 'Receives signed change notices. Turn off and save to reset verification.' : 'Uses signed notifications to refresh allowed reads.'
+          ? notion ? 'Enable scheduled reads and allow Notion Fetch.' : 'Turn on scheduled reads and automatic checks first.'
+          : !a.hook ? 'Save to get an address. Make only that address public over HTTPS.'
+          : !a.signed ? notion ? 'Add the URL in Notion, enter its token here, verify it in Notion and save.' : 'Register the URL with ' + providerTitle(a.service) + ' and save its signing secret here (at least 16 characters).'
+          : notion ? 'Notion tells Waddleby about changes. Turn off and save to start over.' : 'Get changes right away.'
       }
       automation.append(node)
     }
-    if (!poll) automation.append(el('small', '', 'Background tasks skip blocked tools and tools that require approval.'))
+    if (!poll) automation.append(el('small', '', 'Background tasks use only tools set to Always allow.'))
     editor.onchange = constrain
     const footer = el('div', 'actions')
     footer.append(cancel, save)
@@ -426,7 +426,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       const info = await call('/gateway')
       reviews = info.reviews || []
       const item = reviews.find(entry => entry.id === id)
-      if (!item) return notice('This request was already handled or has expired.')
+      if (!item) return notice('Already handled or expired.')
       review(item)
     } catch (err) { notice(err.message) }
   }
@@ -529,7 +529,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       catch {
         submitting = false
         footer.inert = false
-        const text = 'Couldn’t confirm the outcome. Check the connected app before trying again.'
+        const text = 'This may have worked. Check the app before you retry.'
         if (panel.isConnected) disable(text)
         else notice(text)
         return
@@ -540,8 +540,8 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       if (multiple && result.outcomes) {
         const count = state => result.outcomes.filter(r=>r.state===state).length
         notice(count('completed')+' completed · '+count('denied')+' skipped · '+(batch.length-count('completed')-count('denied'))+' to check')
-      } else notice(receipt[result.outcomes?.[0]?.state || result.state] || 'Outcome unconfirmed. Check the app before trying again.')
-      await refresh().catch(()=>notice('Decision submitted. Refresh to check the result.'))
+      } else notice(receipt[result.outcomes?.[0]?.state || result.state] || 'This may have worked. Check the app before you retry.')
+      await refresh().catch(()=>notice('Sent. Refresh to see the result.'))
     }
     const approve = button(card?.confirm || 'Approve once',()=>decide('approve'),'primary')
     function update() {

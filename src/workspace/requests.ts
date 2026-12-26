@@ -177,7 +177,7 @@ export function ask(r: Request) {
           'primary',
         ),
       )
-    } else card.append(el('small', '', 'Open Waddleby on your Apple device to review this request.'))
+    } else card.append(el('small', '', 'Open the Apple app to review this.'))
   }
   actions.prepend(act('Decline', () => resolve('decline', {})))
   card.append(actions)

@@ -92,7 +92,7 @@ export function commitmentView(c) {
       if (row.kind === 'suggestion') group.append(control('Link','link'),control('Keep separate','separate'))
       if (row.kind === 'merged') group.append(control('Undo combination','split'))
       if (row.kind === 'possible') group.append(act('Combine…',()=>{
-        if (confirm('Keep this commitment and its check date? The other reminder will stop. You can undo this here.')) return connect('merge',row.id,row.rev)
+        if (confirm('Keep this one and stop the other reminder? You can undo this.')) return connect('merge',row.id,row.rev)
       },'inline-link'))
     }
     editor.append(group)

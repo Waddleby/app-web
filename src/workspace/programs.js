@@ -17,7 +17,7 @@ export function renderProgram(doc) {
   status.append(el('strong','',app.language === 'python' ? 'Python' : 'JavaScript'),el('small','',pretty(app.status)))
   box.append(status)
   if (app.status === 'invalid') {
-    box.append(el('p','','Check the program header and code in the source below.'))
+    box.append(el('p','','Something is wrong in the code below.'))
     return box
   }
   if (app.reason) box.append(el('p','',app.reason))
@@ -43,7 +43,7 @@ export function renderProgram(doc) {
         }
         if (!held) {
           held=true
-          const message=div('app-refresh-prompt','New result available. Copy any unsaved inputs before reloading.')
+          const message=div('app-refresh-prompt','New result. Copy your input before you reload.')
           message.setAttribute('role','status')
           message.append(act('Load new result',()=>{
             if (!confirm('Replace your inputs with the latest result?')) return
@@ -64,7 +64,7 @@ export function renderProgram(doc) {
   }
   const submit = async (status,values={})=>{
     if (sending || !box.isConnected) return
-    if (held) return notice('Copy your unsaved inputs and load the latest result first.')
+    if (held) return notice('Copy your input and load the latest result first.')
     if (edited && !['interact','clear'].includes(status) && !confirm('Discard your unsaved inputs?')) return
     clearTimeout(timer)
     refreshID++
@@ -130,7 +130,7 @@ export function renderProgram(doc) {
     cadence.value=app.cadence||'once'
     controls.append(cadence,act('Run',()=>{
       const access=app.access.join('\n')
-      if ((access || cadence.value!=='once') && !confirm('Run this version '+cadence.selectedOptions[0].text.toLowerCase()+' on your server?\n'+access+'\nScheduled refreshes continue until stopped or access changes.'))return
+      if ((access || cadence.value!=='once') && !confirm('Run this version '+cadence.selectedOptions[0].text.toLowerCase()+' on your server?\n'+access+'\nIt keeps refreshing until you stop it.'))return
       return submit(cadence.value)
     },'primary'))
   }
@@ -138,7 +138,7 @@ export function renderProgram(doc) {
   if (app.id&&!busy) controls.append(act('Clear result',()=>{
     if(confirm('Stop refreshes and clear saved inputs and results?'))return submit('clear')
   }))
-  box.append(controls,el('small','','Runs on your server. Only enter information you want saved with this tool.'))
+  box.append(controls,el('small','','Runs on your server. It saves what you enter.'))
   if (busy||app.next||app.html) timer=setTimeout(refresh,busy?900:20000)
   return box
 }
@@ -146,7 +146,7 @@ export function renderProgram(doc) {
 export function appStudio(doc) {
   const original=doc.editableBody||doc.body
   const draft=appDrafts.get(doc.id)
-  show(doc.title,'Preview uses empty inputs. Saving a new version clears saved app data, alerts and approved access.')
+  show(doc.title,'The preview starts empty. A new version clears saved data, alerts and access.')
   const studio=div('app-studio')
   const input=el('textarea')
   input.value=draft?.text??original
@@ -193,7 +193,7 @@ export function appStudio(doc) {
       if (appDrafts.get(doc.id)?.text===input.value) appDrafts.delete(doc.id)
       if (studio.isConnected&&dialog.open) await documentView(doc)
     } catch (e) {
-      status.textContent='Draft kept in this tab. Check the latest version before retrying.'
+      status.textContent='Your draft is safe. Check the latest version first.'
       throw e
     } finally { input.readOnly=false }
   },'primary')

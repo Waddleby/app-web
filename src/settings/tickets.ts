@@ -31,7 +31,7 @@ export function ticketMailbox(box: Element, profile: Profile, saved: () => void)
   const known = mailboxes()
   const current = typeof entry.gmail === 'string' ? entry.gmail : ''
   if (!known.length && !current) {
-    box.append(el('small', '', 'To find tickets in your email, connect Gmail in Connectors.'))
+    box.append(el('small', '', 'Connect Gmail to find tickets in your email.'))
     return
   }
   const label = el('label', '', 'Find tickets in my email'), input = el('select')
@@ -44,9 +44,9 @@ export function ticketMailbox(box: Element, profile: Profile, saved: () => void)
   }
   input.value = current
   label.append(input)
-  box.append(label, el('small', '', 'Checks up to ten SBB purchase emails from the last 90 days.'))
+  box.append(label, el('small', '', 'Looks at up to ten SBB receipts from the last 90 days.'))
   input.onchange = async () => {
-    if (profile.poll && !confirm('Change the mailbox? This pauses automatic checks, including a watched journey, until you turn them on again in SBB permissions.')) {
+    if (profile.poll && !confirm('Change the mailbox? This pauses SBB’s automatic checks, including a watched journey, until you turn them on again.')) {
       input.value = current
       return
     }
@@ -70,7 +70,7 @@ export function ticketMailbox(box: Element, profile: Profile, saved: () => void)
   }
   if (mailbox && !['search_threads', 'get_message'].every((name) => mailbox.tools.some((t) => t.name === name && t.mode === 'allow' && !t.locked)))
     box.append(
-      el('small', '', 'To read these emails, set Search threads and Get message to Always allow for this mailbox.'),
+      el('small', '', 'Set Search threads and Get message to Always allow first.'),
       button('Gmail permissions', () => tools.show(mailbox), 'secondary'),
     )
 }

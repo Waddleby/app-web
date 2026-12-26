@@ -83,5 +83,5 @@ export function reviewRoutine(idea) {
     if (!task.value.trim() || !(at > new Date())) throw Error('Enter a task and a future start time.')
     await save(cadence.value, { answer: task.value.trim(), at: at.toISOString() })
   }, 'primary'))
-  editor.append(el('small', '', 'Uses existing permissions. You can cancel it in Scheduled.'), actions)
+  editor.append(el('small', '', 'You can cancel it in Scheduled.'), actions)
 }

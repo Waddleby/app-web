@@ -25,8 +25,8 @@ export function areaLabel(id: string) {
 }
 function areaReason(id: string) {
   const link = accountLink(id)!
-  if (link.origin === 'owner') return 'You chose this'
-  if (link.origin === 'learned') return `${app.state.identity.name} worked this out from your corrections and topics`
+  if (link.origin === 'owner') return 'Set by you'
+  if (link.origin === 'learned') return `Learned by ${app.state.identity.name}`
   return app.state.attention.adaptive ? 'Not set yet' : 'Not set. Learning is off'
 }
 
@@ -56,10 +56,10 @@ export function editAccount(a: Account) {
   editor.append(help)
   input.onchange = () => {
     help.textContent = input.value === 'auto'
-      ? `${app.state.identity.name} works it out once two of your corrections or topics agree. Until then no area rule applies.`
+      ? `${app.state.identity.name} learns it from your corrections.`
       : input.value === 'none'
-        ? 'No area rule applies to this account, and it stays that way.'
-        : 'Updates from this account follow the notification rule for this area.' + (a.service === 'calendar' ? ' A vacation in this calendar always counts.' : '')
+        ? 'No area rule applies.'
+        : 'The area decides when updates reach you.' + (a.service === 'calendar' ? ' A vacation in this calendar always counts.' : '')
   }
   input.onchange(new Event('change'))
   actions(editor, 'Save', () => {
@@ -74,8 +74,8 @@ const days: Record<string, string> = {
 function dayReason() {
   const { origin, detail } = app.state.linked!.day
   return {
-    owner: 'You chose this for today',
-    calendar: detail ? `From your calendar: ${detail}` : 'From your calendar',
+    owner: 'Set by you',
+    calendar: detail ? `${detail}, from your calendar` : 'From your calendar',
     holiday: 'From your holiday calendar',
     previous: 'Follows your vacation',
     hours: 'From your work hours',
@@ -83,7 +83,7 @@ function dayReason() {
 }
 function editDay() {
   const { mode, origin } = app.state.linked!.day
-  modal('Today', 'This applies until midnight. Your calendar and work hours stay as they are.')
+  modal('Today', 'Applies until midnight.')
   const options = ['work', 'busy', 'off', 'travel', 'vacation'] as const
   const input = choice('Kind of day', 'area', [['auto', 'Automatic'], ...options.map((key): [string, string] => [key, days[key]!])], origin === 'owner' ? mode : 'auto')
   actions(editor, 'Save', () => attention({ mode: 'today', area: input.value as (typeof options)[number] | 'auto' }), null)
@@ -127,7 +127,7 @@ function section(box: Element, title: string, rows: Element[], note = '') {
 
 export function linksPage(box: Element) {
   if (!app.state.linked) return void box.append(el('p', 'empty', 'Update your server to see this page.'))
-  box.append(el('p', '', `What ${app.state.identity.name} filed for you, who decided it, and how to change it.`))
+  box.append(el('p', '', `Change anything that’s wrong.`))
   section(box, 'Today', [row('', days[app.state.linked.day.mode] ?? pretty(app.state.linked.day.mode), dayReason(), editDay, 'Change')])
   section(box, 'Accounts', accounts().filter((a) => accountLink(a.id)).map((a) =>
     row(a.service, accountName(a), `${areaLabel(a.id)} · ${areaReason(a.id)}`, () => editAccount(a), 'Change')))
@@ -145,11 +145,11 @@ export function savedLinks() {
   const { ws } = store
   if (!ws) return void box.append(el('p', '', 'Loading…'))
   section(box, 'Senders and alerts', list(ws.notificationAreas).map((m) =>
-    row('', m.label, `${pretty(m.area)} · ${sourceName(m.source)} · You corrected this`, () => {
+    row('', m.label, `${pretty(m.area)} · ${sourceName(m.source)} · Set by you`, () => {
       if (confirm(`Stop filing “${m.label}” under ${pretty(m.area)}?`)) change('clear_notification_area', { target: m.id, rev: ws.attention!.rev }, 'Correction removed')
     }, 'Remove')))
   section(box, 'Delivery rules', list(ws.deliveryRules).map((r) =>
-    row('', sourceName(r.connector), `${scopes[r.scope] ?? pretty(r.scope)} · ${deliveries[r.delivery] ?? pretty(r.delivery)} · You asked for this`, () => editRule(r), 'Change')))
+    row('', sourceName(r.connector), `${scopes[r.scope] ?? pretty(r.scope)} · ${deliveries[r.delivery] ?? pretty(r.delivery)} · Set by you`, () => editRule(r), 'Change')))
   section(box, 'Topic links', list(ws.links).map((l) =>
     row('', l.title, [pretty(l.kind), topicName(l.topicId), l.reference !== l.title && l.reference, l.source && sourceName(l.source), l.inactive && 'Account not connected'].filter(Boolean).join(' · '), () => {
       if (confirm(`Remove the link to “${l.title}” from ${topicName(l.topicId)}?`)) change('forget_link', { target: l.id, rev: l.rev }, 'Link removed')

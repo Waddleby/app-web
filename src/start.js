@@ -85,6 +85,6 @@ async function openPreparedChat(scene, voiceIssue = false) {
     app.preparing = false
     route()
   }, app.state.identity.color)
-  if (stage === 'incomplete') notice('Some preferences could not be prepared. Review them in Settings.')
-  else if (voiceIssue) notice('Reopen voice settings to select your saved voice.')
+  if (stage === 'incomplete') notice('Some preferences are missing. Check them in Settings.')
+  else if (voiceIssue) notice('Choose your saved voice in the voice settings.')
 }

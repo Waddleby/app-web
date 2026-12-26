@@ -12,12 +12,12 @@ export function grantGoogle(account) {
   const group = app.state.groups[service]
   const entry = group?.entries.find((e) => e.id + '.' + service === account.id)
   if (!entry || group.form.authorization !== 'oauth') {
-    notice('This account changed. Refresh settings to continue.')
+    notice('This account changed. Refresh settings.')
     return
   }
   const product = tools.title(service)
   const title = product + ' · ' + entry.name
-  modal(title, 'Choose the extra access you want to request from Google.')
+  modal(title, 'Choose what else to allow.')
   editor.firstChild.prepend(serviceIcon(service))
   editor.classList.add('google-grant')
   const choices = []
@@ -30,12 +30,12 @@ export function grantGoogle(account) {
     account.accessIssue === 'sign_in' ||
     account.tools.some((t) => t.locked?.startsWith('Sign in again') || t.locked === 'Reconnect account')
   if (refreshBase)
-    editor.append(el('small', '', 'Signing in again also updates access to the read-only tools.'))
+    editor.append(el('small', '', 'Signing in again also updates the read-only tools.'))
   editor.append(
     el(
       'small',
       '',
-      'Sign in with the same Google account. After you reconnect, review tool permissions and automatic checks again. New tools start blocked.',
+      'Use the same Google account. Then review the permissions and automatic checks. New tools start blocked.',
     ),
   )
   const footer = el('div', 'actions')
@@ -61,7 +61,7 @@ export function grantGoogle(account) {
         })
         if (!url || new URL(url).origin !== 'https://accounts.google.com')
           throw Error('Google sign-in is unavailable.')
-        modal(title, 'Finish signing in with Google, then refresh to review your tools.')
+        modal(title, 'Sign in with Google, then refresh.')
         const link = el('a', 'secondary', 'Open Google sign-in ↗')
         Object.assign(link, { href: url, target: '_blank', rel: 'noopener noreferrer' })
         if (tab && !tab.closed) tab.location.replace(url)
@@ -79,7 +79,7 @@ export function grantGoogle(account) {
                 return
               }
               if (app.state.groups[service].rev === group.rev || current.rev === account.rev) {
-                problem(editor, 'No new Google access yet. Finish sign-in or go back to permissions.')
+                problem(editor, 'Google hasn’t granted access yet. Finish signing in.')
                 return
               }
               tools.show(current, !current.tools.length)
