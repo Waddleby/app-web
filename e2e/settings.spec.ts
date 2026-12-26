@@ -235,6 +235,19 @@ test('the owner chooses what happens to login codes @phone', async ({ page, serv
   expect(server.sent('POST /v1/settings')).toMatchObject([{ command: { action: 'login_codes', rev: 1, status: 'notify' } }])
 })
 
+test('the owner can go back to one researcher @phone', async ({ page, server, open, look }) => {
+  await open('#settings/day')
+  const row = page.getByRole('button', { name: /Web research/ }), editor = page.locator('#editor')
+  await expect(row).toContainText('Team')
+  await row.click()
+  await expect(editor.getByRole('radio', { name: /^Team/ })).toBeChecked()
+  await look('settings-research')
+  await editor.getByLabel('One researcher').check()
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  expect(server.sent('POST /v1/settings')).toMatchObject([{ command: { action: 'research_team', rev: 1, status: 'off' } }])
+})
+
 test('an account shows its area beside its permissions', async ({ page, server, open }) => {
   server.replies.set('GET /v1/settings', { ...linkedSettings, linked: { ...linkedSettings.linked, accounts: [{ id: 'home.weather', area: 'work', origin: 'owner' }] } })
   await open('#settings/connectors/weather/home')
