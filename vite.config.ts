@@ -16,6 +16,7 @@ export default defineConfig({
       server.middlewares.use((request, response, next) => {
         response.setHeader('Content-Security-Policy', request.url === '/artifact.html'
           ? "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'"
+          : request.url === '/map.html' ? "default-src 'none'; script-src 'self' https://cdn.apple-mapkit.com; style-src 'unsafe-inline'; img-src data: blob: https://*.apple-mapkit.com; font-src https://*.apple-mapkit.com; connect-src https://*.apple-mapkit.com https://*.apple.com; worker-src blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'"
           : "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         next()
       })

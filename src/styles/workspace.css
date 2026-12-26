@@ -1717,3 +1717,30 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   /* A running call stays in reach. */
   #workspace:has(.call-line:not([hidden])) .side-chat {top:var(--room-head);height:auto}
 }
+
+.card {display:grid;gap:12px;width:min(420px,100%);margin-top:8px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden}
+.card svg.sky {width:24px;height:24px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card svg.sky:is(.clear,.thunderstorm) {stroke:var(--orange)}
+.card svg.sky:is(.rain,.drizzle,.snow,.sleet) {stroke:var(--blue)}
+.card-head {display:flex;align-items:center;gap:12px}
+.card-head > div {display:grid;gap:1px;flex:1;min-width:0;overflow-wrap:anywhere}
+.card-head strong {font-size:18px}
+.card-head span,.card small,.card .low {color:var(--muted)}
+.card-head svg.sky {width:38px;height:38px}
+.card-head .degrees {color:var(--ink);font:600 42px/1 var(--condensed)}
+.card .warning {margin:0;padding:9px 12px;border-radius:11px;background:color-mix(in srgb,var(--orange) 16%,transparent);color:var(--ink);font-weight:600}
+.card .hours {display:flex;gap:4px;overflow-x:auto;margin-inline:-16px;padding:10px 16px;border-block:1px solid var(--line);scrollbar-width:thin}
+.card .hours div {display:grid;justify-items:center;gap:5px;flex:0 0 42px}
+.card .rain {min-height:1.2em;font-size:12px;color:var(--blue)}
+.card .days {display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.card .days li {display:grid;grid-template-columns:44px 24px 38px 34px 1fr 34px;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.card .days li > :last-child,.card .low {text-align:right}
+.card .range {height:5px;border-radius:3px;background:var(--fill)}
+.card .range i {display:block;height:100%;min-width:5px;border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--orange))}
+.card a.credit {justify-self:start;color:var(--muted);font-size:13px}
+.card a.open {justify-self:start;padding:9px 16px;border-radius:20px;background:var(--pale);color:var(--pine);font-weight:650;text-decoration:none}
+.card .map {position:relative;height:220px;margin:-16px -16px 0;background:var(--fill)}
+.card .map > * {position:absolute;inset:0;width:100%;height:100%;border:0}
+.card .map polyline {fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.card .map circle {fill:var(--muted);stroke:var(--panel);stroke-width:1.5}
+.card .map circle.end {fill:var(--pine)}
