@@ -153,6 +153,25 @@ export const settings = {
     sbb: group('SBB', 'sbb', []),
   },
 }
+/** Used only by the links page, so other screens stay as they are. */
+export const linkedSettings = {
+  ...settings, attention: { ...attention, adaptive: true },
+  linked: {
+    day: { mode: 'vacation', origin: 'calendar', detail: 'Lake holiday · Studio' },
+    accounts: [
+      { id: 'studio.calendar', area: 'work', origin: 'owner' }, { id: 'studio.gmail', area: 'work', origin: 'learned' }, { id: 'garden.gmail', area: '', origin: 'none' },
+    ],
+  },
+}
+export const linkedHistory = {
+  ...history, workspace: {
+    ...workspace,
+    notificationAreas: [{ id: id(80), source: 'studio', label: 'kim@example.org', area: 'personal' }],
+    deliveryRules: [{ id: id(81), connector: 'studio', scope: 'all', delivery: 'sunday', rev: 3 }],
+    links: [{ id: id(82), topicId: railTopic, kind: 'person', title: 'Kim', reference: 'kim@example.org', source: 'studio', rev: 2 }],
+    matterNodes: [{ id: id(83), topicId: railTopic, cluster: id(84), kind: 'issue', ref: 'RAIL-7', label: '', source: 'linear', rev: 1, independent: false }],
+  },
+}
 const tool = (name: string, mode: string, read = true) => ({ name, description: 'Fictional tool', read, mode, fingerprint: hex('c'), schema: null })
 export const gatewaySettings = {
   accounts: [{
@@ -168,6 +187,10 @@ export const gatewaySettings = {
     provider: 'Gmail', label: 'Studio', service: 'gmail', expires: approval.expires, state: 'pending',
     query: { action: 'call_mcp_tool', tool: 'send_message', account: 'studio.gmail', arguments: '{"to":"lake.hotel@example.org"}' },
   }],
+}
+const linkedAccount = (accountId: string, name: string, service: string) => ({ ...gatewaySettings.accounts[0]!, id: accountId, name, service, pollStatus: undefined })
+export const linkedAccounts = {
+  accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')], reviews: [],
 }
 export const homeAccount = { ...gatewaySettings.accounts[0]!, id: 'homeassistant_0123456789abcdef', name: 'Flat', service: 'homeassistant', poll: false, pollStatus: undefined, fixed: true, devices: 0, tools: [tool('read_device_history', 'allow'), tool('control_device', 'ask', false)] }
 export const homeDevices = {
@@ -205,7 +228,7 @@ export const voice = { enabled: false }
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
   ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]

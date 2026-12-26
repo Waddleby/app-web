@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings, homeAccount, homeDevices, passkeys, settings } from './fixtures'
+import { chatId, gatewaySettings, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, passkeys, settings } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -142,6 +142,57 @@ test('notification rules can be added and removed', async ({ page, server, open 
   await rule.getByRole('button', { name: 'Remove rule' }).click()
   await expect(page.locator('#notice')).toHaveText(/^Rule removed/)
   expect(sent()).toEqual([{ mode: 'personal', area: 'garden club' }, { mode: 'anytime', area: 'open_source' }])
+})
+
+test('links show who decided them and can be changed @phone', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', linkedSettings)
+  server.replies.set('GET /v1/settings/gateway', linkedAccounts)
+  server.replies.set('chat.history', linkedHistory)
+  const sent = () => server.sent('POST /v1/settings').map((c) => c.command.attention ?? c.command)
+  await open('#settings/links')
+  const box = page.locator('.settings-pane'), editor = page.locator('#editor')
+  await expect(box.getByText('From your calendar: Lake holiday')).toBeVisible()
+  await expect(box.getByRole('button', { name: /Studio.*Pip worked this out/ })).toBeVisible()
+  await expect(box.getByText('kim@example.org').first()).toBeVisible()
+  await look('settings-links')
+
+  await box.getByRole('button', { name: /Garden.*Automatic/ }).click()
+  await editor.getByLabel('Area').selectOption('Open source')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#notice')).toHaveText('Settings saved')
+  await box.getByRole('button', { name: /Studio.*Work · You chose this/ }).click()
+  await expect(editor.getByText('A vacation in this calendar always counts')).toBeVisible()
+  await editor.getByLabel('Area').selectOption('No area')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor).toBeHidden()
+  await box.getByRole('button', { name: /^Vacation/ }).click()
+  await editor.getByLabel('Kind of day').selectOption('Workday')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor).toBeHidden()
+  await box.getByRole('button', { name: /Save for Sunday/ }).click()
+  await editor.getByLabel('When updates reach you').selectOption('Remove this rule')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(sent).toMatchObject([
+    { mode: 'account', account: 'garden.gmail', area: 'open_source' }, { mode: 'account', account: 'studio.calendar', area: '' },
+    { mode: 'today', area: 'work' }, { action: 'edit_delivery', rev: 3, status: 'default' },
+  ])
+
+  page.once('dialog', (d) => d.dismiss())
+  await box.getByRole('button', { name: /Kim.*Rail trip/ }).click()
+  expect(server.sent('work.change')).toEqual([])
+  page.once('dialog', (d) => d.accept())
+  await box.getByRole('button', { name: /Kim.*Rail trip/ }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'forget_link', rev: 2 }])
+})
+
+test('an account shows its area beside its permissions', async ({ page, server, open }) => {
+  server.replies.set('GET /v1/settings', { ...linkedSettings, linked: { ...linkedSettings.linked, accounts: [{ id: 'home.weather', area: 'work', origin: 'owner' }] } })
+  await open('#settings/connectors/weather/home')
+  await page.getByRole('button', { name: /Weather permissions/ }).click()
+  await page.getByRole('button', { name: 'Used for: Work' }).click()
+  await page.getByLabel('Area').selectOption('Automatic')
+  await page.locator('#editor').getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([{ command: { attention: { mode: 'auto_account', account: 'home.weather' } } }])
 })
 
 test('a journey is watched only after it is chosen', async ({ page, server, open, look }) => {
