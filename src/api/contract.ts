@@ -762,6 +762,8 @@ export interface Journey {
   delayMinutes?: number
   transfers: number
   cancelled?: boolean
+  board?: string
+  boardAt?: string
 }
 export interface SingleReview {
   id: string
@@ -1491,7 +1493,16 @@ export interface BriefEdit {
   at?: string
   days?: ('mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun')[]
   sections: (
-    'tasks' | 'decisions' | 'calendar' | 'reminders' | 'deadlines' | 'completed' | 'follow_up' | 'conflicts' | 'updates'
+    | 'tasks'
+    | 'decisions'
+    | 'calendar'
+    | 'reminders'
+    | 'deadlines'
+    | 'completed'
+    | 'follow_up'
+    | 'conflicts'
+    | 'updates'
+    | 'news'
   )[]
   trigger?: 'schedule' | 'meeting' | 'change'
   delivery?: 'changes' | 'always'
@@ -1548,6 +1559,22 @@ export interface DoSetAttention {
     | {
         mode: 'priority' | 'normal'
         person: string
+      }
+    | {
+        mode: 'account'
+        account: string
+        area: string
+      }
+    | {
+        mode: 'auto_account'
+        account: string
+      }
+    | {
+        mode: 'today'
+        area: 'work' | 'busy' | 'off' | 'travel' | 'vacation' | 'auto'
+      }
+    | {
+        mode: 'sign_in_now' | 'sign_in_morning' | 'sign_in_off'
       }
 }
 /**
@@ -2630,6 +2657,7 @@ export interface GatewayAccount {
   fixed?: boolean
   meetEvents?: boolean
   eventsAvailable?: boolean
+  events?: 'live' | 'pending' | 'unavailable'
   notes?: string
   hook?: string
   signed?: boolean
@@ -2750,6 +2778,21 @@ export interface SettingsPanel {
   }
   connections: Connection[]
   morning?: BriefPlan
+  /**
+   * What Pip filed on its own or for the owner. Origin says who decided.
+   */
+  linked?: {
+    day: {
+      mode: string
+      origin: 'owner' | 'calendar' | 'holiday' | 'previous' | 'hours'
+      detail?: string
+    }
+    accounts: {
+      id: string
+      area: string
+      origin: 'owner' | 'learned' | 'none'
+    }[]
+  }
   pattern?: {
     start: string
     end: string
@@ -2779,6 +2822,7 @@ export interface Attention {
   }
   adaptive?: boolean
   meetingLead?: number
+  signIn?: 'now' | 'morning' | 'off'
   learned?: {
     id: Identifier
     text: string

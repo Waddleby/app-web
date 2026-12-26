@@ -1,4 +1,5 @@
 import { http } from '../api/wire'
+import { savedLinks } from '../settings/links'
 import { tools } from '../settings/services'
 import { dialog, editor } from '../ui/dialog'
 import { $, el } from '../ui/dom'
@@ -20,6 +21,7 @@ export function preferences(key) {
     actions = $('#pane-tools')
   pane.replaceChildren()
   actions.replaceChildren()
+  if (key === 'links') return savedLinks()
   if (!key) return
   if (!store.page) {
     pane.append(el('p', '', 'Loading…'))

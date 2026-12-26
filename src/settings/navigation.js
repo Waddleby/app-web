@@ -20,6 +20,7 @@ const sections = [
   ['connectors', 'Connectors', 'integrations apps permissions accounts approvals mcp'],
   ['skills', 'Skills', 'instructions guides'],
   ['day', 'Your Day', 'work hours brief morning notification attention learned undo'],
+  ['links', 'Linked', 'linked work personal account area sender topic day vacation rules'],
   ['journeys','Places & Travel','weather holidays journeys sbb maps tickets routes'],
   ['activity', 'Activity', 'history usage debug messages'],
   ['security', 'Security', 'login password sign-in passkeys'],
@@ -74,14 +75,14 @@ function showSettings(requested) {
   $('#list').replaceChildren()
   const showIndex = phone.matches && !requested
   panel.classList.toggle('index-only', showIndex)
-  $('#page-title').textContent = title || app.state.identity.name
+  $('#page-title').textContent = key === 'links' ? `What ${app.state.identity.name} has linked` : title || app.state.identity.name
   $('#settings-title').textContent =
     phone.matches && !showIndex ? title || app.state.identity.name : 'Settings'
   $('#general').hidden = utility || libraryPage
   $('#utility').hidden = !utility
   $('#plugins').hidden = !libraryPage
   navigation(showIndex ? '' : key)
-  client.preferences(utility || key === 'day' ? key : null)
+  client.preferences(utility || ['day', 'links'].includes(key) ? key : null)
   if (libraryPage) library.show(app.state, title)
   else if (!utility) display(key)
   if (!panel.open) panel.show()

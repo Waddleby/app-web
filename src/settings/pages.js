@@ -3,6 +3,7 @@ import { edit } from './connector'
 import { editHours, editTiming, hoursLabel, morning, timingModes } from './day'
 import { actions } from './form'
 import { journeys } from './journeys'
+import { linksPage } from './links'
 import { canLeave } from './navigation'
 import { openPairing } from './pair-device'
 import { passkeys } from './passkeys'
@@ -103,6 +104,7 @@ export function display(key) {
     )
   }
   if(key==='journeys') journeys(list,{el,button,field,notice,edit})
+  if (key === 'links') linksPage(list)
   if (key === 'day') {
     const daily = []
     daily.push(

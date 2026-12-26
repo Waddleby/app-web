@@ -1,4 +1,5 @@
 import { homeEditor } from './home'
+import { areaButton } from './links'
 import { peopleEditor } from './people'
 import { call } from '../api/access'
 
@@ -51,6 +52,8 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     close.setAttribute('aria-label', 'Close permissions')
     title.append(close)
     editor.append(el('p', '', 'Permissions apply to this account only. Review changes here or on a paired device.'))
+    const area = areaButton(a)
+    if (area) editor.append(area)
     if (a.service === 'homeassistant') editor.append(button('Choose devices…', () => devices(a), 'secondary'))
     if (a.service === 'contacts') editor.append(button('Review people and links…', () => people(a), 'secondary'))
     if (Object.hasOwn(googleAPIs, a.service)) {

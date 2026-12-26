@@ -11,6 +11,7 @@ const icons: Record<string, string> = {
   assistant: 'M4 18a8 8 0 1 1 16 0H4ZM9 12v1m6-1v1M12 6V3m-2 0h4',
   filter: 'M3 6h18M6 12h12M9 18h6',
   chat: 'M21 11a9 8 0 0 1-9 8c-1 0-3-.2-4-.8L3 20l1.5-4A8 8 0 0 1 3 11a9 8 0 1 1 18 0Z',
+  links: 'M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1',
   aside: 'M14 4H3v11h3v4l4-4h4M18 9h3v8h-2v3l-3-3h-4',
   today: 'M3 10h18M6 5h12l3 7v7H3v-7l3-7M3 13h5l1 3h6l1-3h5',
   tasks: 'm3 6 2 2 4-5M12 6h9M3 14l2 2 4-5M12 14h9M12 20h9',
