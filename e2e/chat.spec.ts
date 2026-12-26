@@ -1,4 +1,4 @@
-import { approval, chatId, gatewaySettings, history, id, railTopic } from './fixtures'
+import { approval, chatId, gatewaySettings, history, id, railTopic, routeReply, weatherReply } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -228,4 +228,29 @@ test('the sidebar finds topics and stays open when kept @phone', async ({ page, 
   server.calls.length = 0
   await open() // A fresh page on the same device.
   await expect(side).toBeVisible()
+})
+
+test('a forecast is shown as a card @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', weatherReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Weather in Lucerne' })
+  await expect(card.getByText('8°', { exact: true }).first()).toBeVisible()
+  await expect(card.getByText('High 12°, low 4°')).toBeVisible()
+  await expect(card.getByRole('link', { name: /Strong wind until/ })).toHaveAttribute('href', 'https://weatherkit.apple.com/alertDetails/example')
+  await expect(card.getByText('Copied alert')).toBeVisible()
+  await expect(card.getByRole('link', { name: 'Copied alert' })).toHaveCount(0)
+  await expect(card.getByRole('link', { name: 'Apple Weather' })).toHaveAttribute('href', 'https://weatherkit.apple.com/legal-attribution.html')
+  await look('weather')
+})
+
+test('a route is shown as a card and opens in Apple Maps @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', routeReply)
+  server.replies.set('GET /v1/settings/map', Error('unavailable'))
+  await open()
+  const card = page.getByRole('region', { name: 'Route to Lake Hotel' })
+  await expect(card.getByText('21 min', { exact: true })).toBeVisible()
+  await expect(card.getByText('1.6 km · Walking')).toBeVisible()
+  await expect(card.getByRole('link', { name: 'Open in Apple Maps' })).toHaveAttribute('href', 'https://maps.apple.com/directions?source=47.05%2C8.3&destination=47.056%2C8.318&mode=walking')
+  await expect(card.locator('iframe')).toHaveCount(0)
+  await look('route')
 })

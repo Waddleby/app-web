@@ -253,3 +253,25 @@ export const checked: [string, unknown][] = [
   ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]
+const reply = (panel: object, body: string) => ({ ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body, documents: undefined, panel }] })
+const hourly = ['cloudy', 'rain', 'rain', 'drizzle', 'partly_cloudy', 'clear', 'clear', 'clear', 'clear', 'partly_cloudy', 'cloudy', 'snow']
+/** Filled by the server, so the numbers here never pass through a model. */
+export const weatherReply = reply({
+  kind: 'weather', title: 'Weather in Lucerne', rows: [{ label: '2031-05-03', detail: '4–12 °C, rain 80%' }],
+  weather: {
+    place: 'Lucerne', latitude: 47.05, longitude: 8.31, zone: 'Europe/Zurich', provider: 'apple',
+    now: { at: '2031-05-03T10:30:00+02:00', celsius: 7.6, sky: 'cloudy', rainPercent: 20, windKmh: 18 },
+    hours: hourly.map((sky, i) => ({ at: `2031-05-03T${String(10 + i).padStart(2, '0')}:00:00+02:00`, celsius: 7 + Math.round(4 * Math.sin(i / 3)), sky, rainPercent: [20, 80, 70, 30][i] ?? 0, windKmh: 18, night: i > 9 })),
+    days: [['cloudy', 4, 12, 80], ['rain', 6, 11, 90], ['partly_cloudy', 5, 15, 10], ['clear', 7, 19, 0], ['thunderstorm', 9, 18, 60], ['clear', 6, 17, 0], ['snow', -1, 5, 70]]
+      .map(([sky, low, high, rainPercent], i) => ({ date: `2031-05-0${3 + i}`, sky, low, high, rainPercent })),
+    alerts: [{ title: 'Strong wind', until: '2031-05-03T22:00:00+02:00', link: 'https://weatherkit.apple.com/alertDetails/example' }, { title: 'Copied alert', link: 'https://apple.com.example.org/' }],
+  },
+}, 'Take an umbrella until about two.')
+export const routeReply = reply({
+  kind: 'route', title: 'Route to Lake Hotel', rows: [{ label: 'Home to Lake Hotel', detail: '1.6 km, about 21 min walking' }],
+  route: {
+    mode: 'walking', provider: 'apple', meters: 1640, seconds: 1240,
+    from: { name: 'Home', latitude: 47.05, longitude: 8.3 }, to: { name: 'Lake Hotel', latitude: 47.056, longitude: 8.318 },
+    path: [[47.05, 8.3], [47.0512, 8.3021], [47.0509, 8.3055], [47.0535, 8.3094], [47.0541, 8.3142], [47.056, 8.318]],
+  },
+}, 'About 20 minutes along the lake.')

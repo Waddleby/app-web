@@ -5,6 +5,7 @@ import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { duration, list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
+import { routeCard, weatherCard } from './cards'
 import { composer } from './composer'
 import { documentView } from './documents'
 import { fileRow } from './files'
@@ -61,7 +62,9 @@ function message(m, receipt) {
   if (m.file) fileRow(box, m.file)
   for (const d of list(m.documents)) item(box, d.title, 'Open document', () => documentView(d))
   for (const r of list(m.requests)) box.append(ask(r))
-  if (m.panel) {
+  if (m.panel?.weather) box.append(weatherCard(m.panel.weather))
+  else if (m.panel?.route) box.append(routeCard(m.panel.route))
+  else if (m.panel) {
     const table = div('inline-panel')
     table.append(el('strong', '', m.panel.title))
     for (const v of m.panel.rows)
