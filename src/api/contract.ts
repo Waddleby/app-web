@@ -25,6 +25,7 @@ export interface Methods {
 
 export interface Routes {
   'POST /v1/settings/journeys': { body: TravelRequest; result: TravelPage }
+  'GET /v1/settings/map': { body: undefined; result: MapAccess }
   'POST /v1/settings/review': { body: ReviewAction; result: ReviewResponse }
   'POST /v1/settings/home': { body: HomeEdit; result: HomeDevices }
   'POST /v1/settings/people': { body: PeopleEdit; result: PeopleReview }
@@ -317,6 +318,10 @@ export type DeviceList = {
   platform: string
   created: string
 }[]
+/**
+ * clear, partly_cloudy, cloudy, fog, drizzle, rain, sleet, snow, thunderstorm or wind. Show an unknown one as cloudy.
+ */
+export type Sky = string
 export type RecordsPage = Page & Required<Pick<Page, 'records'>>
 export type DecisionsPage = Page & Required<Pick<Page, 'decisions'>>
 export type HistoryPage = Page & Required<Pick<Page, 'memory'>>
@@ -602,6 +607,12 @@ export interface Contract {
   Note?: Note
   DecisionVersion?: DecisionVersion
   Quote?: Quote
+  Sky?: Sky
+  WeatherPoint?: WeatherPoint
+  Forecast?: Forecast
+  RoutePoint?: RoutePoint
+  Route?: Route
+  MapAccess?: MapAccess
   Panel?: Panel
   CallReceipt?: CallReceipt
   CallPicture?: CallPicture
@@ -3597,6 +3608,66 @@ export interface Panel {
     latitude?: number
     longitude?: number
   }[]
+  weather?: Forecast
+  route?: Route
+}
+/**
+ * Filled from the provider. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.
+ */
+export interface Forecast {
+  place: string
+  latitude: number
+  longitude: number
+  /**
+   * Show all times in this zone.
+   */
+  zone: string
+  /**
+   * apple or open-meteo
+   */
+  provider: string
+  now?: WeatherPoint
+  hours?: WeatherPoint[]
+  days?: {
+    date: string
+    low: number
+    high: number
+    sky: Sky
+    rainPercent: number
+  }[]
+  alerts?: {
+    title: string
+    until?: string
+    link?: string
+  }[]
+}
+export interface WeatherPoint {
+  at: string
+  celsius: number
+  sky: Sky
+  rainPercent: number
+  windKmh: number
+  night?: boolean
+}
+export interface Route {
+  /**
+   * walking, cycling, driving or transit
+   */
+  mode: string
+  from: RoutePoint
+  to: RoutePoint
+  meters: number
+  seconds: number
+  provider: string
+  /**
+   * Latitude and longitude along the way. Missing for transit.
+   */
+  path?: number[][]
+}
+export interface RoutePoint {
+  name: string
+  latitude: number
+  longitude: number
 }
 export interface BriefLink {
   id: string
@@ -4478,6 +4549,13 @@ export interface Proposal1 {
   unit?: string
   unless?: string[]
   window?: string
+}
+/**
+ * Lets a browser on this server's web address load Apple's map.
+ */
+export interface MapAccess {
+  token: string
+  expires: string
 }
 export interface CallReceipt {
   id: string
