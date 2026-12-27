@@ -144,6 +144,8 @@ test('the server sends the requests of a managed call and returns every result @
   await expect.poll(() => server.sent('POST /v1/chat/voice')).toHaveLength(1)
   const { callId } = server.sent('POST /v1/chat/voice')[0]!
   const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
+  // Nothing is heard before the server's answer connects the call.
+  await expect(call).toContainText('Listening')
   await hear({ type: 'session.started' }, said('input', 100, 'Research quiet hotels in Bern'),
     { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
   // The request arrives from the server, in the conversation of the call.
