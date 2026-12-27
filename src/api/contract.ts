@@ -88,6 +88,13 @@ export interface Routes {
   'GET /v1/chat/socket': { body: undefined; result: null }
 }
 
+/**
+ * The complete list for a GitHub account. Omit it to leave the list unchanged. An empty area keeps a repository out of every area.
+ */
+export type RepositoryAreas = {
+  name: string
+  area: string
+}[]
 export type ReviewAction = SingleReview | ReviewBatch
 /**
  * Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still.
@@ -368,6 +375,7 @@ export type ClientFrame =
   | PushRegisterRequest
 
 export interface Contract {
+  RepositoryAreas?: RepositoryAreas
   TravelRequest?: TravelRequest
   ReviewAction?: ReviewAction
   ReviewBatch?: ReviewBatch
@@ -1068,7 +1076,7 @@ export interface QuoteRequestInput {
 }
 export interface Empty {}
 /**
- * Omit cursors for the latest page. Supply at most one of before and after. Use scope only with workspace=1.
+ * Omit cursors for the latest page. Supply at most one of before and after. The workspace parameter has no effect.
  */
 export interface HistoryQuery {
   limit?: number
@@ -1581,10 +1589,12 @@ export interface DoSetAttention {
         mode: 'account'
         account: string
         area: string
+        repositories?: RepositoryAreas
       }
     | {
         mode: 'auto_account'
         account: string
+        repositories?: RepositoryAreas
       }
     | {
         mode: 'today'
@@ -2946,6 +2956,13 @@ export interface Linked {
     id: string
     area: string
     origin: 'owner' | 'learned' | 'none'
+    /**
+     * Present for GitHub. A repository goes before its owner, written as owner/*, and both go before the account.
+     */
+    repositories?: {
+      name: string
+      area: string
+    }[]
   }[]
 }
 export interface SettingsSession {

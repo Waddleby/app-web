@@ -663,6 +663,44 @@ details[open] {
   flex: 1;
   min-width: 0;
 }
+.repository-areas {
+  display: grid;
+  gap: 10px;
+}
+.repository-areas h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.repository-areas > small {
+  margin: -6px 0 2px;
+}
+.repository-areas > .secondary {
+  justify-self: start;
+}
+.repository-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+.repository-area > div {
+  display: grid;
+  gap: 6px;
+}
+.repository-area .close {
+  padding-inline: 9px;
+  font-size: 20px;
+  line-height: 1;
+}
+@media (max-width: 440px) {
+  .repository-area {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 6px;
+  }
+  .repository-area > div {
+    grid-row: 2;
+  }
+}
 .account-hints {
   display: flex;
   flex-wrap: wrap;

@@ -20,6 +20,12 @@ const areaKey = (name) => {
   const known = Object.keys(app.state.attention.areas || {}).find((key) => key.replaceAll('_', ' ') === words)
   return known || (words === 'open source' ? 'open_source' : words)
 }
+/** Turns a typed name into the key of an area. */
+export function newArea(name) {
+  const area = areaKey(name)
+  if (!/^[\p{L}\p{Nd}_ -]{1,48}$/u.test(area)) throw Error('Use letters, numbers, spaces or hyphens for the area.')
+  return area
+}
 /** Edits the rule of one area. Without an area it adds a rule. */
 export function editTiming(area, rule = { mode: 'personal' }) {
   if (area) modal('Notification timing', pretty(area))
@@ -62,10 +68,9 @@ export function editTiming(area, rule = { mode: 'personal' }) {
     editor.requestSubmit()
   }, 'danger')
   actions(editor, area ? 'Save' : 'Add rule', (d) => {
-    const attention = { mode: d.mode, area: area || areaKey(title.value), digest: d.digest?.trim() || undefined }
+    const attention = { mode: d.mode, area: area || newArea(title.value), digest: d.digest?.trim() || undefined }
     if (removing) Object.assign(attention, { mode: 'anytime', digest: undefined })
     removing = false
-    if (!/^[\p{L}\p{Nd}_ -]{1,48}$/u.test(attention.area)) throw Error('Use letters, numbers, spaces or hyphens for the area.')
     if (!area && (areas[attention.area]?.mode ?? 'anytime') !== 'anytime')
       throw Error('This area already has a rule. Edit that one.')
     return {
