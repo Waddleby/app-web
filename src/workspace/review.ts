@@ -44,9 +44,10 @@ function heading(p: Prompt, title: HTMLElement) {
   head.append(symbolTile(p.symbol), names)
   return head
 }
+/** In a group every action waits for its own choice, so nothing further down is approved unseen. */
 function entry(p: Prompt, title: HTMLElement | undefined, changed: () => void): Entry {
   const d = p.details, box = el('section', 'card approval'), note = el('p', 'approval-note')
-  const e: Entry = { prompt: p, choice: 'approve', whole: known(p) && whole(d), box, note, wording: () => ({}) }
+  const e: Entry = { prompt: p, choice: title ? 'approve' : 'later', whole: known(p) && whole(d), box, note, wording: () => ({}) }
   if (!e.whole) e.choice = 'later'
   note.setAttribute('role', 'status')
   box.append(heading(p, title ?? el('h2', '', titleOf(p))))
@@ -160,7 +161,7 @@ export function review(p: Prompt) {
   function reasonFor(e: Entry, now?: Prompt) {
     if (!now) return 'This is no longer waiting.'
     if (now.state !== 'pending') return outcome(now)
-    if (expired(e.prompt)) return 'This has expired. Nothing ran.'
+    if (expired(e.prompt)) return 'This has expired.'
     return outcome(e.prompt) || 'Couldn’t load this. Close it and open it again.'
   }
   async function settle(decided?: PromptDecision[]) {
@@ -208,7 +209,7 @@ export function review(p: Prompt) {
     page.inert = !!attempt
     for (const e of entries) {
       const now = find(e.prompt.id), on = left.includes(e)
-      const why = on ? (e.whole ? '' : 'This page can’t show all of it, so you can’t approve it here.') : reasonFor(e, now)
+      const why = !on ? reasonFor(e, now) : !e.whole ? 'This page can’t show all of it, so you can’t approve it here.' : e.wording() ? '' : 'The text is empty or has a hidden character, so you can’t approve it.'
       if (e.note.textContent !== why) e.note.replaceChildren(why, ...(now && !on ? [links(now)] : []))
       e.note.classList.toggle('is-unknown', !on && ['unknown', 'changed'].includes(now?.state ?? ''))
       e.box.classList.toggle('is-over', !on)

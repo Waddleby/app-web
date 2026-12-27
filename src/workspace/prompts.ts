@@ -112,9 +112,11 @@ export function decide(decisions: PromptDecision[]): Promise<PromptOutcomes['out
   return sent
 }
 
-/** Direction marks can make a name or address look like another one, so they are written out. */
+// The same characters as in the gateway, which refuses changed text that has one. Every control character except tabs and line breaks counts.
+const hidden = /(?![\t\n\r])[\p{Cc}\u061c\u200b\u200e\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/gu
+/** Hidden characters can make a name or address look like another one, so they are written out. */
 export function visible(text: unknown = '') {
-  return (typeof text === 'string' ? text : JSON.stringify(text)).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+  return (typeof text === 'string' ? text : JSON.stringify(text)).replace(hidden, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
 }
 const fallback: Record<string, string> = {
   running: 'On its way…', done: 'Done', declined: 'Declined', expired: 'Expired', changed: 'It changed first, so nothing ran. Ask again.', unknown: 'It may have worked. Check before you ask again.',

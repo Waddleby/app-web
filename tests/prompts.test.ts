@@ -76,7 +76,7 @@ test('an expired approval cannot be approved', async () => {
   await open(store.prompts[0]!)
   expect(find('Send', stage())).toBeTruthy()
   await new Promise((resolve) => setTimeout(resolve, 120))
-  expect(stage().textContent).toContain('This has expired. Nothing ran.')
+  expect(stage().textContent).toContain('This has expired.')
   expect(find('Send', stage())).toBeFalsy()
   expect(waiting()).toEqual([])
   expect(find('Review', promptRow([store.prompts[0]!]))).toBeFalsy()
@@ -115,9 +115,11 @@ test('a group is one row, and one request can approve one action, decline one an
   const text = boxes[0]!.querySelector('textarea')!
   text.value = 'Revised'
   text.dispatchEvent(new Event('input'))
-  expect(find('Approve 3', stage())).toBeTruthy()
+  // Nothing is chosen for the owner, not even what is out of sight.
+  expect((find('Nothing chosen', stage()) as HTMLButtonElement).disabled).toBe(true)
+  choose(0, 0)
+  expect(find('Approve 1', stage())).toBeTruthy()
   choose(1, 1)
-  choose(2, 2)
   press('Approve 1 · Decline 1')
   await settle()
   expect(sent.map((v) => v.decisions)).toEqual([[{ id: a.id, action: 'approve', text: 'Revised' }, { id: 'b', action: 'decline' }]])
@@ -133,7 +135,10 @@ test('changed text is kept when the approval is closed, and never sent empty or 
     return (find('Send', stage()) as HTMLButtonElement).disabled
   }
   expect(type(' ')).toBe(true)
-  expect(type('Hi\u202e')).toBe(true)
+  for (const mark of ['\u202e', '\u200b', '\u2060', '\ufeff', '\x07']) expect(type('Hi' + mark)).toBe(true)
+  expect(stage().textContent).toContain('has a hidden character')
+  expect(type('Two\nlines')).toBe(false)
+  expect(stage().textContent).not.toContain('has a hidden character')
   expect(type('We are eight people.')).toBe(false)
   closeStage()
   await open(email())
