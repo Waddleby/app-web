@@ -4,6 +4,7 @@ export type Pose = 'idle' | 'sleeping' | 'thinking' | 'working' | 'needs' | 'lis
 interface Bird {
   node: HTMLCanvasElement
   palette: [string, string, string]
+  inset: number
   pose?: Pose
   frozen?: boolean
   tick: number
@@ -34,12 +35,8 @@ function wake() {
 }
 for (const name of ['focus', 'blur', 'visibilitychange']) window.addEventListener(name, wake)
 reduced.addEventListener('change', wake)
-export function companion(color: string, state: Pose = 'idle') {
-  const node = document.createElement('canvas')
-  node.className = 'portrait'
-  node.width = node.height = 192
-  node.setAttribute('aria-hidden', 'true')
-  node.dataset.state = state
+/** The body, its shade and the accent of a color. */
+function paletteOf(color: string): Bird['palette'] {
   const palette: Record<string, Bird['palette']> = {
     Lake: ['#2982f0', '#052970', 'cyan'],
     Moss: ['#1fb08a', '#03423d', '#63e6be'],
@@ -50,7 +47,18 @@ export function companion(color: string, state: Pose = 'idle') {
     'rgb(' +
     [16, 8, 0].map((shift) => ((rgb >> shift) & 255) * (1 - ratio) + target * ratio).join(',') +
     ')'
-  birds.add({ node, palette: palette[color] || [color, mix(0, 0.48), mix(255, 0.38)], tick: 0 })
+  return palette[color] || [color, mix(0, 0.48), mix(255, 0.38)]
+}
+/** A portrait that fills a phone needs more `pixels`, and an `inset` so a raised wing is not cut off. */
+export function companion(color: string, state: Pose = 'idle', pixels = 192, inset = 0) {
+  const node = document.createElement('canvas')
+  node.className = 'portrait'
+  node.width = node.height = pixels
+  node.setAttribute('aria-hidden', 'true')
+  node.dataset.state = state
+  const palette = paletteOf(color)
+  node.style.setProperty('--shade', palette[1])
+  birds.add({ node, palette, inset, tick: 0 })
   wake()
   return node
 }
@@ -58,7 +66,7 @@ export function pose(root: Element, state: Pose) {
   for (const bird of root.querySelectorAll<HTMLCanvasElement>('canvas.portrait')) bird.dataset.state = state
   wake()
 }
-function draw({ node, palette }: Bird, state: Pose, t: number, still: boolean) {
+function draw({ node, palette, inset }: Bird, state: Pose, t: number, still: boolean) {
   const c = node.getContext('2d')!,
     [blue, ink, accent] = palette
   const orange = '#ff961f',
@@ -69,8 +77,8 @@ function draw({ node, palette }: Bird, state: Pose, t: number, still: boolean) {
     glance = Math.sin(t * 2.1)
   c.resetTransform()
   c.clearRect(0, 0, node.width, node.height)
-  c.scale(node.width / 100, node.height / 100)
-  c.translate(0, breath * 1.8)
+  c.scale(node.width / (100 + 2 * inset), node.height / (100 + 2 * inset))
+  c.translate(inset, inset + breath * 1.8)
   const fill = (p: Path2D, color: string | CanvasGradient) => {
     c.fillStyle = color
     c.fill(p)
@@ -129,6 +137,7 @@ function draw({ node, palette }: Bird, state: Pose, t: number, still: boolean) {
   oval(42, 30, 39, 33, white)
   oval(29, 43, 42, 21, white)
   const blink = !still && t % 5.3 < 0.15
+  if (state !== 'sleeping') for (const x of [29, 55]) oval(x, 50, 12, 4, '#ff961f52')
   for (const x of [33, 59]) {
     if (state === 'sleeping') {
       c.lineWidth = 3
@@ -141,7 +150,6 @@ function draw({ node, palette }: Bird, state: Pose, t: number, still: boolean) {
     const xx = x + (state === 'thinking' ? 3 + glance * 2 : state === 'working' ? tap * 2 : 0)
     oval(xx, blink ? y + 5 : y, 8, blink ? 1.7 : 11, 'black')
     if (!blink) oval(xx + 1, y + 1, 3, 3, white)
-    oval(x - 4, 50, 12, 4, '#ff961f52')
   }
   oval(44, 49, 12, 7 + (state === 'speaking' ? 6 + Math.sin(t * 11) * 3 : 0), '#a45a2b')
   fill(new Path2D('M41 51Q50 40 59 51L50 57Z'), orange)

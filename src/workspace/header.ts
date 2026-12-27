@@ -73,8 +73,7 @@ export function renderHeader() {
   home.dataset.tip = 'Back to ' + name
   home.setAttribute('aria-label', home.dataset.tip)
   home.replaceChildren(icon('back'), companion(color, birdState()))
-  call.hidden = !store.voiceAvailable
-  call.disabled = !!store.voice
+  call.hidden = !store.voiceAvailable || !!store.voice
   const label = store.topic ? topicName(store.topic) : name
   details.classList.toggle('is-topic', !!store.topic)
   details.setAttribute('aria-label', label + ', conversation details')

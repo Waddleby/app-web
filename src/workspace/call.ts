@@ -1,9 +1,13 @@
+import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
 import { duration } from '../ui/format'
 import { icon } from '../ui/icons'
-import { phone, room, root, scroller, stage } from './layout'
-import { showPanes } from './panes'
+import { phone, root, scroller, titleBox } from './layout'
 import { act, div, symbol } from './parts'
+import { scrollMessage } from './messages'
+import { ask } from './requests'
+import { birdState } from './presence'
+import { callQuestions, callReview, promptOf } from './spoken'
 import { keepingNewest } from './stage'
 import { saveLayout, store } from './store'
 import { goto, topicName } from './topics'
@@ -19,133 +23,273 @@ export interface CallState {
   muted: boolean
   quiet: boolean
   seconds: number
-  caption?: { owner: boolean; text: string }
+  turns: Turn[]
 }
+interface Turn { owner: boolean; text: string }
 const statuses = { connecting: 'Connecting…', listening: 'Listening', speaking: 'Speaking', working: 'Working' }
 
 /** Sets a label without replacing the button, so a refresh never takes the focus. */
 function write(target: Element, text: string) {
   if (target.textContent !== text) target.textContent = text
 }
-function captionText(box: HTMLElement, caption: CallState['caption']) {
+function captionText(box: HTMLElement, caption?: Turn) {
   box.hidden = !store.kept.captions || !caption
   if (box.hidden) return
-  const text = caption!.text.trim()
-  const end = text.length > 220 ? '… ' + text.slice(-200).replace(/^\S*\s/, '') : text
-  box.replaceChildren(el('strong', '', caption!.owner ? 'You' : store.ws.identity.name), ' ' + end)
+  const end = caption!.text.trim()
+  const speaker = caption!.owner ? 'You' : store.ws.identity.name
+  if (box.textContent === speaker + ' ' + end) return
+  // Someone who scrolled back to read keeps their place.
+  const newest = box.scrollHeight - box.clientHeight - box.scrollTop < 30
+  box.replaceChildren(el('strong', '', speaker), ' ' + end)
+  if (newest) box.scrollTop = box.scrollHeight
+  cut(box)
+}
+/** Fades the first line only while earlier words are above it. */
+function cut(box: HTMLElement) {
+  box.classList.toggle('is-cut', box.scrollTop > 4)
+}
+/** Everything said so far. Only the newest words change, so a selection in earlier ones stays. */
+function transcript(box: HTMLElement, turns: Turn[]) {
+  box.hidden = !turns.length
+  const newest = box.scrollHeight - box.clientHeight - box.scrollTop < 30
+  turns.forEach((turn, i) => {
+    const speaker = (turn.owner ? 'You' : store.ws.identity.name) + ':', text = ' ' + turn.text.trim()
+    const line = box.children[i] ?? box.appendChild(el('p'))
+    if (line.textContent !== speaker + text) line.replaceChildren(el('strong', '', speaker), text)
+  })
+  if (newest) box.scrollTop = box.scrollHeight
+}
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+/** Many choices scroll between the question and its buttons, so sending stays in reach. */
+function scrolling(card: HTMLElement, multiple: boolean, hint: HTMLElement) {
+  const choices = div('call-choices'), prompt = card.firstElementChild
+  choices.append(...card.querySelectorAll('.poll-choice'))
+  prompt?.after(hint)
+  if (!choices.children.length) return card
+  hint.after(choices)
+  if (multiple) card.classList.add('is-multiple')
+  const more = () => choices.classList.toggle('has-more', choices.scrollHeight - choices.clientHeight - choices.scrollTop > 8)
+  choices.onscroll = more
+  new ResizeObserver(more).observe(choices)
+  return card
+}
+/** A round button with its name below, like the ones on a phone. */
+function key(name: string, label: string, handler: () => void, cls = '') {
+  const b = act('', handler, 'call-key ' + cls), disc = el('span', 'call-disc'), text = el('span', '', label)
+  disc.append(icon(name))
+  b.append(disc, text)
+  return { b, set(name: string, label: string, on: boolean) {
+    if (text.textContent !== label) {
+      text.textContent = label
+      disc.replaceChildren(icon(name))
+    }
+    b.classList.toggle('is-on', on)
+  } }
 }
 
 /**
- * Shows a running call. On a computer it is a card at the end of its conversation. While that is out of
- * sight, one line under the header keeps Mute and End. A phone always has the line.
+ * Shows a running call. It floats at the top of every page, in the place of the picture and in Pip's color.
+ * It opens downwards over the chat, for what was said and for a question. On a phone the call fills the
+ * screen first, and the bar is what stays of it while the owner looks at something else.
  */
 export function showCall(controls: CallControls) {
-  const buttons = () => ({
-    mute: act('Mute', controls.mute),
-    quiet: act('Stop speaking', controls.quiet),
-    end: act('End', controls.end, 'call-end'),
-  })
   const captions = () => {
     store.kept.captions = !store.kept.captions
     saveLayout()
     draw()
   }
-  let state: CallState = { status: 'connecting', muted: false, quiet: false, seconds: 0 }
-  let seen = true
+  let state: CallState = { status: 'connecting', muted: false, quiet: false, seconds: 0, turns: [] }
 
-  const card = buttons(), cardTitle = el('strong'), cardNote = el('small'), cardTime = el('time'), cardCaption = div('call-caption')
-  const captionsButton = act('Show captions', captions)
-  const row = div('call-controls'), words = div('call-words')
-  words.append(cardTitle, cardNote)
-  const top = div('call-top')
-  top.append(icon('phone'), words, cardTime)
-  row.append(card.mute, card.quiet, captionsButton, card.end)
-  const box = div('call-card')
-  box.setAttribute('role', 'group')
-  box.setAttribute('aria-label', 'Voice call')
-  box.append(top, cardCaption, row)
+  // One question at a time, in the bar or on the screen of a phone. It is only built again when it changes.
+  const question = div('call-question')
+  let asked = ''
+  const hint = el('small')
 
-  const line = buttons(), lineTitle = el('strong'), lineNote = el('small'), lineCaption = div('call-caption')
+  const bar = div('call-bar'), main = div('call-main'), more = div('call-more')
+  const barTitle = el('strong'), barNote = el('small'), barTime = el('span'), barDoing = el('span'), said = div('call-turns-now'), small = companion(store.ws.identity.color, 'idle')
+  let minimized = false, open: '' | 'question' | 'all' = ''
   const go = act('', () => {
-    stage.classList.remove('is-wide')
-    showPanes()
-    if (store.topic !== controls.topic || phone.matches) goto(controls.topic)
-    scroller.scrollTop = scroller.scrollHeight
-  }, 'call-go')
-  go.setAttribute('aria-label', 'Go to the call')
-  const lineWords = div('call-words')
-  lineWords.append(lineTitle, lineNote)
-  go.append(icon('phone'), lineWords)
-  let open = false
-  const more = symbol('down', 'More call controls', () => {
-    open = !open
+    if (phone.matches) return enter()
+    open = open ? '' : 'all'
     draw()
-  })
-  const lineCaptions = act('Show captions', captions)
-  const extra = div('call-extra'), extraRow = div('call-controls')
-  extraRow.append(line.quiet, lineCaptions)
-  extra.append(lineCaption, extraRow)
-  const main = div('call-main')
-  main.append(go, more, line.mute, line.end)
-  const strip = div('call-line')
-  strip.setAttribute('role', 'group')
-  strip.setAttribute('aria-label', 'Voice call')
-  strip.append(main, extra)
-  strip.hidden = true
+  }, 'call-go')
+  const barWords = div('call-words')
+  barNote.append(barTime, barDoing)
+  barWords.append(barTitle, barNote)
+  go.append(small, barWords, icon('down'))
+  const mute = symbol('mic', 'Mute', controls.mute), end = symbol('hangup', 'End', controls.end)
+  end.classList.add('call-end')
+  main.append(go, mute, end)
+  const prompt = el('span'), answer = act('', () => {
+    if (phone.matches) return enter()
+    open = 'question'
+    draw()
+    question.querySelector<HTMLElement>('.poll-choice, input')?.focus()
+  }, 'call-answer')
+  answer.append(prompt, el('b', '', 'Answer'))
+  const quiet = act('Stop speaking', controls.quiet, 'call-quiet')
+  more.append(said, quiet)
+  bar.setAttribute('role', 'group')
+  bar.setAttribute('aria-label', 'Voice call')
+  bar.append(main, more, answer)
+  bar.onkeydown = (e) => {
+    if (e.key !== 'Escape' || !open) return
+    e.stopPropagation()
+    open = ''
+    draw()
+    go.focus()
+  }
+  // Keeps the place in the header while the bar is open over the chat.
+  const place = div('call-place')
+  place.append(bar)
+  titleBox.prepend(place)
+  root.classList.add('in-call')
 
-  // The card is not part of the messages, which are drawn again with every update.
-  scroller.append(box)
-  room.insertBefore(strip, scroller)
-  const watch = new IntersectionObserver(([entry]) => {
-    if (box.hidden || !entry) return
-    seen = entry.intersectionRatio > 0.9
-    place()
-  }, { root: scroller, threshold: [0.5, 0.92] })
-  watch.observe(row)
+  // The whole screen of a phone.
+  const screen = el('section', 'call-screen'), face = companion(store.ws.identity.color, 'idle', 900, 6)
+  screen.setAttribute('aria-label', 'Voice call')
+  for (const part of [bar, screen]) part.style.setProperty('--shade', face.style.getPropertyValue('--shade'))
+  const screenTime = el('time'), screenTitle = el('strong'), screenNote = el('small'), screenCaption = div('call-said'), slot = div('call-slot')
+  const who = div('call-who'), keys = div('call-keys')
+  who.append(screenTime, screenTitle, screenNote)
+  const review = act('', () => {
+    const target = callReview()?.message
+    leave(controls.topic)
+    if (target) scrollMessage(target)
+    else scroller.scrollTop = scroller.scrollHeight
+  }, 'call-review')
+  const keyCaptions = key('captions', 'Captions', captions), keyQuiet = key('silent', 'Stop speaking', controls.quiet)
+  const keyMute = key('mic', 'Mute', controls.mute), keyEnd = key('hangup', 'End', controls.end, 'call-end')
+  keys.append(keyCaptions.b, keyQuiet.b, keyMute.b, keyEnd.b)
+  const shrink = symbol('down', 'Show the chat', () => leave())
+  function enter() {
+    minimized = false
+    draw()
+    shrink.focus()
+  }
+  /** The call goes on in the bar above the chat. */
+  function leave(topic?: string) {
+    minimized = true
+    open = ''
+    if (topic !== undefined && store.topic !== topic) goto(topic)
+    draw()
+    go.focus()
+  }
+  screen.onkeydown = (e) => { if (e.key === 'Escape') leave() }
+  screen.append(shrink, who, face, screenCaption, review, slot, keys)
+  root.append(screen)
+  screenCaption.onscroll = () => cut(screenCaption)
+  const refit = () => draw()
+  // The keyboard covers a fixed screen on some phones, so the call keeps to what is visible.
+  const view = window.visualViewport
+  const fit = () => {
+    const typing = !!view && view.height < innerHeight - 120
+    screen.classList.toggle('is-typing', typing)
+    screen.style.height = typing ? view.height + 'px' : ''
+    screen.style.top = typing ? view.offsetTop + 'px' : ''
+  }
+  view?.addEventListener('resize', fit)
+  view?.addEventListener('scroll', fit)
+  phone.addEventListener('change', refit)
 
-  function place() {
-    const here = store.topic === controls.topic && !phone.matches
-    box.hidden = !here
-    const needed = !here || !seen || root.matches('.whole-stage, .settings-cover')
-    if (strip.hidden === !needed) return
-    const before = strip.offsetHeight
-    strip.hidden = !needed
-    // The line takes room above the messages. What is being read stays where it is.
-    if (here) scroller.scrollTop += strip.offsetHeight - before
+  function arrange() {
+    const whole = phone.matches && !minimized
+    screen.hidden = !whole
+    bar.hidden = whole
+    // Nothing behind the call can be reached until it is minimized.
+    for (const part of root.children) if (part !== screen) (part as HTMLElement).inert = whole
+    // The bar already names the conversation of the call.
+    root.classList.toggle('call-here', store.topic === controls.topic)
+    if (whole && question.parentElement !== slot) slot.append(question)
+    else if (!whole && question.parentElement !== bar) bar.append(question)
+    if (whole && review.parentElement !== screen) screen.insertBefore(review, slot)
+    else if (!whole && review.parentElement !== more) more.append(review)
   }
   function draw(next = state) {
     state = next
-    // Captions change the height of the card. Its buttons stay in view.
-    keepingNewest(update)
-    place()
+    // The header can change its height. What is being read stays where it is.
+    keepingNewest(() => {
+      const before = scroller.offsetTop
+      arrange()
+      update()
+      scroller.scrollTop += scroller.offsetTop - before
+    })
   }
   function update() {
     if (!store.ws) return
-    const { status, muted, quiet, seconds } = state, name = store.ws.identity.name
-    const time = duration(seconds)
-    write(cardTitle, status === 'connecting' ? statuses.connecting : name + ' is ' + status)
-    write(cardNote, muted ? 'Microphone muted' : 'Microphone on')
-    write(cardTime, time)
-    write(lineTitle, controls.topic ? topicName(controls.topic) : name)
-    write(lineNote, status === 'connecting' ? statuses.connecting : time + ' · ' + (muted ? 'Muted' : statuses[status]))
-    for (const set of [card, line]) {
-      write(set.mute, muted ? 'Unmute' : 'Mute')
-      write(set.quiet, quiet ? 'Resume audio' : 'Stop speaking')
+    const { status, muted, quiet: silent, seconds, turns } = state, name = store.ws.identity.name
+    const time = duration(seconds), whole = !screen.hidden
+    const deaf = muted && status === 'listening'
+    const doing = deaf ? 'Microphone muted' : silent && status !== 'working' ? 'Voice off' : statuses[status]
+    const waiting = callQuestions(), next = waiting[0], version = next ? [next.id, next.targetRev, store.topic, waiting.length].join() : ''
+    // Another conversation that is open already shows its own question.
+    const from = next && (next.topicId === store.owner.chatId ? '' : next.topicId)
+    const shown = next && (whole || from === controls.topic || from !== store.topic)
+    if (!shown && open === 'question') open = ''
+    question.hidden = !shown || !whole && !open
+    answer.hidden = !shown || whole || !!open
+    place.classList.toggle('is-asking', !!shown)
+    more.hidden = open !== 'all'
+    write(prompt, next ? promptOf(next) : '')
+    write(barTitle, controls.topic ? topicName(controls.topic) : name)
+    write(barTime, status === 'connecting' ? '' : time)
+    write(barDoing, doing)
+    const label = phone.matches ? 'Open the call' : open ? 'Show less' : 'Show transcript'
+    go.setAttribute('aria-label', label)
+    go.title = label
+    if (phone.matches) go.removeAttribute('aria-expanded')
+    else go.setAttribute('aria-expanded', String(!!open))
+    if (mute.classList.contains('is-on') !== muted) {
+      mute.classList.toggle('is-on', muted)
+      mute.replaceChildren(icon(muted ? 'muted' : 'mic'))
+      mute.setAttribute('aria-label', mute.title = muted ? 'Unmute' : 'Mute')
     }
-    for (const b of [captionsButton, lineCaptions]) write(b, store.kept.captions ? 'Hide captions' : 'Show captions')
-    more.setAttribute('aria-expanded', String(open))
-    extra.hidden = !open || !phone.matches
-    captionText(cardCaption, state.caption)
-    captionText(lineCaption, state.caption)
+    write(quiet, silent ? 'Turn voice on' : 'Stop speaking')
+    quiet.classList.toggle('is-on', silent)
+    quiet.disabled = status === 'connecting'
+    if (open === 'all') transcript(said, turns)
+    if (version !== asked) {
+      asked = version
+      question.replaceChildren(...(next ? [
+        ...(from !== store.topic ? [el('small', '', 'From ' + topicName(from!))] : []),
+        ...(waiting.length > 1 ? [el('small', '', 'First of ' + waiting.length + ' questions')] : []),
+        scrolling(ask(next), next.presentation?.mode === 'multiple', hint)] : []))
+    }
+    if (next) {
+      const several = next.presentation?.mode === 'multiple', written = !next.presentation?.options?.length
+      const how = written ? 'write it' : several ? 'choose one or more' : 'choose one'
+      write(hint, muted ? how[0]!.toUpperCase() + how.slice(1) : 'Say your answer or ' + how)
+    }
+    // Once Pip has asked, the question beside its answers is enough.
+    const last = turns.at(-1), asks = next && last && !last.owner && status !== 'speaking' && plain(last.text).endsWith(plain(promptOf(next)))
+    captionText(screenCaption, asks ? undefined : last)
+    face.dataset.state = small.dataset.state = status === 'connecting' ? 'idle' : birdState()
+    write(screenTime, status === 'connecting' ? '' : time)
+    write(screenTitle, name)
+    write(screenNote, doing + (muted && !deaf && !silent ? ', microphone muted' : ''))
+    screen.classList.toggle('is-asking', !!next)
+    keyCaptions.set('captions', 'Captions', store.kept.captions)
+    keyQuiet.b.disabled = status === 'connecting'
+    keyCaptions.b.setAttribute('aria-pressed', String(store.kept.captions))
+    keyQuiet.set(silent ? 'sound' : 'silent', silent ? 'Turn voice on' : 'Stop speaking', silent)
+    keyMute.set(muted ? 'muted' : 'mic', muted ? 'Unmute' : 'Mute', muted)
+    const todo = callReview()
+    review.hidden = !todo
+    review.classList.toggle('is-failed', !!todo?.failed)
+    write(review, todo?.label ?? '')
   }
   draw()
-  if (!box.hidden) scroller.scrollTop = scroller.scrollHeight
   return {
     draw,
     close() {
-      watch.disconnect()
-      box.remove()
-      strip.remove()
+      place.remove()
+      root.classList.remove('in-call', 'call-here')
+      phone.removeEventListener('change', refit)
+      view?.removeEventListener('resize', fit)
+      view?.removeEventListener('scroll', fit)
+      screen.remove()
+      for (const part of root.children) (part as HTMLElement).inert = false
     },
   }
 }

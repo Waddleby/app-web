@@ -30,7 +30,9 @@ export function closeInspector() {
   inspector.hidden = true
   inspector.replaceChildren()
   positionInspector()
-  details.focus({ preventScroll: true })
+  // During a call its bar has the place of the name.
+  const target = details.checkVisibility() ? details : root.querySelector('.call-go')
+  target?.focus({ preventScroll: true })
   renderHeader()
 }
 export function inspect() {

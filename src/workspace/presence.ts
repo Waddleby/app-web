@@ -7,7 +7,7 @@ import { pending } from './requests'
 import { drafts, phases, store } from './store'
 import { topicName } from './topics'
 
-function activeTurns(): { id: string; state?: string }[] {
+function activeTurns(): { id: string; state?: string; callId?: string }[] {
   const id = store.topic || store.page.chatId
   return [
     ...(!store.topic && store.ws.setupTurn ? [{ id: store.ws.setupTurn, state: 'running' }] : []),
@@ -21,7 +21,7 @@ function activeTurns(): { id: string; state?: string }[] {
   ].filter((v) => v.state === 'running' || v.state === 'queued')
 }
 export function birdState(): Pose {
-  if (store.voice) return store.voice.speaking ? 'speaking' : 'listening'
+  if (store.voice) return store.voice.speaking ? 'speaking' : store.voice.waiting() ? 'working' : 'listening'
   const turns = activeTurns()
   if (turns.some((m) => ['reading', 'preparing', 'writing', 'finishing'].includes(phases.get(m.id) ?? '')))
     return 'working'
@@ -40,8 +40,9 @@ export function showActivity() {
   const state = birdState()
   pose(root, state)
   title.setAttribute('aria-label', (store.topic ? topicName(store.topic) : store.ws.identity.name) + ' · ' + state)
+  // The caller hears an answer from a running call.
   const typing =
-    activeTurns().some((m) => m.state === 'running' && ['writing', 'finishing'].includes(phases.get(m.id) ?? ''))
+    activeTurns().some((m) => !(m.callId && m.callId === store.voice?.id) && m.state === 'running' && ['writing', 'finishing'].includes(phases.get(m.id) ?? ''))
   const current = content.querySelector('.typing')
   if (!typing) {
     current?.remove()
