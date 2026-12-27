@@ -266,7 +266,26 @@ body.in-workspace > :is(main, header) {
   max-width: 140px;
   border-radius: 10px;
 }
-.attachment-tray button {
+.attached-image {
+  position: relative;
+  flex: none;
+}
+.attached-image img {
+  display: block;
+}
+#workspace .attached-image .round {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 5px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.attachment-tray > button {
   max-width: 90%;
   white-space: nowrap;
   overflow: hidden;
@@ -384,6 +403,43 @@ button.task-check {
   max-height: 100px;
   border-radius: 8px;
   cursor: zoom-in;
+}
+.picture-set {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 6px;
+  max-width: min(336px, 100%);
+  margin-top: 6px;
+}
+#workspace .picture-set button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 100px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--hover);
+  font-size: 12px;
+}
+.picture-set span {
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.picture-set img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  object-fit: cover;
+}
+.picture-set img:not([src]) {
+  display: none;
 }
 .large-picture {
   max-height: 58dvh;

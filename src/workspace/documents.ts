@@ -72,7 +72,7 @@ export async function documentView(doc: Pick<Document, 'id'>, rev?: number) {
 function askToRevise(d: Document) {
   const topic = d.topicId === store.page.chatId ? '' : d.topicId
   const next = draft(topic)
-  if (next.text || next.sending || next.quote || next.file) return notice('Finish your existing chat draft first.')
+  if (next.text || next.sending || next.quote || next.files.length) return notice('Finish your existing chat draft first.')
   next.text = 'Update the app ' + JSON.stringify(d.title) + ' (version ' + d.rev + '). Here’s what I’d like to change.\n'
   goto(d.topicId)
   if (store.topic === topic) $('#compose-text').focus()

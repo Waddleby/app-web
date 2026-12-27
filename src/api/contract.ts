@@ -431,6 +431,7 @@ export interface Contract {
   UsageQuery?: UsageQuery
   LabQuery?: LabQuery
   Attachment?: Attachment
+  ImageAttachment?: ImageAttachment
   Send?: Send
   SocketSend?: SocketSend
   PartUpload?: PartUpload
@@ -1150,6 +1151,18 @@ export interface Attachment {
   recognized?: string
 }
 /**
+ * One image after the first. Use a fresh UUID as its id and stage its parts with that id. Keep the id for a retry.
+ */
+export interface ImageAttachment {
+  id: Identifier
+  name: string
+  kind: 'image'
+  size: number
+  digest: string
+  clipped?: boolean
+  recognized?: string
+}
+/**
  * Text must contain non-whitespace and fit in 16,384 UTF-8 bytes. Omit topicId for Main Chat.
  */
 export interface Send {
@@ -1167,6 +1180,10 @@ export interface Send {
   topicId?: Identifier
   body: string
   file?: Attachment
+  /**
+   * With the multipleImages feature, the images after file in the order chosen. Requires an image as file. Not available with voiceRequest.
+   */
+  moreImages?: ImageAttachment[]
 }
 /**
  * Text must contain non-whitespace and fit in 16,384 UTF-8 bytes. Omit topicId for Main Chat.
@@ -1186,6 +1203,10 @@ export interface SocketSend {
   topicId?: Identifier
   body: string
   file?: Attachment
+  /**
+   * With the multipleImages feature, the images after file in the order chosen. Requires an image as file. Not available with voiceRequest.
+   */
+  moreImages?: ImageAttachment[]
   chatId: Identifier
   mode: 'codex'
 }
@@ -3895,6 +3916,10 @@ export interface Message {
   }
   documents?: Document[]
   file?: ChatFile
+  /**
+   * The images after file in the order sent. Each has its own ID for file.get.
+   */
+  moreImages?: ChatFile[]
   forwardedFrom?: MessageAnchor
   fromMainChat?: boolean
   /**

@@ -7,11 +7,12 @@ export type OpenWorkspace = Workspace & Required<Pick<Workspace, 'identity'>>
 export type OpenPage = Page & { today?: DayPlan }
 export interface Draft {
   text: string
-  file?: File
-  url?: string
+  /** Several only if each is an image. The URL shows it in the composer. */
+  files: { file: File; url: string }[]
   quote?: Pick<Message, 'id' | 'body'> & { correction?: string }
   sending?: boolean
-  attempt?: { signature: string; id: string; file?: File }
+  /** `more` holds the IDs of the images after the first. */
+  attempt?: { signature: string; id: string; files: File[]; more: string[] }
 }
 /** A list beside the conversation. */
 export type List = 'today' | 'tasks' | 'artifacts'

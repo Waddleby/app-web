@@ -18,6 +18,6 @@ export function goto(id: string) {
   if ((id === store.page.chatId ? '' : id) === store.topic && field && field.value !== draft().text) composer()
 }
 export function draft(id = store.topic): Draft {
-  if (!drafts.has(id)) drafts.set(id, { text: '' })
+  if (!drafts.has(id)) drafts.set(id, { text: '', files: [] })
   return drafts.get(id)!
 }
