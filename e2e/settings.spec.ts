@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
+import { chatId, codeAccounts, codeSettings, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -294,6 +294,71 @@ test('an account shows its area beside its permissions', async ({ page, server, 
   await page.getByLabel('Area').selectOption('Automatic')
   await page.locator('#editor').getByRole('button', { name: 'Save' }).click()
   await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([{ command: { attention: { mode: 'auto_account', account: 'home.weather' } } }])
+})
+
+test('a new area is named where it is chosen', async ({ page, server, open }) => {
+  server.replies.set('GET /v1/settings', linkedSettings)
+  server.replies.set('GET /v1/settings/gateway', linkedAccounts)
+  await open('#settings/links')
+  const editor = page.locator('#editor')
+  await page.getByRole('button', { name: /Garden.*Automatic/ }).click()
+  await expect(editor.getByText('Repositories')).toBeHidden()
+  await editor.getByRole('combobox').selectOption('New area…')
+  const name = editor.getByLabel('Name of the new area')
+  await expect(name).toBeFocused()
+  await name.fill('Garden & Club')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor.getByRole('alert')).toHaveText(/Use letters, numbers/)
+  await name.fill(' Garden  Club ')
+  await name.press('Enter')
+  await expect(editor).toBeHidden()
+  // A known name in other words picks the same area. Leaving the choice drops the field.
+  await page.getByRole('button', { name: /Garden.*Automatic/ }).click()
+  await editor.getByRole('combobox').selectOption('New area…')
+  await name.fill('Open Source')
+  await name.press('Enter')
+  await expect(editor).toBeHidden()
+  await page.getByRole('button', { name: /Garden.*Automatic/ }).click()
+  await editor.getByRole('combobox').selectOption('New area…')
+  await editor.getByRole('combobox').selectOption('No area')
+  await expect(name).toHaveCount(0)
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor).toBeHidden()
+  expect(server.sent('POST /v1/settings').map((c) => c.command.attention)).toEqual(
+    ['garden club', 'open_source', ''].map((area) => ({ mode: 'account', account: 'garden.gmail', area })))
+})
+
+test('repositories get their own area @phone', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', codeSettings)
+  server.replies.set('GET /v1/settings/gateway', codeAccounts)
+  await open('#settings/links')
+  await page.getByRole('button', { name: /Kim.*Work · Set by you · 2 repositories/ }).click()
+  const editor = page.locator('#editor'), names = editor.getByLabel('Repository', { exact: true }), areas = editor.getByLabel('Area of the repository')
+  await expect(names).toHaveCount(2)
+  await expect(areas.first()).toHaveValue('open_source')
+  await look('repository-areas')
+
+  const save = editor.getByRole('button', { name: 'Save' })
+  await editor.getByRole('button', { name: 'Remove repository' }).last().click()
+  await editor.getByRole('button', { name: 'Add repository' }).click()
+  await expect(names.last()).toBeFocused()
+  await names.last().fill('ferry')
+  await save.click()
+  await expect(editor.getByRole('alert')).toHaveText(/owner\/repository/)
+  await names.last().fill('kim/Ferry-Times')
+  await save.click()
+  await expect(editor.getByRole('alert')).toHaveText(/listed twice/)
+  await names.last().fill('https://github.com/Lake-Club/Site.git')
+  await areas.last().selectOption('New area…')
+  await editor.getByLabel('Name of the new area').fill('Club')
+  // An empty line is no repository.
+  await editor.getByRole('button', { name: 'Add repository' }).click()
+  await save.click()
+  await expect(editor).toBeHidden()
+  expect(server.sent('POST /v1/settings').map((c) => c.command.attention)).toEqual([{
+    mode: 'account', account: 'github_0123456789abcdef', area: 'work',
+    repositories: [{ name: 'kim/ferry-times', area: 'open_source' }, { name: 'lake-club/site', area: 'club' }],
+  }])
 })
 
 test('a journey is watched only after it is chosen', async ({ page, server, open, look }) => {

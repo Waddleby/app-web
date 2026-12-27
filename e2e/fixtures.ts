@@ -216,6 +216,14 @@ const linkedAccount = (accountId: string, name: string, service: string) => ({ .
 export const linkedAccounts = {
   accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')], reviews: [],
 }
+/** A GitHub account whose repositories belong to several areas. */
+export const codeSettings = {
+  ...linkedSettings, linked: { ...linkedSettings.linked, accounts: [{
+    id: 'github_0123456789abcdef', area: 'work', origin: 'owner',
+    repositories: [{ name: 'kim/ferry-times', area: 'open_source' }, { name: 'lake-club/*', area: 'personal' }],
+  }] },
+}
+export const codeAccounts = { accounts: [linkedAccount('github_0123456789abcdef', 'Kim', 'github')], reviews: [] }
 /** An SBB profile and two mailboxes. Only Studio may be read. */
 export const ticketSettings = {
   ...settings, groups: {
@@ -276,7 +284,7 @@ export const codeReply = { ...history, messages: [{ ...history.messages[1]!, bod
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
   ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]
