@@ -1,4 +1,4 @@
-import { approval, chatId, codeReply, codingItem, gatewaySettings, history, id, questionReply, railTopic, routeReply, threadReply, weatherReply, workPage } from './fixtures'
+import { approval, browserReply, browserWork, chatId, codeReply, codingItem, gatewaySettings, history, id, journeysReply, offersReply, optionsReply, picturesReply, placesReply, questionReply, railTopic, routeReply, sourcesReply, threadReply, weatherReply, workPage } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -326,8 +326,108 @@ test('a route is shown as a card and opens in Apple Maps @phone', async ({ page,
   await open()
   const card = page.getByRole('region', { name: 'Route to Lake Hotel' })
   await expect(card.getByText('21 min', { exact: true })).toBeVisible()
-  await expect(card.getByText('1.6 km · Walking')).toBeVisible()
+  await expect(card.getByText('1.6 km on foot')).toBeVisible()
   await expect(card.getByRole('link', { name: 'Open in Apple Maps' })).toHaveAttribute('href', 'https://maps.apple.com/directions?source=47.05%2C8.3&destination=47.056%2C8.318&mode=walking')
   await expect(card.locator('iframe')).toHaveCount(0)
   await look('route')
+})
+
+test('the next train that runs is the large one, and another can take its place @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', journeysReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Lucerne to Bern' }), lead = card.locator('.trip')
+  // It is 11:00. The 10:30 has left.
+  await expect(lead.locator('time').first()).toHaveText('11:10')
+  await expect(lead.getByText('4 min late, planned 11:06 to 12:12')).toBeVisible()
+  await look('trains')
+  const cancelled = card.getByRole('button', { name: /11:30/ })
+  await cancelled.click()
+  await expect(cancelled).toHaveAttribute('aria-pressed', 'true')
+  await expect(lead.getByText('Cancelled')).toBeVisible()
+  await expect(lead.getByText('Platform 5')).toBeVisible()
+})
+
+test('offers show what to pay and never guess the delivery @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', offersReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Lumen A5, 55 inches' })
+  const best = card.getByRole('link', { name: /Fernblick/ })
+  await expect(best).toHaveAttribute('href', 'https://www.fernblick.example/lumen-a5-55')
+  await expect(best).toHaveAttribute('rel', /noreferrer/)
+  await expect(best.getByText('fernblick.example', { exact: true })).toBeVisible()
+  await expect(card.getByText('includes CHF 29 delivery')).toBeVisible()
+  await look('offers')
+  const unknown = structuredClone(offersReply) as any
+  unknown.messages[1].panel.results.items = [{ name: 'Fernblick', link: 'https://fernblick.example/a', currency: 'CHF', price: '649.90' }, { name: 'Copied', link: 'javascript:alert(1)' }]
+  unknown.messages[1].rev = 2
+  server.replies.set('chat.history', unknown)
+  await server.changed()
+  await expect(card.getByText('CHF 649.90')).toBeVisible()
+  await expect(card.getByText('delivery unknown')).toBeVisible()
+  await expect(card.getByText('Copied')).toHaveCount(0)
+})
+
+test('results, sources and places keep their links @phone', async ({ page, server, open }) => {
+  server.replies.set('chat.history', optionsReply)
+  await open()
+  const dinner = page.getByRole('region', { name: 'Dinner by the lake' })
+  await expect(dinner.getByRole('link')).toHaveCount(3)
+  await expect(dinner.getByRole('link', { name: /Trattoria Lago/ })).toContainText('Pip’s pick')
+  server.replies.set('chat.history', sourcesReply)
+  await server.changed()
+  await expect(page.getByRole('region', { name: 'Sources' }).getByRole('link', { name: /Bridges of Lucerne/ })).toHaveAttribute('href', 'https://www.bridges.example/lucerne')
+  server.replies.set('GET /v1/settings/map', Error('unavailable'))
+  server.replies.set('chat.history', placesReply)
+  await server.changed()
+  const places = page.getByRole('region', { name: 'Swimming spots' })
+  await expect(places.getByRole('link', { name: 'Directions to Lido' })).toHaveAttribute('href', 'https://maps.apple.com/directions?destination=47.0525%2C8.3372')
+  await expect(places.locator('.map')).toBeHidden()
+})
+
+test('a picture comes from the server and can be enlarged @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', picturesReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Lumen A5' })
+  await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
+  await look('pictures')
+  await card.getByRole('button', { name: 'Picture 2 of 2, The product page' }).click()
+  await expect(card.getByRole('link', { name: 'bildhaus.example' })).toBeVisible()
+  await card.getByRole('button', { name: 'Enlarge The product page' }).click()
+  await expect(page.getByRole('link', { name: 'Open bildhaus.example' })).toBeVisible()
+  expect(server.sent('file.get').every((part) => part.thumbnail === true)).toBe(true)
+})
+
+test('browser work says when it needs the owner @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', browserReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Reserve a table at Trattoria Lago' })
+  await expect(card.getByText('Needs you')).toBeVisible()
+  await expect(card.getByRole('img', { name: 'The page as Pip sees it' })).toHaveAttribute('src', /^blob:/)
+  await look('browser')
+  await card.getByRole('button', { name: 'Enlarge the page as Pip sees it' }).click()
+  await expect(page.getByRole('link', { name: 'Open lago.example' })).toBeVisible()
+  const done = structuredClone(browserReply) as any
+  done.messages[1].panel = browserWork('done', 'Reserved for Friday at 19:00.')
+  done.messages[1].rev = 2
+  server.replies.set('chat.history', done)
+  await server.changed()
+  await expect(card.getByText('Done', { exact: true })).toBeVisible()
+})
+
+test('trains that have left say so, and a failed picture can be tried again @phone', async ({ page, server, open }) => {
+  await page.clock.setFixedTime(new Date('2031-05-03T14:00:00Z'))
+  server.replies.set('chat.history', journeysReply)
+  await open()
+  const trains = page.getByRole('region', { name: 'Lucerne to Bern' })
+  await expect(trains.getByText('These trains have left.')).toBeVisible()
+  await expect(trains.getByText('Left', { exact: true })).toHaveCount(3)
+  server.replies.set('file.get', Error('unavailable'))
+  server.replies.set('chat.history', picturesReply)
+  await server.changed()
+  const card = page.getByRole('region', { name: 'Lumen A5' })
+  await expect(card.getByText('Picture unavailable')).toBeVisible()
+  await expect(card.getByRole('link', { name: 'lumen.example' })).toBeVisible()
+  server.replies.delete('file.get')
+  await card.getByRole('button', { name: 'Try again' }).click()
+  await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
 })

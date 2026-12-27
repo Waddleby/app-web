@@ -5,7 +5,8 @@ import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
-import { routeCard, weatherCard } from './cards'
+import { journeysCard, placesCard, routeCard, weatherCard } from './cards'
+import { browserCard, picturesCard, resultsCard } from './found'
 import { codeCard } from './code'
 import { composer } from './composer'
 import { documentView } from './documents'
@@ -106,6 +107,11 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   if (m.panel?.weather) box.append(weatherCard(m.panel.weather))
   else if (m.panel?.route) box.append(routeCard(m.panel.route))
   else if (m.panel?.thread) box.append(threadCard(m.panel.thread))
+  else if (m.panel?.journeys) box.append(journeysCard(m.panel.journeys))
+  else if (m.panel?.results) box.append(resultsCard(m.panel.title, m.panel.results))
+  else if (m.panel?.pictures) box.append(picturesCard(m.panel.title, m.panel.pictures))
+  else if (m.panel?.browser) box.append(browserCard(m.panel.title, m.panel.browser))
+  else if (m.panel?.kind === 'map') box.append(placesCard(m.panel.title, m.panel.rows))
   else if (m.panel) {
     const table = div('inline-panel')
     table.append(el('strong', '', m.panel.title))

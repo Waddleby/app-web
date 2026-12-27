@@ -1,0 +1,203 @@
+/* Answers Pip shows instead of only telling them. Each card has one thing to see first: a temperature, a time, a price
+   or a picture. Everything else is set at reading size around it. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: min(420px, 100%);
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+
+  small { font-size: 14px; color: var(--muted); }
+  a.credit, small.credit { justify-self: start; font-size: 13px; color: var(--muted); }
+  a.credit:hover, .host:hover { text-decoration: underline; }
+  a.open, .controls button {
+    justify-self: start;
+    display: inline-grid;
+    place-items: center;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 20px;
+    background: var(--pale);
+    color: var(--pine);
+    font-size: 15px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  a.open:hover, .controls button:hover { background: var(--hover); }
+  .warning { margin: 0; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--ink); font-weight: 600; }
+  .late { color: light-dark(#a04a00, var(--orange)); font-weight: 650; }
+  .bad { color: var(--danger); font-weight: 650; }
+  .host { color: var(--blue); font-size: 14px; overflow-wrap: anywhere; }
+}
+/* Only a default, so a button or a link in a card keeps its own color. */
+:where(.card a) { color: inherit; text-decoration: none; }
+.card-head { display: flex; align-items: center; gap: 12px; }
+.card-head > div { display: grid; gap: 1px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card-head strong, .card-title strong { font-size: 19px; line-height: 1.25; }
+.card-head span { color: var(--muted); }
+.card .figure { font: 650 34px/1.05 var(--condensed); }
+.card-title { display: grid; gap: 1px; font-size: 19px; line-height: 1.25; }
+.card-title span { color: var(--muted); font-size: 15px; }
+
+.login-code { grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+.login-code strong { font: 600 32px/1.1 var(--condensed); letter-spacing: .08em; overflow-wrap: anywhere; user-select: all; }
+.login-code small { grid-column: 1 / -1; }
+
+/* The sky as it is. Its colors are fixed, because white words have to stay readable on them in both modes. */
+.card.weather {
+  --top: #1c5599; --low: #35659e;
+  border: 0;
+  color: white;
+  background: linear-gradient(var(--top), var(--low));
+  &.grey { --top: #3d4e63; --low: #50657c; }
+  &.wet { --top: #2b3d56; --low: #45607e; }
+  &.storm { --top: #26283f; --low: #4a4b6d; }
+  &.night { --top: #0b1433; --low: #293a70; }
+  &.dark { --top: #171e2d; --low: #333f57; }
+
+  .card-head span, small, .low { color: #ffffffe0; }
+  a.credit { color: white; }
+  .card-head > svg { width: 54px; height: 54px; }
+  .degrees { color: white; font: 500 62px/0.9 var(--condensed); letter-spacing: -.02em; }
+  .warning { background: #0003; color: white; }
+  a.warning::before, p.warning::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; background: var(--orange); }
+  .hours { display: flex; gap: 2px; overflow-x: auto; margin-inline: -16px; padding: 13px 12px 11px; border-block: 1px solid #fff3; scrollbar-width: none; }
+  .hours.more { mask: linear-gradient(90deg, #000 88%, #0000); }
+  .hours.more:dir(rtl) { mask: linear-gradient(270deg, #000 88%, #0000); }
+  .hours:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+  .hours div { display: grid; justify-items: center; gap: 5px; flex: 0 0 46px; }
+  .hours span { font-size: 18px; font-weight: 600; }
+  .rain { min-height: 1.45em; font-size: 13px; font-weight: 650; color: #cdeaff; }
+  .days { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+  .days li { display: grid; grid-template-columns: 42px 26px 38px 34px 1fr 34px; align-items: center; gap: 8px; }
+  .days li > :last-child, .low { text-align: end; }
+  .range { position: relative; height: 5px; border-radius: 3px; background: #0003; }
+  .range i { display: block; height: 100%; min-width: 5px; border-radius: 3px; background: linear-gradient(90deg, #8fd0ff, #ffd36b); }
+  .range b { position: absolute; top: 50%; width: 9px; height: 9px; margin-block-start: -4.5px; margin-inline-start: -4.5px; border-radius: 50%; background: white; box-shadow: 0 0 0 2px var(--low); }
+}
+.card .sky { width: 26px; height: 26px; overflow: visible; }
+.card .sky path { stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; fill: none; stroke: white; }
+.card .sky .cloud { fill: white; stroke: none; }
+.card .sky :is(.sun, .peek) { fill: #ffd23f; stroke: #ffd23f; }
+.card .sky :is(.moon, .crescent) { fill: #f4e7b0; stroke: none; }
+.card .sky .drops { stroke: #8fd0ff; stroke-width: 2; }
+.card .sky .flakes { stroke-width: 2.6; }
+.card .sky .bolt { stroke: #ffd23f; stroke-width: 2; }
+
+.card .map { position: relative; height: 210px; margin: -16px -16px 0; background: var(--fill); }
+.card .map > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.card .map .waiting { visibility: hidden; }
+/* Without Apple's map: the shape of the way, with a name at each end. */
+.card .map.drawn { display: grid; height: auto; padding: 12px 16px 10px; }
+.card .map.drawn > * { position: static; height: auto; }
+.card .map.drawn > .waiting { position: absolute; height: 100%; }
+.card .map polyline { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.card .map circle { fill: var(--fill); stroke: var(--blue); stroke-width: 4; }
+.card .map circle.end { fill: var(--blue); }
+.card .ends { display: flex; justify-content: space-between; gap: 20px; font-size: 14px; font-weight: 650; }
+.card .ends > :last-child { text-align: end; }
+.card .map.empty:not(:has(iframe)) { display: none; }
+.card .found { display: grid; margin: 0 0 -6px; padding: 0; list-style: none; counter-reset: place; }
+/* Numbers belong to pins. Without a map they would look like a ranking. */
+.card.places .map.empty:not(:has(iframe:not(.waiting))) ~ .found li { grid-template-columns: minmax(0, 1fr) auto; }
+.card.places .map.empty:not(:has(iframe:not(.waiting))) ~ .found li::before { display: none; }
+.card .found li { counter-increment: place; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; }
+.card .found li + li { border-top: 1px solid var(--line); }
+.card .found li::before { content: counter(place); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pine); color: var(--panel); font-size: 14px; font-weight: 700; }
+.card .found div { display: grid; }
+
+.card.timetable {
+  .trip { display: grid; grid-template-columns: auto minmax(70px, 1fr) auto; align-items: center; gap: 8px 14px; }
+  .trip time { font: 650 40px/1 var(--condensed); }
+  .trip time small { display: block; font: 430 13px/1.2 'Sofia Sans', sans-serif; text-align: end; }
+  .way { display: grid; justify-items: center; gap: 5px; font-size: 14px; color: var(--muted); }
+  /* A dot at each end and one for every change between. */
+  .stops { position: relative; display: flex; justify-content: space-evenly; align-items: center; width: 100%; height: 9px; }
+  .stops::before { content: ''; position: absolute; inset: 3.5px 0; background: var(--pine); }
+  .stops::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle 4.5px at 4.5px 50%, var(--pine) 96%, #0000), radial-gradient(circle 4.5px at calc(100% - 4.5px) 50%, var(--pine) 96%, #0000); }
+  .stops i { z-index: 1; width: 9px; height: 9px; border: 2px solid var(--pine); border-radius: 50%; background: var(--panel); }
+  .trip-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px 16px; }
+  .trip-facts .line { font-weight: 650; }
+  .trip .warning { grid-column: 1 / -1; }
+  .trips { display: grid; margin-inline: -8px; }
+  .trips:empty { display: none; }
+  .trips button { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: start; font-size: 15px; font-weight: 430; }
+  .trips .length { flex: 1 1 auto; color: var(--muted); }
+  .trips .gone { color: var(--muted); }
+  .trips button:hover { background: var(--fill); }
+  .trips button[aria-pressed='true'] { background: var(--pale); }
+  .cancelled time, button.cancelled :is(b, span:nth-child(2)) { font-variant-numeric: tabular-nums; text-decoration: line-through; color: var(--muted); }
+}
+
+.card.results {
+  .results-head { display: flex; align-items: center; gap: 14px; }
+  .results-head > div { display: grid; min-width: 0; }
+  .results-head strong { font-size: 19px; line-height: 1.25; }
+  /* Product photos come on white. The tile keeps them from floating in dark mode. */
+  .results-head > :is(img, .missing) { width: 96px; height: 72px; border-radius: 12px; object-fit: contain; background: white; }
+  @media (prefers-color-scheme: dark) { .results-head > img { filter: brightness(.88); } }
+  ul { display: grid; margin: 0 -16px -16px; padding: 0; list-style: none; }
+  li { border-top: 1px solid var(--line); }
+  li > a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 60px; padding: 12px 16px; }
+  li > a:hover { background: var(--fill); }
+  li > a:focus-visible { outline-offset: -3px !important; }
+  /* A five-digit price leaves no room for the shop, so it moves below. */
+  li > a > div:not(.price) { display: grid; flex: 1 1 140px; min-width: 0; gap: 1px; }
+  li > a > div > span { color: var(--muted); font-size: 15px; line-height: 1.35; }
+  li > a > img { width: 68px; height: 68px; border-radius: 12px; object-fit: cover; }
+  .results-head > div { flex: 1; }
+  em.pick { color: var(--blue); }
+  em { color: var(--green); font-style: normal; font-size: 14px; font-weight: 650; }
+  .price { display: grid; margin-inline-start: auto; justify-items: end; text-align: end; }
+  .price b { font-size: 18px; font-weight: 650; white-space: nowrap; }
+  .best { background: color-mix(in srgb, var(--green) 12%, transparent); }
+  .best .price b { font: 650 30px/1.05 var(--condensed); }
+  &.sources { gap: 11px; padding-top: 12px; }
+  &.sources .results-head > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+  &.sources .results-head strong { font-size: 16px; }
+  &.sources li > a { min-height: 44px; padding-block: 9px; }
+}
+
+.card.pictures {
+  .frame { margin: -16px -16px 0; background: var(--fill); }
+  .lead { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: var(--fill); cursor: zoom-in; }
+  .lead img { display: block; width: 100%; height: auto; min-height: 180px; max-height: 340px; object-fit: cover; }
+  .lead:focus-visible { outline-offset: -3px !important; }
+  .caption { display: grid; justify-items: start; }
+  .caption strong { font-size: 17px; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .strip:empty { display: none; }
+  .strip button { padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--fill); aspect-ratio: 4 / 3; }
+  .strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .strip button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue); }
+  .strip button:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
+}
+.card .missing { display: grid; place-content: center; justify-items: center; gap: 10px; min-height: 180px; padding: 16px; color: var(--muted); font-size: 14px; text-align: center; }
+
+.card.browser {
+  .progress { display: grid; gap: 2px; justify-items: start; }
+  .progress strong { font-size: 19px; line-height: 1.25; }
+  .progress > span:not(.state) { color: var(--muted); }
+  .state { margin-bottom: 3px; font-size: 14px; font-weight: 650; color: var(--muted); }
+  &.is-working .state { color: var(--blue); }
+  &.is-waiting .state { padding: 2px 10px; border-radius: 12px; background: var(--yellow); color: var(--on-yellow); }
+  &.is-done .state { color: var(--green); }
+  &.is-failed .state { color: var(--danger); }
+  /* The page is what Pip sees, not something to press. A frame keeps its buttons apart from ours. */
+  .view { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--fill); }
+  .view button { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
+  .address time { margin-inline-start: auto; }
+  .address { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .address svg { width: 12px; height: 12px; }
+  .view img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
+  .controls { display: flex; gap: 8px; }
+}
+@media (max-width: 360px) {
+  .card.weather .days li { grid-template-columns: 38px 24px 34px 30px 1fr 30px; gap: 5px; }
+}
