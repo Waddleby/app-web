@@ -8,7 +8,7 @@ test('a side question stays out of the conversation until it is kept @phone', as
   await input.press('Enter')
   const panel = page.getByRole('complementary', { name: 'Side question' })
   await expect(panel.getByText('Platform 7, as before.')).toBeVisible()
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveText('')
   await look('side-question')
   const url = server.calls.find((c) => /^POST .*\/side\//.test(c.via))!.via
   expect(server.sent(url)).toEqual([{ id: expect.any(String), body: 'which platform was it?' }])
@@ -35,7 +35,7 @@ test('a side question leaves the buttons of an open item free', async ({ page, o
   expect(side.x + side.width).toBeLessThan(stage.x)
   await page.getByLabel('Message Pip').fill('Both at once')
   await page.locator('.stage').getByLabel('Close without deciding').click()
-  await expect(page.getByLabel('Message Pip')).toHaveValue('Both at once')
+  await expect(page.getByLabel('Message Pip')).toHaveText('Both at once')
 })
 
 test('a side question belongs to its topic and can be retried', async ({ page, server, open }) => {

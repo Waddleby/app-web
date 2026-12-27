@@ -36,8 +36,11 @@ export function chatComposer(el: typeof create, form: HTMLFormElement, placehold
       form.requestSubmit()
     }
   }
+  return { input, send: sendButton(el, send) }
+}
+export function sendButton(el: typeof create, send = el('button')) {
   send.className = 'send-chat'
   send.replaceChildren(icon('send'))
   send.setAttribute('aria-label', 'Send message')
-  return { input, send }
+  return send
 }
