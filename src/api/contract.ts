@@ -1154,7 +1154,7 @@ export interface Attachment {
  */
 export interface Send {
   /**
-   * Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file.
+   * Run delegated speech with the reasoning profile for calls and normal owner permissions. With the videoCalls feature it can carry one image file.
    */
   voiceRequest?: boolean
   /**
@@ -1173,7 +1173,7 @@ export interface Send {
  */
 export interface SocketSend {
   /**
-   * Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file.
+   * Run delegated speech with the reasoning profile for calls and normal owner permissions. With the videoCalls feature it can carry one image file.
    */
   voiceRequest?: boolean
   /**
@@ -1270,6 +1270,10 @@ export interface VoicePreview {
 export interface VoiceOffer {
   chatId: Identifier
   topicId?: Identifier
+  /**
+   * With the managedCalls feature, the ID of the later call record. It asks the server to take part in the call.
+   */
+  callId?: string
   sdp: string
   pace: 'normal' | 'slow' | 'quick'
   voice: string
@@ -5106,6 +5110,10 @@ export interface VoiceClip {
   audio: string
 }
 export interface VoiceAnswer {
+  /**
+   * The server passes requests on and returns results. The client must not.
+   */
+  managed?: true
   greeting?: string
   sdp: string
 }
