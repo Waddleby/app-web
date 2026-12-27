@@ -53,7 +53,7 @@ export function editTiming(area, rule = { mode: 'personal' }) {
   editor.append(help)
   mode.onchange = () => {
     help.textContent = {
-      work: 'Outside work hours, only critical alerts come through.',
+      work: 'Routine updates wait for work hours. Important ones come right away.',
       work_briefs:
         'Routine updates come when work starts and at lunch. Important ones come right away.',
       personal:
