@@ -1,4 +1,4 @@
-import { history, railTopic } from './fixtures'
+import { railTopic } from './fixtures'
 import { expect, test } from './server'
 
 test('a side question stays out of the conversation until it is kept @phone', async ({ page, server, open, look }) => {
@@ -52,14 +52,4 @@ test('a side question belongs to its topic and can be retried', async ({ page, s
   await expect(panel.getByText('Yes, it is direct.')).toBeVisible()
   const url = server.calls.find((c) => /^POST .*\/side\//.test(c.via))!.via
   expect(server.sent(url).map((b) => b.topicId)).toEqual([railTopic, railTopic])
-})
-
-test('/btw is never sent as a message to a server without side questions', async ({ page, server, open }) => {
-  server.replies.set('chat.history', { ...history, capabilities: { ...history.capabilities, features: [] } })
-  await open()
-  await page.getByLabel('Message Pip').fill('/btw which platform was it?')
-  await page.getByLabel('Message Pip').press('Enter')
-  await expect(page.locator('#notice')).toHaveText('Side questions need a newer server.')
-  await expect(page.getByLabel('Message Pip')).toHaveValue('/btw which platform was it?')
-  expect(server.sent('chat.send')).toEqual([])
 })

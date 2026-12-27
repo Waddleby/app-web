@@ -7,7 +7,7 @@ import { uuid } from '../ui/format'
 import { icon } from '../ui/icons'
 import { foot, phone, root, scroller } from './layout'
 import { act, div, symbol } from './parts'
-import { askAside, sideQuestion, sideSupported } from './side'
+import { askAside, sideQuestion } from './side'
 import { drafts, store } from './store'
 import { draw, reload, work } from './sync'
 import { draft } from './topics'
@@ -94,7 +94,7 @@ export function composer() {
   form.append(
     pick,
     symbol('plus', 'Attach a file', () => pick.click()),
-    ...(sideSupported() ? [symbol('aside', 'Ask on the side', () => askAside())] : []),
+    symbol('aside', 'Ask on the side', () => askAside()),
     box,
   )
   foot.append(tray, form)
@@ -103,7 +103,6 @@ export function composer() {
     if (send.disabled || d.sending) return
     const aside = sideQuestion(d.text)
     if (aside !== null) {
-      if (!sideSupported()) return notice('Side questions need a newer server.')
       if (d.file || d.quote) return notice('Side questions can’t include files or quotes.')
       drafts.delete(key)
       composer()
