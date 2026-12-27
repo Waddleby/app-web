@@ -646,6 +646,10 @@ export interface Contract {
   Forecast?: Forecast
   RoutePoint?: RoutePoint
   Route?: Route
+  Journeys?: Journeys
+  WebResults?: WebResults
+  WebPictures?: WebPictures
+  BrowserWork?: BrowserWork
   MapAccess?: MapAccess
   Panel?: Panel
   CallReceipt?: CallReceipt
@@ -3955,6 +3959,10 @@ export interface Panel {
   }[]
   weather?: Forecast
   route?: Route
+  journeys?: Journeys
+  results?: WebResults
+  pictures?: WebPictures
+  browser?: BrowserWork
   thread?: CodingThread
 }
 /**
@@ -4015,14 +4023,80 @@ export interface RoutePoint {
   latitude: number
   longitude: number
 }
-export interface BriefLink {
-  id: string
-  kind: string
+/**
+ * The next connections between two stops, filled from the timetable.
+ */
+export interface Journeys {
+  from: string
+  to: string
+  /**
+   * Show all times in this zone.
+   */
+  zone: string
+  /**
+   * The timetable to credit.
+   */
+  provider: string
+  trips: {
+    departure: string
+    arrival: string
+    /**
+     * The arrival with current delays.
+     */
+    expected?: string
+    platform?: string
+    /**
+     * The stop where the first ride starts, if there is a way to walk first.
+     */
+    board?: string
+    boardAt?: string
+    /**
+     * The trains in order, separated by an arrow.
+     */
+    line?: string
+    transfers: number
+    delayMinutes?: number
+    cancelled?: boolean
+    warning?: string
+  }[]
 }
-export interface MessageAnchor {
-  id: string
-  request?: boolean
-  seq: number
+/**
+ * Pages found for one question, in the order to show them. The server sorts offers by total. Show the host of each link.
+ */
+export interface WebResults {
+  /**
+   * offers, options or sources. Show an unknown one as options.
+   */
+  style: string
+  checked: string
+  picture?: ChatFile
+  items: {
+    name: string
+    detail?: string
+    link: string
+    picture?: ChatFile
+    currency?: string
+    /**
+     * Decimal price of the item alone.
+     */
+    price?: string
+    /**
+     * Decimal delivery cost, 0 when free. Missing means unknown, never free.
+     */
+    delivery?: string
+    /**
+     * Price and delivery. Only present if both are known.
+     */
+    total?: string
+    /**
+     * Only set if every offer has a total.
+     */
+    cheapest?: boolean
+    /**
+     * The one the assistant recommends in its reply. At most one.
+     */
+    pick?: boolean
+  }[]
 }
 export interface ChatFile {
   thumbnailSize?: number
@@ -4036,6 +4110,39 @@ export interface ChatFile {
   size: number
   taskId?: string
   topicId: string
+}
+/**
+ * Pictures from the web. The server keeps a copy, so a client never contacts the website to show one.
+ */
+export interface WebPictures {
+  items: {
+    file: ChatFile
+    caption?: string
+    link: string
+  }[]
+}
+/**
+ * What the assistant is doing in its own browser. An action that needs the owner is a separate request with its exact content.
+ */
+export interface BrowserWork {
+  id: Identifier
+  /**
+   * working, waiting, done, stopped or failed. Show an unknown one without actions.
+   */
+  state: string
+  step: string
+  link?: string
+  picture?: ChatFile
+  updated: string
+}
+export interface BriefLink {
+  id: string
+  kind: string
+}
+export interface MessageAnchor {
+  id: string
+  request?: boolean
+  seq: number
 }
 export interface RecordLink {
   id: string
