@@ -167,10 +167,10 @@ export const loginSettings = {
         fields: [
           { key: 'acknowledge', type: 'toggle', required: true, label: 'I understand the risk to my Discord account' },
           { key: 'name', type: 'text', required: true, label: 'Account label', placeholder: 'Work or personal' },
-          { key: 'events', type: 'toggle', defaultOn: true, label: 'Follow Discord notifications', hint: 'Pip gets direct and server messages that match your Discord notification settings. It skips muted conversations.' },
+          { key: 'events', type: 'toggle', defaultOn: true, label: 'Follow Discord notifications', hint: 'Pip gets direct and server messages that match your Discord notification settings and skips muted conversations.' },
           { key: 'channels', type: 'list', advanced: true, label: 'Only follow these conversations', placeholder: 'Channel links or DM IDs', hint: 'Separate entries with commas, or leave blank for no limit. To include a thread, add its own link.' },
-          { key: 'sendTo', type: 'list', advanced: true, label: 'Where Pip can propose messages', placeholder: 'Channel links or DM IDs', hint: 'You approve every message before it is sent. Leave blank to block sending. If you listed conversations above, use only those.' },
-          { key: 'publish', type: 'toggle', advanced: true, label: 'Let Pip see which conversations you listed', hint: 'Pip gets their channel IDs when it asks, but no message history.' },
+          { key: 'sendTo', type: 'list', advanced: true, label: 'Where Pip can propose messages', placeholder: 'Channel links or DM IDs', hint: 'Pip asks for your approval before sending a message. Leave blank to block sending. If you listed conversations above, choose from those.' },
+          { key: 'publish', type: 'toggle', advanced: true, label: 'Let Pip see which conversations you listed', hint: 'Pip can look up their channel IDs, without message history.' },
         ],
       },
     },
