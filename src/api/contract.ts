@@ -28,6 +28,7 @@ export interface Routes {
   'POST /v1/settings/journeys': { body: TravelRequest; result: TravelPage }
   'GET /v1/settings/map': { body: undefined; result: MapAccess }
   'POST /v1/settings/review': { body: ReviewAction; result: ReviewResponse }
+  'POST /v1/settings/coding': { body: CodingEdit; result: CodingProjects }
   'POST /v1/settings/home': { body: HomeEdit; result: HomeDevices }
   'POST /v1/settings/people': { body: PeopleEdit; result: PeopleReview }
   'POST /v1/settings/meet': { body: MeetQuery; result: MeetResult }
@@ -389,6 +390,7 @@ export interface Contract {
   ReviewAction?: ReviewAction
   ReviewBatch?: ReviewBatch
   SingleReview?: SingleReview
+  CodingEdit?: CodingEdit
   HomeEdit?: HomeEdit
   PeopleEdit?: PeopleEdit
   MeetQuery?: MeetQuery
@@ -575,6 +577,9 @@ export interface Contract {
   GatewayReview?: GatewayReview
   GatewayTool?: GatewayTool
   HomeSelection?: HomeSelection
+  CodingProjects?: CodingProjects
+  CodingThread?: CodingThread
+  CodingQuestion?: CodingQuestion
   HomeDevices?: HomeDevices
   PeopleReview?: PeopleReview
   GatewayAccount?: GatewayAccount
@@ -823,6 +828,12 @@ export interface ReviewBatch {
     action: 'approve' | 'deny'
     text?: string
   }[]
+}
+export interface CodingEdit {
+  action: 'list' | 'save'
+  id: string
+  rev?: string
+  projects?: string[]
 }
 export interface HomeEdit {
   action: 'list' | 'save'
@@ -2754,6 +2765,59 @@ export interface GatewayTool {
   fingerprint: string
   schema: null
 }
+export interface CodingProjects {
+  rev: string
+  /**
+   * IDs of the projects Pip may see.
+   */
+  projects: string[]
+  choices?: {
+    id: string
+    title: string
+  }[]
+  /**
+   * T3 Code ends the sign-in then. It cannot be renewed, only repeated.
+   */
+  expires?: string
+}
+/**
+ * Filled from T3 Code. Build links from environment and id, each percent-encoded: t3code://threads/{environment}/{id} for the desktop app, https://app.t3.codes/{environment}/{id} for the web app, and https://app.t3.codes/threads/{environment}/{id} to let the device choose. Show an unknown state as its title without a status.
+ */
+export interface CodingThread {
+  account: string
+  environment: string
+  id: string
+  title: string
+  project: string
+  /**
+   * working, question, approval, finished, failed, stopped, idle or unreachable
+   */
+  state: string
+  model?: string
+  /**
+   * The agent’s latest words. Plain text.
+   */
+  said?: string
+  since?: string
+  until?: string
+  pullRequest?: {
+    number: number
+    state?: string
+    url: string
+  }
+}
+/**
+ * A coding agent’s own words. Plain text, never markup.
+ */
+export interface CodingQuestion {
+  header?: string
+  prompt: string
+  many?: boolean
+  options?: {
+    label: string
+    detail?: string
+  }[]
+}
 export interface HomeDevices {
   rev: string
   devices: HomeSelection
@@ -2805,6 +2869,14 @@ export interface GatewayAccount {
    * Home Assistant devices the owner shared.
    */
   devices?: number
+  /**
+   * T3 Code projects the owner shared.
+   */
+  projects?: number
+  /**
+   * When a T3 Code sign-in ends.
+   */
+  expires?: string
   id: string
   name: string
   service: string
@@ -3418,6 +3490,15 @@ export interface Presentation {
   options?: QuestionOption[]
   selected?: string[]
   comment?: string
+  thread?: CodingThread
+  /**
+   * Only for coding_question. Empty if the agent needs a permission, which T3 Code does not describe. The owner answers in T3 Code. Decline only stops showing it.
+   */
+  questions?: CodingQuestion[]
+  /**
+   * How it ended in T3 Code: resolved, expired or cancelled
+   */
+  outcome?: string
 }
 export interface QuestionOption {
   id: string
@@ -3874,6 +3955,7 @@ export interface Panel {
   }[]
   weather?: Forecast
   route?: Route
+  thread?: CodingThread
 }
 /**
  * Filled from the provider. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.
@@ -4299,6 +4381,10 @@ export interface Workspace {
    * Snapshot watermark. Replace the current workspace only after checking chat identity and revision.
    */
   version: number
+  /**
+   * Newest state of recent threads. Prefer it over the thread in an older card with the same account and id.
+   */
+  codingThreads?: CodingThread[]
   watches?: {
     conditions: string[]
     cooldown: number

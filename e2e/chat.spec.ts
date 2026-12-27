@@ -1,4 +1,4 @@
-import { approval, chatId, codeReply, gatewaySettings, history, id, railTopic, routeReply, weatherReply } from './fixtures'
+import { approval, chatId, codeReply, codingItem, gatewaySettings, history, id, questionReply, railTopic, routeReply, threadReply, weatherReply, workPage } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -241,6 +241,68 @@ test('a forecast is shown as a card @phone', async ({ page, server, open, look }
   await expect(card.getByRole('link', { name: 'Copied alert' })).toHaveCount(0)
   await expect(card.getByRole('link', { name: 'Apple Weather' })).toHaveAttribute('href', 'https://weatherkit.apple.com/legal-attribution.html')
   await look('weather')
+})
+
+test('a coding thread keeps its card current and opens in the desktop app @phone', async ({ page, server, open, look }, info) => {
+  server.replies.set('chat.history', threadReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Coding thread Speed up booking search' })
+  await expect(card.getByText('Has a question for you')).toBeVisible()
+  await expect(card.getByRole('link', { name: 'PR #214 · Open' })).toHaveAttribute('href', 'https://github.com/north/north-app/pull/214')
+  const link = card.getByRole('link', { name: 'Answer in T3 Code' })
+  await look('thread')
+  if (info.project.name === 'phone') return expect(link).toHaveAttribute('href', 'https://app.t3.codes/threads/studio/mcp%3A1')
+  await expect(link).toHaveAttribute('href', 't3code://threads/studio/mcp%3A1')
+  // Nothing takes the focus here, as on a computer without the app.
+  await link.click()
+  await expect(card.getByText('Didn’t open?')).toBeVisible()
+  const web = card.getByRole('link', { name: 'Use the web app' })
+  await expect(web).toHaveAttribute('href', 'https://app.t3.codes/studio/mcp%3A1')
+  await page.context().route('https://app.t3.codes/**', (route) => route.fulfill({ body: 'T3 Code' }))
+  await web.click()
+  await expect(card.getByRole('link', { name: 'Answer in browser' })).toHaveAttribute('href', 'https://app.t3.codes/studio/mcp%3A1')
+  await card.getByRole('button', { name: 'Use the desktop app' }).click()
+  await expect(link).toBeVisible()
+})
+
+test('an agent’s question stays in the chat and is answered in T3 Code @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', questionReply)
+  await open()
+  const card = page.locator('.message .thread-request')
+  await expect(card.getByText('Which build should the two test runs use?')).toBeVisible()
+  await expect(card.getByText('The current release branch. Both runs can start now.')).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Atlas' })).toHaveCount(0)
+  await expect(card.getByRole('link', { name: 'Answer in T3 Code' })).toBeVisible()
+  await expect(page.locator('.thread-waiting')).toBeHidden()
+  // The list of ongoing work has the same question. It must not add a second card here.
+  await expect(page.locator('.message .work-card')).toHaveCount(0)
+  await look('thread-question')
+  await card.getByRole('button', { name: 'Dismiss' }).click()
+  expect(server.sent('work.change')).toMatchObject([{ action: 'decline', target: questionReply.workspace.requests[0]!.id }])
+})
+
+test('an agent’s question opens from the list of ongoing work @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', questionReply)
+  server.replies.set('work.get', workPage(codingItem))
+  await open('#tasks')
+  await page.getByRole('button', { name: /Has a question for you in T3 Code/ }).click()
+  const task = page.locator('.work-page')
+  await expect(task.getByText('Which build should the two test runs use?')).toBeVisible()
+  await expect(task.getByRole('link', { name: 'Answer in T3 Code' })).toBeVisible()
+  await look('thread-task')
+})
+
+test('an open question stays one click away', async ({ page, server, open, look }) => {
+  const last = questionReply.messages.at(-1)!
+  const later = Array.from({ length: 14 }, (_, i) => ({ ...last, id: id(800 + i), seq: last.seq + 1 + i, body: 'Something else we talked about, message ' + (i + 1), requests: undefined }))
+  server.replies.set('chat.history', { ...questionReply, messages: [...questionReply.messages, ...later] })
+  await open()
+  const bar = page.locator('.thread-waiting')
+  await expect(bar).toContainText('Which build should the two test runs use?')
+  await look('thread-waiting')
+  await bar.getByRole('button', { name: 'Show' }).click()
+  await expect(page.locator('.message .thread-request')).toBeInViewport()
+  await expect(bar).toBeHidden()
 })
 
 test('a login code can be copied until it disappears @phone', async ({ page, server, open, look }) => {

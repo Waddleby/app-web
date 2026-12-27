@@ -31,6 +31,14 @@ const failures: Record<string, Record<number, string>> = {
     502: 'Couldn’t reach Home Assistant. Is it running?',
     0: 'Couldn’t load your devices. Please try again.',
   },
+  '/coding': {
+    404: 'This account was removed. Refresh settings.',
+    409: 'The selection changed elsewhere. Reopen Projects.',
+    422: 'A project is no longer in T3 Code. Reopen Projects.',
+    424: 'The T3 Code sign-in ended. Open Manage account and sign in again.',
+    502: 'Couldn’t reach T3 Code. Is the computer awake?',
+    0: 'Couldn’t load your projects. Please try again.',
+  },
   '/gateway': {
     403: 'Access denied. Check your organization’s policy.',
     409: 'Permissions changed. Refresh settings and try again.',
@@ -48,6 +56,7 @@ const general: Record<number, string> = {
   421: 'Open settings at the address you set up for this sign-in.',
   422: 'Check the fields. Names and credentials must be unique.',
   429: 'Too many attempts. Wait a minute.',
+  502: 'Couldn’t reach that service. Check the address and that it’s running.',
 }
 function failure(path: string, status: number) {
   const own = failures[path]

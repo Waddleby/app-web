@@ -731,6 +731,9 @@ dialog:has(.permissions) { width:min(730px,calc(100% - 24px)); }
 .permission-list,.automation { border-radius:13px; background:var(--fill); padding:0 14px; }
 .permission-head { margin:2px 0 5px; padding-right:12px; }
 .permission-row { padding:8px 0; }
+label.permission-row { display:flex; margin:0; padding:10px 0; font-size:inherit; font-weight:500; color:var(--ink); cursor:pointer; }
+label.permission-row span { flex:1; min-width:0; overflow-wrap:anywhere; }
+label.permission-row input { flex:none; width:20px; height:20px; min-height:0; margin:0; }
 .permission-row + .permission-row { border-top:1px solid var(--line); }
 .permission-row details { min-width:0; flex:1; overflow-wrap:anywhere; }
 .permission-row summary { color:var(--ink); cursor:pointer; font-weight:500; }

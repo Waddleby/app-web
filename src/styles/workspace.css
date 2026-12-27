@@ -2469,3 +2469,35 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .stage-foot .work-sent {flex:1 0 100%;margin:0 0 6px;color:var(--muted);font-size:15px}
 .stage-foot .work-sent:empty {display:none}
 .stage-foot[hidden] {display:none}
+
+/* A coding thread from T3 Code: the card, and what its agent waits for. */
+.card.thread {gap:10px}
+.card.thread .card-head small {color:var(--muted);font-size:14px}
+.thread p {margin:0;color:var(--ink)}
+.thread-state {display:flex;align-items:center;gap:7px;font-weight:600;font-size:15px}
+.thread-state::before {content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.thread-state.busy::before {background:var(--blue)}
+.thread-state.needs::before {background:var(--orange)}
+.thread-state.done::before {background:var(--green)}
+.thread-state.failed::before {background:var(--danger)}
+.thread-state span {font-weight:430;color:var(--muted)}
+.thread-said {font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.thread-pull {justify-self:start;color:var(--blue);font-size:14px;font-weight:560;text-decoration:none}
+.thread-open {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.thread-open small {color:var(--muted)}
+.thread-open small a {color:var(--blue)}
+#workspace .thread-open a.primary, .web-detail .thread-open a.primary {display:inline-flex;align-items:center;font-weight:560;font-size:16px;text-decoration:none}
+.thread-request {margin-top:4px}
+.thread-request > small {margin-inline:4px;color:var(--muted)}
+.thread-source {font-weight:560}
+/* The message above already names the thread. */
+.message .thread-source {display:none}
+.thread-waiting {display:flex;align-items:center;gap:10px;margin:0 6px 8px;padding:6px 8px 6px 16px;border:1px solid var(--line);border-radius:22px;background:var(--panel);box-shadow:var(--shadow);font-size:15px;font-weight:560}
+.thread-waiting::before {content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--orange)}
+.thread-waiting span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread-question {display:grid;gap:7px}
+.thread-question strong, .thread-request > strong {white-space:pre-wrap;overflow-wrap:anywhere}
+.thread-question ul {display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.thread-question li {padding:9px 15px;border:1px solid var(--line);border-radius:18px;font-weight:560;overflow-wrap:anywhere}
+.thread-question li small {display:block;color:var(--muted);font-weight:430;font-size:14px;white-space:pre-wrap}
+.thread-outcome {margin:0 4px;color:var(--muted);font-weight:560}

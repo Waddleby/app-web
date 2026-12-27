@@ -1,3 +1,4 @@
+import { codingEditor } from './coding'
 import { homeEditor } from './home'
 import { areaButton } from './links'
 import { peopleEditor } from './people'
@@ -43,6 +44,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
   const forItem = id => accounts.filter(a => a.id === id || a.id.startsWith(id + '.'))
   const people = book => peopleEditor(providerTitle,book)
   const devices = a => homeEditor(a, async () => { await refresh(); notice('Devices saved for ' + a.name) })
+  const projects = a => codingEditor(a, async () => { await refresh(); notice('Projects saved for ' + a.name) })
   function show(a, discover = false) {
     modal(accountName(a))
     editor.classList.add('permissions')
@@ -55,6 +57,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const area = areaButton(a)
     if (area) editor.append(area)
     if (a.service === 'homeassistant') editor.append(button('Choose devices…', () => devices(a), 'secondary'))
+    if (a.service === 't3code') editor.append(button('Choose projects…', () => projects(a), 'secondary'))
     if (a.service === 'contacts') editor.append(button('Review people and links…', () => people(a), 'secondary'))
     if (Object.hasOwn(googleAPIs, a.service)) {
       const denied = a.accessIssue === 'denied'
@@ -594,7 +597,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     },
     accounts: () => accounts,
     title: service => providerTitle(service),
-    show, people, devices,
+    show, people, devices, projects,
     append(box, id) {
       for (const a of forItem(id)) box.append(row(a.service,
         providerTitle(a.service) + ' permissions', a.tools.length ? a.tools.filter(t => t.mode !== 'blocked').length + ' of ' + a.tools.length + ' enabled' + (a.poll ? ' · Polling on' : '') : 'Discover tools and choose access', () => show(a), '›'))

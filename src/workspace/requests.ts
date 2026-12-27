@@ -5,6 +5,7 @@ import { list, pretty } from '../ui/format'
 import { composer } from './composer'
 import { act, disclosure, div, entry, show } from './parts'
 import { answers, store } from './store'
+import { threadRequest } from './threads'
 import { type Action, type Fields, work } from './sync'
 import { draft, topicName } from './topics'
 
@@ -16,6 +17,7 @@ export function pending() {
   )
 }
 export function ask(r: Request) {
+  if (r.presentation?.kind === 'coding_question' && r.presentation.version === 1) return threadRequest(r)
   const card = div('answer-card'),
     p = r.proposal,
     c: Partial<Presentation> = r.presentation || {},

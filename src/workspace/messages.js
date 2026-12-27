@@ -20,6 +20,7 @@ import { loaded, ordered, spoken } from './spoken'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
 import { briefAction } from './today'
+import { threadCard, watchQuestions } from './threads'
 import { draft, goto, topicName } from './topics'
 import { messageMenu, messageTrace } from './trace'
 import { callEntry, transcript, unsavedEntry } from './transcript'
@@ -104,6 +105,7 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   if (code) box.append(code)
   if (m.panel?.weather) box.append(weatherCard(m.panel.weather))
   else if (m.panel?.route) box.append(routeCard(m.panel.route))
+  else if (m.panel?.thread) box.append(threadCard(m.panel.thread))
   else if (m.panel) {
     const table = div('inline-panel')
     table.append(el('strong', '', m.panel.title))
@@ -290,4 +292,5 @@ export function timeline() {
     content.append(sent)
   }
   showActivity()
+  watchQuestions()
 }
