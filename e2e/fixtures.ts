@@ -97,7 +97,7 @@ const memory = {
 }
 const base = { chatId, mode: 'codex', more: false }
 const capabilities = {
-  contract: '1.5.0', features: ['sideQuestions'], presentations: { ask_feedback: 1 }, feedbackModes: ['text'], decisionActions: ['answer'],
+  contract: '1.5.0', features: ['callRequests', 'sideQuestions'], presentations: { ask_feedback: 1 }, feedbackModes: ['text'], decisionActions: ['answer'],
 }
 export const history = {
   ...base, memory, workspace, capabilities, approvals: [approval],

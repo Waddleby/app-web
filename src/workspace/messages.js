@@ -3,7 +3,7 @@ import { companion } from '../ui/bird'
 import { chatBubble } from '../ui/chat'
 import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
-import { duration, list, pretty } from '../ui/format'
+import { list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
 import { routeCard, weatherCard } from './cards'
 import { codeCard } from './code'
@@ -16,22 +16,60 @@ import { act, div, item, show, words } from './parts'
 import { birdState, showActivity } from './presence'
 import { ask, requestView } from './requests'
 import { scheduleView } from './schedules'
+import { loaded, ordered, spoken } from './spoken'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
 import { briefAction } from './today'
 import { draft, goto, topicName } from './topics'
 import { messageMenu, messageTrace } from './trace'
-import { callEntry } from './transcript'
+import { callEntry, transcript, unsavedEntry } from './transcript'
 import { saveCall, sendVoice } from './voice'
 import { cards, workItem, workView } from './work'
 
-function message(m, receipt, place) {
+/** The topics and scheduled work that came out of a message. Work that has a card is not listed again. */
+function outcomes(m, placed) {
+  const found = list(m.topicLinks).map((id) => ({ label: topicName(id), note: 'Topic', open: () => goto(id) }))
+  for (const s of list(m.scheduleLinks)) {
+    if (placed.some((w) => w.id === s.id)) continue
+    const active = !s.delivery && store.ws.schedules.find(job => job.id === s.id)
+    const run = active ? { ...active, outcome: active.running ? 'running' : 'scheduled' } :
+      store.ws.scheduleActivity?.find((r) => r.scheduleId === s.id && (!s.delivery || r.scheduledFor === s.when))
+    if (s.kind === 'followup' && (run?.outcome || s.outcome) === 'delivered' && s.delivery) continue
+    found.push({ label: pretty(s.kind), note: pretty(run?.outcome || s.outcome), open: () => scheduleView(run || s), kind: true })
+  }
+  return found
+}
+const unique = (rows) => [...new Map(rows.map((v) => [v.id ?? v, v])).values()]
+/** A call shows what it led to and what still runs. Its questions and answers are in the transcript. */
+function callResults(box, messages, place) {
+  const all = (key) => unique(messages.flatMap((m) => list(m[key])))
+  const made = div(''), placed = messages.flatMap((m) => place(made, m))
+  for (const { label, note, open } of [
+    ...all('documents').map((d) => ({ label: d.title, note: 'Document', open: () => documentView(d) })),
+    ...outcomes({ topicLinks: all('topicLinks'), scheduleLinks: all('scheduleLinks') }, placed),
+  ]) {
+    const row = act('', open, 'call-row')
+    row.append(el('strong', '', label), el('small', '', note), el('span', '', '›'))
+    box.append(row)
+  }
+  box.append(...made.children)
+  for (const m of messages) {
+    if (!['running', 'queued'].includes(m.state)) continue
+    const row = div('call-working')
+    row.append(el('span', '', 'Working on “' + m.body + '”'), act('Stop', () => work('stop_reply', { target: m.id, rev: m.rev })))
+    box.append(row)
+  }
+}
+export function message(m, receipt, place = () => [], spokenHere = []) {
   const mine = m.author === 'owner'
   const { box, bubble } = chatBubble(el, mine)
   box.id = 'message-' + m.id
   if (m.call) {
     box.classList.remove('mine')
-    box.append(callEntry(m))
+    const group = div('call-group')
+    group.append(callEntry(m))
+    callResults(group, spokenHere, place)
+    box.append(group)
     return box
   }
   if (m.quote)
@@ -83,21 +121,7 @@ function message(m, receipt, place) {
       )
     box.append(table)
   }
-  for (const id of list(m.topicLinks)) box.append(act(topicName(id) + ' ›', () => goto(id), 'inline-link'))
-  for (const s of list(m.scheduleLinks)) {
-    if (placed.some((w) => w.id === s.id)) continue
-    const active = !s.delivery && store.ws.schedules.find(job => job.id === s.id)
-    const run = active ? { ...active, outcome: active.running ? 'running' : 'scheduled' } :
-      store.ws.scheduleActivity?.find((r) => r.scheduleId === s.id && (!s.delivery || r.scheduledFor === s.when))
-    if (s.kind === 'followup' && (run?.outcome || s.outcome) === 'delivered' && s.delivery) continue
-    box.append(
-      act(
-        pretty(s.kind) + ' · ' + pretty(run?.outcome || s.outcome) + ' ›',
-        () => scheduleView(run || s),
-        'inline-link',
-      ),
-    )
-  }
+  for (const { label, note, open, kind } of outcomes(m, placed)) box.append(act((kind ? label + ' · ' + note : label) + ' ›', open, 'inline-link'))
   if (m.memoriesSaved || m.memoriesSuggested)
     box.append(
       act(
@@ -151,7 +175,11 @@ function message(m, receipt, place) {
 }
 export function scrollMessage(id) {
   const msg = document.getElementById('message-' + id)
-  if (msg) msg.scrollIntoView({ block: 'center' })
+  if (msg) return msg.scrollIntoView({ block: 'center' })
+  // It may be kept with the call it was spoken in.
+  const rows = loaded(), kept = [...spoken(rows)].find(([, messages]) => messages.some((m) => m.id === id))
+  const call = kept && rows.find((m) => m.id === kept[0] && m.call)
+  if (call) transcript(call)
   else notice('Load earlier messages to see this reply.')
 }
 export function timeline() {
@@ -189,7 +217,8 @@ export function timeline() {
   }
   let last = ''
   const seen = new Set()
-  const rows = [...store.older, ...store.page.messages]
+  const all = loaded(), calls = spoken(all), inCalls = new Set([...calls.values()].flat())
+  const rows = ordered(all.filter((m) => !inCalls.has(m)), calls)
   const approvals = list(store.page.approvals).filter(a => a.topicId === (store.topic || store.page.chatId))
   const attached = new Set()
   const showApproval = item => {
@@ -203,7 +232,8 @@ export function timeline() {
       content.append(div('review-receipt',item.title + ' · ' + (statuses[item.state] || 'No longer available')))
     }
   }
-  const place = cards(rows)
+  // The cards of a spoken request are with its call.
+  const place = cards(all)
   const lastRead = rows.findLast(
     (m) => m.author === 'owner' && ['completed', 'running'].includes(m.state),
   )
@@ -230,7 +260,7 @@ export function timeline() {
             : m === lastSent
               ? 'Sent'
               : ''
-    content.append(message(m, receipt, place))
+    content.append(message(m, receipt, place, calls.get(m.id)))
     if (m.author === 'assistant' && m.replyTo) {
       for (const item of approvals) if (item.originId === m.replyTo) showApproval(item)
     }
@@ -242,10 +272,12 @@ export function timeline() {
     box.append(words(div('bubble'), request.body), act('Retry voice request', () => sendVoice(request)))
     content.append(box)
   }
-  for (const record of unsavedCalls.values()) {
+  for (const { record, saving } of unsavedCalls.values()) {
     if (record.chatId !== store.page.chatId || (record.topicId || '') !== store.topic || seen.has(record.id)) continue
-    const box = div('message mine')
-    box.append(div('bubble', duration(record.seconds) + ' · Call ended'), act('Retry saving transcript', () => saveCall(record)))
+    const box = div('message'), group = div('call-group')
+    group.append(unsavedEntry(record, saving, () => saveCall(record)))
+    callResults(group, calls.get(record.id) ?? [], place)
+    box.append(group)
     content.append(box)
   }
   const pending = drafts.get(store.topic)

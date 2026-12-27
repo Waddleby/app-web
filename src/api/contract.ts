@@ -623,6 +623,8 @@ export interface Contract {
   Evidence?: Evidence
   ContextHit?: ContextHit
   Lab?: Lab
+  BusyTrial?: BusyTrial
+  LimitTrial?: LimitTrial
   TimingTrial?: TimingTrial
   Trial?: Trial
   Evaluation?: Evaluation
@@ -1140,6 +1142,10 @@ export interface Send {
    * Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file.
    */
   voiceRequest?: boolean
+  /**
+   * With the callRequests feature, the ID of the call this was spoken in. The later call record uses the same ID. Requires voiceRequest.
+   */
+  callId?: string
   quoteId?: Identifier
   correctionFor?: Identifier
   commandId: Identifier
@@ -1155,6 +1161,10 @@ export interface SocketSend {
    * Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file.
    */
   voiceRequest?: boolean
+  /**
+   * With the callRequests feature, the ID of the call this was spoken in. The later call record uses the same ID. Requires voiceRequest.
+   */
+  callId?: string
   quoteId?: Identifier
   correctionFor?: Identifier
   commandId: Identifier
@@ -3658,6 +3668,7 @@ export interface TraceAttempt {
 export interface Lab {
   adaptive: Trial
   baseline: Trial
+  busy?: BusyTrial
   calls: number
   compared: number
   days: number
@@ -3665,6 +3676,7 @@ export interface Lab {
   evaluation: Evaluation
   feedback: FeedbackSummary
   flagged: number
+  limits?: LimitTrial[]
   medianMs?: number
   next?: string
   observations: number
@@ -3685,6 +3697,16 @@ export interface Trial {
   kept: number
   risks: number
   unverified: number
+}
+/**
+ * What updates did when they reached a conversation in the middle of an exchange, or would have done while the worker only observes. Right and wrong compare interruptions with the owner's rating.
+ */
+export interface BusyTrial {
+  interrupt: number
+  interruptRight: number
+  interruptWrong: number
+  note: number
+  queue: number
 }
 export interface Evaluation {
   cases: Scenario[]
@@ -3712,6 +3734,15 @@ export interface FeedbackSummary {
   reported: number
   tokens: number
   usefulSkills: number
+}
+/**
+ * What one confidence limit would have dropped. Risks turned out useful. Nobody assessed the unverified ones.
+ */
+export interface LimitTrial {
+  confidence: number
+  dropped: number
+  risks: number
+  unverified: number
 }
 export interface LabEvent {
   at: string
@@ -3754,6 +3785,10 @@ export interface MemorySnapshot {
 }
 export interface Message {
   call?: CallInfo
+  /**
+   * The call this owner message was spoken in. The call message has this ID once the call ends.
+   */
+  callId?: string
   brief?: MessageBrief
   quote?: Quote
   panel?: Panel

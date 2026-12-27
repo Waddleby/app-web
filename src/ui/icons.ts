@@ -44,6 +44,12 @@ const icons: Record<string, string> = {
   sent: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
   document: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6',
   spin: 'M12 4a8 8 0 1 1-8 8',
+  mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3',
+  muted: 'M9 6a3 3 0 0 1 6 0v5m-1.200 2.300A3 3 0 0 1 9 11V9M5 11a7 7 0 0 0 11.500 5.300M19 11a7 7 0 0 1-.6 2.800M12 18v3M4 3l16 18',
+  captions: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 12h4M14 12h3M7 15h2M12 15h5',
+  sound: 'M4 9h4l5-4v14l-5-4H4ZM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11',
+  silent: 'M4 9h4l5-4v14l-5-4H4ZM16 9.500l5 5M21 9.500l-5 5',
+  hangup: 'M3 14c0-6 18-6 18 0v2l-5 1-1-3.500q-3-.8-6 0L8 17l-5-1Z',
 }
 export function icon(name: string) {
   const ns = 'http://www.w3.org/2000/svg',

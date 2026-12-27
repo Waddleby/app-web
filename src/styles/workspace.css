@@ -512,6 +512,7 @@ button.task-check {
 }
 
 .in-workspace #notice {
+  z-index: 20;
   bottom: 92px;
   max-width: calc(100vw - 36px);
 }
@@ -585,81 +586,202 @@ button.task-check {
   display: flex;
   align-items: center;
   gap: 14px;
-  width: min(100%, 480px);
+  width: 100%;
   padding: 12px 18px;
   border-radius: 18px;
-  background: var(--fill);
+  background: none;
   color: var(--ink);
   text-align: left;
 }
-#workspace .call-entry:hover {
+/* A call and what came out of it are one thing. */
+.call-group {
+  width: min(100%, 480px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--fill);
+}
+#workspace .call-row,
+.call-working {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 36px);
+  min-height: 44px;
+  margin: 0 18px;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+}
+#workspace .call-row strong {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#workspace .call-row small {
+  flex: 1;
+  color: var(--muted);
+  font-size: 15px;
+  white-space: nowrap;
+}
+#workspace button.call-entry:hover,
+#workspace button.call-entry[aria-expanded='true'],
+#workspace .call-row:hover {
   background: var(--hover);
 }
 .call-entry strong {
   font-weight: 650;
 }
-.call-card {
-  display: grid;
-  gap: 12px;
-  width: min(calc(100% - 44px), 560px);
-  margin: 4px 0 14px max(22px, calc((100% - 768px) / 2 + 22px));
-  padding: 16px 18px;
-  border: 1px solid var(--rule);
-  border-radius: 20px;
-  background: var(--pale);
-}
-.call-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.call-top time {
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.call-line small {
-  font-variant-numeric: tabular-nums;
-}
-.call-caption {
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.call-controls {
-  display: flex;
+.call-entry.is-unsaved {
   flex-wrap: wrap;
-  gap: 6px;
 }
-#workspace :is(.call-controls, .call-main) button:not(.call-go, .round) {
+.call-entry.is-unsaved .call-words {
+  flex-basis: 170px;
+}
+#workspace .call-entry.is-unsaved button {
   min-height: 44px;
-  padding-inline: 14px;
+  padding-inline: 16px;
   border: 1px solid var(--line);
   border-radius: 22px;
   background: var(--panel);
-  color: var(--ink);
 }
-#workspace :is(.call-controls, .call-main) button:not(.call-go, .round):hover {
-  background: var(--hover);
+#workspace .call-working button {
+  min-height: 44px;
 }
-#workspace :is(.call-card, .call-line) .call-end.call-end {
-  border-color: transparent;
-  background: #a9272f;
-  color: white;
+.call-working span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#workspace :is(.call-card, .call-line) .call-end.call-end:hover {
-  background: #8f1f27;
+.call-answers {
+  width: 100%;
 }
-.call-card .call-end {
-  margin-left: auto;
+.call-answers summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
 }
-.call-line {
+.call-answers .msg-meta {
+  display: none;
+}
+#editor.call-consent p {
+  font-size: 15px;
+  line-height: 22px;
+}
+.call-question {
+  max-height: clamp(220px, 100dvh - 410px, 560px);
+}
+#workspace .call-question .answer-card {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.call-question small {
+  color: var(--muted);
+  font-size: 15px;
+}
+.call-question small {
+  margin-left: 4px;
+}
+.call-question .answer-card > small {
+  margin-block: -4px 2px;
+}
+.answer-card input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.call-choices {
+  display: grid;
+  /* A row is as high as its words, also when the list has to scroll. */
+  grid-auto-rows: max-content;
+  flex-shrink: 1;
+  min-height: 60px;
+  gap: 7px;
+  /* Room for the focus ring, which scrolling would cut off. */
+  margin: 0 -5px;
+  padding: 3px 5px;
+  overflow-y: auto;
+}
+.call-question .answer-card > :not(.call-choices) {
   flex: none;
-  align-self: center;
-  max-width: calc(100% - 28px);
-  margin: 0 0 6px;
+}
+.call-choices.has-more {
+  mask: linear-gradient(#000 calc(100% - 34px), transparent);
+}
+#workspace .call-question .poll-choice {
+  min-height: 44px;
+}
+.is-multiple .poll-choice:not([aria-pressed='true']):before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border: 2px solid;
+  border-radius: 4px;
+}
+.call-question {
+  display: flex;
+  flex-direction: column;
+}
+.call-question[hidden] {
+  display: none;
+}
+#workspace .call-question :is(.poll-choice:not([aria-pressed='true']), input) {
+  background: var(--panel);
+}
+/* A running call floats at the top of every page, in the place of the picture. */
+.call-place {
+  container-type: inline-size;
+  position: relative;
+  z-index: 4;
+  height: 52px;
+  margin-top: -4px;
+  text-align: left;
+}
+/* The line of a question covers neither the name below nor a message. */
+.call-place.is-asking {
+  height: 98px;
+}
+.call-place:has(.call-bar[hidden]) {
+  display: none;
+}
+.call-bar {
+  position: absolute;
+  inset: 0 0 auto;
   padding: 5px;
-  border: 1px solid var(--rule);
-  border-radius: 28px;
-  background: var(--pale);
+  border: 1px solid #ffffff29;
+  border-radius: 26px;
+  background: color-mix(in oklab, var(--deep), #fff 10%);
+  box-shadow: 0 8px 28px #0003;
+}
+/* Pip is already talking. */
+.in-call.call-here :is(.room-title h1, .chat-empty) {
+  display: none;
+}
+.in-call .room-title h1 {
+  margin-top: 6px;
+}
+#workspace.in-call .room-head {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 440px) minmax(0, 1fr);
+}
+/* Between the buttons on the left and those on the right, which stay where they are. */
+@media (min-width: 761px) and (max-width: 900px) {
+  #workspace.in-call:not(.with-sidebar) .room-head {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, calc(100vw - 470px)) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1081px) and (max-width: 1230px) {
+  #workspace.in-call.with-sidebar .room-head {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, calc(100vw - 786px)) minmax(0, 1fr);
+  }
 }
 .call-main {
   display: flex;
@@ -670,21 +792,156 @@ button.task-check {
   display: flex;
   align-items: center;
   flex: 1;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 22px;
+  min-height: 40px;
+  padding: 0 8px 0 4px;
+  border-radius: 20px;
   background: none;
   color: var(--ink);
   text-align: left;
 }
+#workspace .call-go:hover {
+  background: #ffffff14;
+}
+#workspace .call-go canvas.portrait {
+  width: 38px;
+  height: 38px;
+}
 .call-go .call-words {
+  flex: 1;
   line-height: 1.25;
+}
+.call-go .call-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.call-main > .round {
+.call-go small {
+  font-variant-numeric: tabular-nums;
+}
+.call-go small > :first-child:not(:empty) {
+  margin-right: 7px;
+}
+.call-go > svg {
+  width: 16px;
+  color: var(--muted);
+}
+.call-go[aria-expanded='true'] > svg {
+  rotate: 180deg;
+}
+#workspace .call-main > .round {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: #ffffff2e;
+  color: var(--ink);
+}
+#workspace .call-main > .round:hover {
+  background: #ffffff47;
+}
+#workspace .call-main > .round.is-on {
+  background: #fff;
+  color: #07261e;
+}
+#workspace .call-main > .round.call-end {
+  background: #d8232f;
+}
+#workspace .call-main > .round.call-end:hover {
+  background: #b91c27;
+}
+#workspace .call-answer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 4px 0 12px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.call-answer > span {
+  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.call-answer > b {
+  padding: 7px 16px;
+  border-radius: 18px;
+  background: #fff;
+  color: #07261e;
+  font-weight: 650;
+}
+.call-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 10px 8px 6px;
+  border-top: 1px solid var(--line);
+}
+:is(.call-more, .call-answer)[hidden] {
   display: none !important;
+}
+.call-turns-now {
+  flex: 1 0 100%;
+  max-height: min(190px, 24dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.call-turns-now p {
+  margin: 0 0 6px;
+}
+#workspace .call-more > .call-review {
+  margin: 0;
+}
+@container (max-width: 260px) {
+  .call-go > svg,
+  .call-go small > :first-child {
+    display: none;
+  }
+}
+@container (max-width: 215px) {
+  #workspace .call-go {
+    gap: 5px;
+  }
+  #workspace .call-go canvas.portrait {
+    width: 32px;
+    height: 32px;
+  }
+  .call-go small > :first-child:not(:empty) {
+    display: inline;
+    margin: 0;
+  }
+  .call-go small > :first-child:not(:empty) + span {
+    display: none;
+  }
+}
+#workspace .call-more > .call-quiet {
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: 20px;
+  background: #ffffff24;
+  color: var(--ink);
+}
+#workspace .call-more > .call-quiet:hover {
+  background: #ffffff3d;
+}
+#workspace .call-more > .call-quiet.is-on {
+  background: #fff;
+  color: #07261e;
+}
+.call-bar > .call-question {
+  max-height: clamp(200px, 100dvh - 430px, 520px);
+  margin-top: 5px;
+  padding: 12px;
+  border-radius: 20px;
+  background: #0003;
 }
 .call-recap {
   color: var(--muted);
@@ -1644,24 +1901,54 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   #workspace .pane-head [aria-label='Keep this list open'] {
     display: none;
   }
-  .call-line {
-    align-self: stretch;
-    max-width: none;
-    margin: 0 10px 6px;
+  #workspace.in-call .room-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .in-call.call-here :is(.room-start, .room-tools) {
+    margin-top: 6px;
+  }
+  .call-place {
+    height: 56px;
+    margin: 0;
+  }
+  .call-place.is-asking {
+    height: 102px;
   }
   #workspace .call-main > .round {
-    min-width: 44px;
+    width: 44px;
+    height: 44px;
+  }
+  #workspace .call-go {
     min-height: 44px;
-    display: grid !important;
-    background: none !important;
+    padding-right: 0;
   }
-  .call-main > .round[aria-expanded='true'] svg {
-    rotate: 180deg;
+  .call-go > svg {
+    display: none;
   }
-  .call-extra {
-    display: grid;
-    gap: 8px;
-    padding: 8px 8px 4px;
+  .call-bar {
+    border-radius: 28px;
+  }
+  /* Another conversation keeps its name, so the call gets a row of its own. */
+  .in-call:not(.call-here) .room-title {
+    display: contents;
+  }
+  .in-call:not(.call-here) .room-title h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .in-call:not(.call-here) .call-place {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .in-call:not(.call-here) .sync {
+    order: 2;
+    flex: 1 0 100%;
+    text-align: center;
+  }
+  #workspace .stage-expand {
+    display: none;
   }
   .stage-head {
     padding: 8px 8px 0 20px;
@@ -1695,6 +1982,318 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   margin: 0 auto;
 }
 
+/* A call on a phone. Pip's own color fills the screen, as a caller's does. A question makes Pip step aside. */
+:is(.call-screen, .call-bar) {
+  --ink: #fff;
+  --muted: #ffffffd6;
+  /* A light custom color still carries white text. */
+  --deep: oklch(from var(--shade) min(l, 0.34) c h);
+  --panel: color-mix(in oklab, var(--deep), #fff 21%);
+  --fill: var(--panel);
+  --hover: color-mix(in oklab, var(--deep), #fff 30%);
+  --line: #ffffff3d;
+  --rule: #ffffff3d;
+  color: var(--ink);
+}
+.call-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  grid-template: 'who' auto 'face' minmax(0, 1fr) 'said' auto 'review' auto 'keys' auto / minmax(0, 1fr);
+  justify-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 22px max(26px, env(safe-area-inset-bottom));
+  /* Lighter behind Pip, so the dark wings stay visible. */
+  background: radial-gradient(90% 46% at 50% 42%, color-mix(in oklab, var(--deep), #fff 30%), transparent), linear-gradient(color-mix(in oklab, var(--deep), #fff 12%), color-mix(in oklab, var(--deep), #000 45%));
+  color: var(--ink);
+}
+.call-screen[hidden] {
+  display: none;
+}
+#workspace .call-screen > .round {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 14px;
+  width: 44px;
+  height: 44px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.call-who {
+  grid-area: who;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding-top: 14px;
+}
+.call-who time {
+  min-height: 1.4em;
+  color: var(--muted);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.call-who strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 40px;
+  font-weight: 650;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.call-who small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 17px;
+}
+#workspace .call-screen canvas.portrait {
+  grid-area: face;
+  align-self: center;
+  width: auto;
+  max-width: min(88vw, 400px);
+  height: auto;
+  /* The drawing has its own margin. */
+  max-height: 108%;
+  min-height: 0;
+}
+.call-said {
+  grid-area: said;
+  /* A long answer opens at its newest words and scrolls back. */
+  max-width: 100%;
+  /* Always the same room, so Pip does not jump between sentences. */
+  height: min(5.7em, 21dvh);
+  align-content: safe end;
+  margin-bottom: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 20px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.call-said.is-cut {
+  mask: linear-gradient(transparent, #000 26px);
+}
+.call-said[hidden] {
+  display: none;
+}
+.call-said strong {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 550;
+}
+#workspace .call-review {
+  grid-area: review;
+  min-height: 44px;
+  margin-bottom: 18px;
+  padding-inline: 18px;
+  border-radius: 22px;
+  background: #ffd23f;
+  color: #07261e;
+}
+#workspace .call-review.is-failed {
+  border: 1px solid #ffb066;
+  background: color-mix(in oklab, var(--deep), #ff9433 24%);
+  color: #fff;
+}
+.call-slot {
+  grid-area: ask;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  padding-bottom: 18px;
+}
+.call-slot:not(:has(.call-question:not([hidden]))) {
+  display: none;
+}
+.call-slot > .call-question {
+  width: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  border: 1px solid #ffffff33;
+  border-radius: 26px;
+  background: color-mix(in oklab, var(--deep), transparent 35%);
+}
+#workspace .call-question .poll-choice[aria-pressed='true'] {
+  background: #fff;
+  color: #07261e;
+}
+#workspace :is(.call-screen, .call-bar) :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+#workspace .call-question .primary:not(:disabled) {
+  background: #fff;
+  color: #07261e;
+}
+.call-keys {
+  grid-area: keys;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 0;
+  width: min(100%, 340px);
+}
+#workspace .call-key {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 450;
+  text-align: center;
+}
+.call-disc {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 1px solid #ffffff3d;
+  border-radius: 50%;
+  background: #ffffff24;
+}
+.call-disc svg {
+  width: 29px;
+  height: 29px;
+}
+.call-key[aria-pressed='true'] .call-disc {
+  border-color: #ffffff9e;
+  background: #ffffff4d;
+}
+.call-key[aria-pressed='false'] .call-disc svg {
+  opacity: .6;
+}
+#workspace .call-key:disabled {
+  opacity: .5;
+}
+.call-key.is-on:not([aria-pressed]) .call-disc {
+  background: #fff;
+  color: #07261e;
+}
+.call-key.call-end {
+  grid-column: 2;
+}
+.call-key.call-end .call-disc {
+  background: #d8232f;
+}
+.call-screen.is-asking {
+  grid-template: 'face who' auto 'said said' minmax(0, 1fr) 'review review' auto 'ask ask' minmax(0, max-content) 'keys keys' auto / auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+.call-screen.is-asking .call-who {
+  justify-items: start;
+  align-content: center;
+  width: 100%;
+  padding: 0;
+}
+.call-screen.is-asking .call-who strong {
+  font-size: 26px;
+}
+.call-screen.is-asking .call-who :is(time, small) {
+  font-size: 15px;
+}
+#workspace .call-screen.is-asking canvas.portrait {
+  width: 78px;
+  margin-left: 48px;
+}
+.call-screen.is-asking .call-said {
+  align-self: end;
+  height: auto;
+  max-height: 100%;
+}
+.call-screen.is-asking {
+  background: radial-gradient(90% 30% at 50% 6%, color-mix(in oklab, var(--deep), #fff 24%), transparent), linear-gradient(color-mix(in oklab, var(--deep), #fff 12%), color-mix(in oklab, var(--deep), #000 45%));
+}
+.call-screen.is-asking .call-slot {
+  padding-top: 12px;
+}
+.call-screen.is-typing :is(.call-said, .call-review) {
+  display: none;
+}
+.call-screen.is-typing .call-disc + span {
+  font-size: 0;
+}
+/* The buttons never move during a call. A short phone has them in one row from the start. */
+@media (max-height: 740px) {
+  .call-keys {
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+  }
+  .call-key.call-end {
+    grid-column: auto;
+  }
+  .call-disc {
+    width: 56px;
+    height: 56px;
+  }
+  .call-who {
+    padding-top: 4px;
+  }
+  .call-who strong {
+    font-size: 32px;
+  }
+}
+@media (max-height: 640px) {
+  .call-screen.is-asking .call-said {
+    display: none;
+  }
+  .call-said {
+    font-size: 18px;
+  }
+}
+.call-screen.is-typing .call-keys {
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+}
+.call-screen.is-typing .call-key.call-end {
+  grid-column: auto;
+}
+.call-screen.is-typing .call-disc {
+  width: 48px;
+  height: 48px;
+}
+/* A phone on its side: Pip on the left, what to read and touch on the right. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .call-screen,
+  .call-screen.is-asking {
+    grid-template: 'who said' auto 'face review' auto 'face ask' minmax(0, 1fr) 'face keys' auto / minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 20px;
+  }
+  .call-screen.is-asking {
+    grid-template: 'who ask' auto 'face ask' minmax(0, 1fr) 'face review' auto 'face keys' auto / minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .call-screen.is-asking .call-who {
+    justify-items: center;
+  }
+  #workspace .call-screen.is-asking canvas.portrait {
+    width: auto;
+    margin: 0;
+  }
+  .call-said {
+    height: auto;
+    max-height: 30dvh;
+  }
+  .call-screen {
+    padding-block: 12px;
+  }
+  .call-screen.is-asking .call-slot {
+    padding: 0 0 10px;
+  }
+  .call-screen.is-asking .call-disc + span {
+    font-size: 0;
+  }
+  .call-screen.is-asking .call-disc {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* A side question floats above the conversation it is about. */
 .side-chat {position:fixed;right:20px;bottom:20px;z-index:9;display:flex;flex-direction:column;width:min(400px,calc(100% - 40px));height:min(560px,calc(100dvh - 100px));background:var(--bg);border:1px solid var(--rule);border-radius:24px;box-shadow:0 18px 50px #0006;overflow:hidden}
 .side-chat-head {display:flex;align-items:center;gap:8px;padding:10px 10px 10px 20px;border-bottom:1px solid var(--line)}
@@ -1715,7 +2314,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 @media(max-width:760px) {
   .side-chat {inset:0;width:100%;height:100dvh;border:0;border-radius:0}
   /* A running call stays in reach. */
-  #workspace:has(.call-line:not([hidden])) .side-chat {top:var(--room-head);height:auto}
+  #workspace.in-call .side-chat {top:var(--room-head);height:auto}
 }
 
 .card {display:grid;gap:12px;width:min(420px,100%);margin-top:8px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden}
@@ -1790,6 +2389,13 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .work-card .row-main {flex:1}
 .work-card .row-main:has(.work-review) {grid-template-columns:24px minmax(0,1fr) auto}
 .work-review {grid-column:3;grid-row:1 / 3;align-self:center;padding:8px 16px;border-radius:19px;background:var(--yellow);color:var(--on-yellow);font-weight:680}
+
+/* With a call it is one of the rows of the call. */
+#workspace .call-group .workspace-row.work-card {width:calc(100% - 36px);margin:0 18px;padding:0;border-width:1px 0 0;border-radius:0;background:none}
+#workspace .call-group .work-card .row-main strong {font-size:inherit;font-weight:550}
+#workspace .call-group .work-card .row-main {margin-inline:-18px;padding:11px 18px;border-radius:0}
+#workspace .call-group .work-card.is-open {box-shadow:none}
+#workspace .call-group .work-card.is-open .row-main {background:var(--hover)}
 
 /* The page: one block says where things stand. The rest is text. */
 .work-now {display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:14px;width:100%;margin-top:6px;padding:18px 20px;border-radius:18px;background:var(--fill)}

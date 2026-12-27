@@ -18,11 +18,17 @@ export type List = 'today' | 'tasks' | 'artifacts'
 /** What the owner chose to keep open on this device. */
 interface Kept { sidebar: boolean; pane: List | ''; captions: boolean }
 export interface VoiceCall {
+  /** Its messages and its later record have this ID. */
+  id: string
+  /** Requests that already waited when the call started. */
+  before: Set<string>
   /** The conversation it was started in. It keeps running while another one is open. */
   topic: string
   end(): void
   /** Hands a finished reply from the call's own conversation to the voice. */
   sync(page: Pick<Page, 'chatId' | 'messages'>): void
+  /** Tells the voice what is on screen to answer, and what was answered there. */
+  questions(): void
   /** A spoken request has no reply yet. */
   waiting(): boolean
   redraw(): void
@@ -66,4 +72,5 @@ export const drafts = new Map<string, Draft>()
 export const answers = new Map<string, { ids: Set<string>; text: string }>()
 export const images = new Map<ChatFile['id'], Promise<string | null>>()
 export const voiceRetries = new Map<string, SocketSend>()
-export const unsavedCalls = new Map<string, CallRecord>()
+/** `saving` until the last automatic attempt failed. `heard` is the last message that arrived during the call. */
+export const unsavedCalls = new Map<string, { record: CallRecord; saving: boolean; heard: number }>()
