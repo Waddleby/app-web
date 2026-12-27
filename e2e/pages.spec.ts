@@ -1,9 +1,10 @@
-import { documentPage, history, taskId, workspace } from './fixtures'
-import { expect, test } from './server'
+import type { Page } from '@playwright/test'
+import { documentPage, history, items, railTopic, workspace } from './fixtures'
+import { type Server, expect, test } from './server'
 
 test('For You collects decisions and suggestions @phone', async ({ page, server, open, look }) => {
   await open('#today')
-  await expect(page.getByText('Needs your attention')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Needs you' })).toBeVisible()
   await expect(page.getByText('Book the early train')).toBeVisible()
   await look('today')
   await page.getByRole('button', { name: 'Dismiss' }).click()
@@ -30,7 +31,7 @@ test('a list opens beside the conversation and keeps its draft @phone', async ({
   await pane.getByRole('button', { name: 'Keep this list open' }).click()
   await page.getByRole('button', { name: 'Chats' }).click()
   await page.getByRole('link', { name: 'Rail trip' }).click()
-  await expect(pane.getByText('Compare seat reservations')).toBeVisible()
+  await expect(pane.getByText('Collect the travel receipts')).toBeVisible()
   expect(server.sent('chat.send')).toEqual([])
 })
 
@@ -45,12 +46,127 @@ test('the conversation loads when For You cannot', async ({ page, server, open }
   await expect(pane.getByText('Book the early train')).toBeVisible()
 })
 
-test('tasks can be completed @phone', async ({ page, server, open, look }) => {
+const row = (page: Page, title: string) => page.locator('.pane .work-row button', { hasText: title })
+/** The next refresh returns this list. */
+const list = (server: Server, work: object[], requests: object[] = workspace.requests) => server.replies.set('chat.history', { ...history, workspace: { ...workspace, requests, work } })
+
+test('one list shows whose move it is @phone', async ({ page, open, look }) => {
   await open('#tasks')
-  await expect(page.getByText('Compare seat reservations')).toBeVisible()
+  const pane = page.locator('.pane')
+  await expect(pane.locator('.work-yours .work-row')).toHaveCount(3)
+  await expect(page.getByRole('button', { name: 'For You, 4 waiting' })).toBeVisible() // Three rows and one connector approval.
+  await expect(row(page, 'Studio Nord')).toHaveText(/No reply yet.*Checks Tue 09:00/)
+  await expect(row(page, 'Water the plants')).toHaveText(/Every day 18:00/)
+  await expect(row(page, 'Collect the travel').getByRole('img', { name: 'Ready to read' })).toBeVisible()
+  await expect(row(page, 'Order bird seed')).toBeHidden()
   await look('tasks')
-  await page.getByLabel('Complete Compare seat reservations').click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'complete', target: taskId, rev: 3 }])
+  await pane.locator('summary', { hasText: 'To do' }).click()
+  await expect(row(page, 'Compare seat reservations')).toBeVisible()
+})
+
+test('an email is approved on its own page, exactly as shown @phone', async ({ page, server, open, look }) => {
+  await open()
+  const card = page.locator('.work-card', { hasText: 'Lake Hotel' }), stage = page.locator('.stage')
+  await card.getByRole('button').click()
+  expect(server.sent('work.change')).toEqual([]) // Review only opens it.
+  for (const text of ['nora@example.org', 'desk@lakehotel.example', 'Garden room on Friday', 'Hello, is the garden room free on Friday for two people?', 'Drafted the email'])
+    await expect(stage.getByText(text, { exact: false }).first()).toBeVisible()
+  await expect(card).toHaveClass(/is-open/)
+  await look('task-email')
+  await stage.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'confirm_write', target: items.email.id, digest: 'e'.repeat(64) }])
+  // The same page and card follow the message on its way.
+  list(server, [{ ...items.email, group: 'progress', phase: 'working', line: 'Sending', requestId: undefined }], [workspace.requests[0]!])
+  await server.changed()
+  await expect(stage.getByRole('heading', { name: 'Sending' })).toBeVisible()
+  await expect(card).toContainText('Sending')
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+})
+
+test('a field the page does not know is still shown before approval', async ({ page, server, open }) => {
+  const email = workspace.requests[1]!
+  list(server, [items.email], [{ ...email, proposal: { ...email.proposal, hold: 'Copy to archive@example.org' } }])
+  await open()
+  await page.locator('.work-card', { hasText: 'Lake Hotel' }).getByRole('button').click()
+  await expect(page.locator('.stage').getByText('Copy to archive@example.org')).toBeVisible()
+})
+
+test('stopping is undone with one click, and asks only when it cannot be', async ({ page, server, open, look }) => {
+  await open('#tasks')
+  const stage = page.locator('.stage'), menu = stage.getByLabel('Task options')
+  await row(page, 'Studio Nord').click()
+  await expect(stage.getByText('Next check Tuesday')).toBeVisible()
+  await look('task-waiting')
+  await menu.click()
+  await page.keyboard.press('Escape') // Closes the menu and keeps the task.
+  await expect(stage.getByRole('button', { name: 'Stop task' })).toBeHidden()
+  await expect(menu).toBeFocused()
+  await menu.click()
+  await stage.getByRole('button', { name: 'Stop task' }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'cancel_commitment', target: items.reply.id, rev: 1 }])
+  const reopen = { action: 'reopen_commitment', target: items.reply.id, rev: 2 }
+  list(server, [{ ...items.reply, group: 'closed', phase: 'stopped', line: 'Stopped', nextAt: undefined, actions: { reopen } }])
+  await server.changed()
+  await expect(stage.getByLabel('Tell Pip about this task')).toBeHidden()
+  await stage.getByRole('button', { name: 'Reopen' }).click()
+  await expect.poll(() => server.sent('work.change').at(-1)).toMatchObject(reopen)
+
+  list(server, [{ ...items.plants, actions: { ...items.plants.actions, final: true } }])
+  await stage.getByRole('button', { name: 'Back to Tasks' }).click()
+  await server.changed()
+  await row(page, 'Water the plants').click()
+  let asked = ''
+  page.once('dialog', (dialog) => { asked = dialog.message(); void dialog.dismiss() })
+  await menu.click()
+  await stage.getByRole('button', { name: 'Stop task' }).click()
+  expect(asked).toContain('can’t reopen')
+  expect(server.sent('work.change')).toHaveLength(2)
+})
+
+test('a message about a task goes to its own conversation and survives a failure @phone', async ({ page, server, open }) => {
+  await open('#tasks')
+  const stage = page.locator('.stage'), field = stage.getByLabel('Tell Pip about this task')
+  await page.locator('.pane summary', { hasText: 'To do' }).click()
+  await row(page, 'Compare seat').click()
+  if (test.info().project.name === 'phone') await expect(page.getByLabel('Message Pip')).toBeHidden() // It would send somewhere else.
+  await field.fill('Only window seats')
+  server.replies.set('chat.send', Error('busy'))
+  await stage.getByLabel('Send to this task').click()
+  await expect(stage.getByRole('status')).toContainText('Not sent.')
+  await expect(field).toHaveValue('Only window seats')
+  server.replies.delete('chat.send')
+  // A refresh redraws the page without touching what was typed.
+  await server.changed()
+  await expect(field).toHaveValue('Only window seats')
+  await field.press('Enter')
+  await expect(stage.getByRole('status')).toContainText('Pip answers in Rail trip')
+  const [first, second] = server.sent('chat.send')
+  expect(first).toMatchObject({ topicId: railTopic, body: 'About “Compare seat reservations”: Only window seats' })
+  expect(second).toEqual(first) // The same command, so it cannot arrive twice.
+  await expect(field).toHaveValue('')
+})
+
+test('a finished task shows its result and leaves the list when it is accepted', async ({ page, server, open }) => {
+  await open('#tasks')
+  const stage = page.locator('.stage')
+  await row(page, 'Collect the travel').click()
+  await expect(stage.getByText('It isn’t confirmed that this is complete.')).toBeVisible()
+  await expect(stage.getByText('The March train ticket is missing.')).toBeVisible()
+  await stage.getByRole('button', { name: 'Mark as done' }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'accept_task', target: items.ready.id, rev: 2 }])
+  // An item the server no longer lists says so instead of offering old actions.
+  list(server, [])
+  await server.changed()
+  await expect(stage.getByRole('heading', { name: 'Finished' })).toBeVisible()
+  await expect(stage.getByRole('button', { name: 'Mark as done' })).toHaveCount(0)
+})
+
+test('an unknown state stays readable', async ({ page, server, open }) => {
+  list(server, [{ ...items.running, phase: 'on_hold', line: undefined }])
+  await open('#tasks')
+  await expect(row(page, 'Summarize the lease')).toHaveText(/On hold/)
+  await row(page, 'Summarize the lease').click()
+  await expect(page.locator('.stage').getByRole('heading', { name: 'On hold' })).toBeVisible()
 })
 
 test('a document is edited where it is read and keeps its draft @phone', async ({ page, server, open, look }) => {

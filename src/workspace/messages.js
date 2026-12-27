@@ -18,14 +18,14 @@ import { ask, requestView } from './requests'
 import { scheduleView } from './schedules'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
-import { commitmentLabel, commitmentView, taskView } from './tasks'
 import { briefAction } from './today'
 import { draft, goto, topicName } from './topics'
 import { messageMenu, messageTrace } from './trace'
 import { callEntry } from './transcript'
 import { saveCall, sendVoice } from './voice'
+import { cards, workItem, workView } from './work'
 
-function message(m, receipt) {
+function message(m, receipt, place) {
   const mine = m.author === 'owner'
   const { box, bubble } = chatBubble(el, mine)
   box.id = 'message-' + m.id
@@ -48,7 +48,7 @@ function message(m, receipt) {
           bubble.append(
             act(
               v.text,
-              () => (promise ? commitmentView(promise) : task ? taskView(task) : request ? requestView(request) : goto(v.topicId)),
+              () => (workItem(v.id) ? workView(v.id) : request ? requestView(request) : goto(v.topicId || (task ?? promise).topicId)),
               'inline-link',
             ),
           )
@@ -58,11 +58,10 @@ function message(m, receipt) {
     }
   } else if (!m.requests?.some((r) => r.presentation?.prompt === m.body)) words(bubble, m.body)
   if (bubble.childNodes.length) box.append(bubble)
-  for (const c of list(store.ws.commitments).filter(c => c.origin === m.id || c.notice === m.id))
-    box.append(act(c.title + ' · ' + commitmentLabel(c) + ' ›', () => commitmentView(c), 'inline-link'))
   if (m.file) fileRow(box, m.file)
   for (const d of list(m.documents)) item(box, d.title, 'Open document', () => documentView(d))
-  for (const r of list(m.requests)) box.append(ask(r))
+  const placed = place(box, m)
+  for (const r of list(m.requests)) if (!placed.some((w) => w.id === r.id || w.requestId === r.id)) box.append(ask(r))
   const code = m.loginCode && codeCard(m.loginCode)
   if (code) box.append(code)
   if (m.panel?.weather) box.append(weatherCard(m.panel.weather))
@@ -86,6 +85,7 @@ function message(m, receipt) {
   }
   for (const id of list(m.topicLinks)) box.append(act(topicName(id) + ' ›', () => goto(id), 'inline-link'))
   for (const s of list(m.scheduleLinks)) {
+    if (placed.some((w) => w.id === s.id)) continue
     const active = !s.delivery && store.ws.schedules.find(job => job.id === s.id)
     const run = active ? { ...active, outcome: active.running ? 'running' : 'scheduled' } :
       store.ws.scheduleActivity?.find((r) => r.scheduleId === s.id && (!s.delivery || r.scheduledFor === s.when))
@@ -203,6 +203,7 @@ export function timeline() {
       content.append(div('review-receipt',item.title + ' · ' + (statuses[item.state] || 'No longer available')))
     }
   }
+  const place = cards(rows)
   const lastRead = rows.findLast(
     (m) => m.author === 'owner' && ['completed', 'running'].includes(m.state),
   )
@@ -229,7 +230,7 @@ export function timeline() {
             : m === lastSent
               ? 'Sent'
               : ''
-    content.append(message(m, receipt))
+    content.append(message(m, receipt, place))
     if (m.author === 'assistant' && m.replyTo) {
       for (const item of approvals) if (item.originId === m.replyTo) showApproval(item)
     }

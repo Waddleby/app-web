@@ -9,6 +9,7 @@ import { app } from './state'
 import { editor, modal, notice } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
 import { list, pretty, uuid } from '../ui/format'
+import { insights } from '../workspace/insights'
 import { store } from '../workspace/store'
 import { type Action, type Fields, work } from '../workspace/sync'
 import { topicName } from '../workspace/topics'
@@ -210,8 +211,11 @@ export function linksPage(box: Element) {
     row(a.service, accountName(a), [areaLabel(a.id), areaReason(a.id), repositoryCount(a.id)].filter(Boolean).join(' · '), () => editAccount(a), 'Change')))
   const saved = el('div')
   saved.id = 'saved-links'
-  box.append(saved)
+  const known = el('div')
+  known.id = 'insights'
+  box.append(saved, known)
   savedLinks()
+  insights()
 }
 
 /** Links kept in the workspace. sync.ts redraws them after every change. */
@@ -231,10 +235,8 @@ export function savedLinks() {
     row('', l.title, [pretty(l.kind), topicName(l.topicId), l.reference !== l.title && l.reference, l.source && sourceName(l.source), l.inactive && 'Account not connected'].filter(Boolean).join(' · '), () => {
       if (confirm(`Remove the link to “${l.title}” from ${topicName(l.topicId)}?`)) change('forget_link', { target: l.id, rev: l.rev }, 'Link removed')
     }, 'Remove')), 'Updates that match a link go to its topic.')
-  const groups = new Set(list(ws.matterNodes).map((n) => n.cluster)).size
   const learned = list(ws.attention?.learned).length
   const more: Element[] = []
-  if (groups) more.push(row('', 'Grouped updates', `${groups} ${groups === 1 ? 'person or issue' : 'people and issues'}`, () => { location.hash = '#settings/activity' }, '›'))
   if (learned) more.push(row('', 'What I learned', `${learned} ${learned === 1 ? 'preference' : 'preferences'} in Your Day`, () => { location.hash = '#settings/day' }, '›'))
   section(box, 'On other pages', more)
 }

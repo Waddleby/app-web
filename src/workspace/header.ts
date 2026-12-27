@@ -8,10 +8,10 @@ import { header, inspector, pane, phone, settings, sidebar, title, toolbar } fro
 import { act, div, symbol } from './parts'
 import { birdState } from './presence'
 import { closeSidebar, openList, openSidebar } from './panes'
-import { pending } from './requests'
 import { type List, store } from './store'
 import { goto, topicName } from './topics'
 import { callVoice } from './voice'
+import { needs } from './work'
 
 /** An icon button that names itself as soon as it is pointed at. */
 function tool(key: string, label: string, handler: () => unknown) {
@@ -47,7 +47,7 @@ title.append(details)
 
 /** A question or approval in this conversation still needs the owner. */
 export function needsOwner(id: string) {
-  return pending().some((r) => r.topicId === id) || list(store.page.approvals).some((a) => a.topicId === id && a.state === 'pending')
+  return needs().some((w) => w.topicId === id) || list(store.page.approvals).some((a) => a.topicId === id && a.state === 'pending')
 }
 /** A topic is a rounded square with its initial, as in the Apple apps. Only the assistant is round. */
 export function tile(name: string) {
@@ -64,7 +64,7 @@ export function renderHeader() {
   waiting.setAttribute('aria-label', 'Another chat needs you')
   toggles.chats.dataset.tip = phone.matches ? 'Menu' : 'Chats'
   toggles.chats.setAttribute('aria-expanded', String(!sidebar.hidden))
-  const requests = pending().length + tools.reviews().length
+  const requests = needs().length + tools.reviews().length
   count.textContent = requests ? String(requests) : ''
   toggles.today.setAttribute('aria-label', requests ? 'For You, ' + requests + ' waiting' : 'For You')
   for (const key of ['today', 'tasks', 'artifacts'] as const)

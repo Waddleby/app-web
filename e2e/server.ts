@@ -22,6 +22,7 @@ export class Server {
       case 'chat.history': return body.scope === data.railTopic ? data.topicHistory : data.history
       case 'plan.today': case 'GET /v1/chat/today': return data.plan
       case 'document.get': return data.documentPage
+      case 'work.get': return data.workPage(Object.values(data.items).find((w) => w.id === body.id)!)
       case 'activity.list': case 'GET /v1/chat/activity': return data.activity
       case 'chat.send': case 'work.change': case 'memory.change': return { ...data.history, messages: [] }
       case 'GET /v1/settings/login': return data.enrollment

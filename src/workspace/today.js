@@ -5,12 +5,11 @@ import { list, pretty, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
 import { act, div, empty, item, show } from './parts'
-import { ask, pending } from './requests'
-import { reviewRoutine, scheduleView } from './schedules'
+import { reviewRoutine } from './schedules'
 import { store } from './store'
 import { work } from './sync'
-import { commitmentRows, taskRows } from './tasks'
 import { draft, goto, topicName } from './topics'
+import { needs, workItem, workRow } from './work'
 
 export function briefAction(parent, brief, row, task, promise) {
   let label, instruction, id
@@ -47,50 +46,30 @@ export function today(content) {
     el('small', '', day.day + ' · ' + day.zone),
   )
   content.append(banner)
-  const requests = pending(),
-    reviews = tools.reviews()
+  const mine = needs(), reviews = tools.reviews()
   const blockers = store.ws.topics.filter(t => !t.archived && t.blocker)
-  if (requests.length || reviews.length || blockers.length) {
-    content.append(el('h2', '', 'Needs your attention'))
-    for (const t of blockers) item(content, t.title, t.blocker, () => goto(t.id))
-    for (const review of reviews) content.append(review)
-    for (const r of requests) {
-      const wrap = div('review-item'),
-        head = div('row-actions')
-      head.append(
-        act(topicName(r.topicId), () => goto(r.topicId), 'inline-link'),
-        act('Snooze 1h', () =>
-          work('snooze', {
-            target: r.id,
-            status: 'decision',
-            rev: store.ws.version,
-            at: new Date(Date.now() + 3600000).toISOString(),
-          }),
-        ),
-      )
-      wrap.append(head, ask(r))
-      content.append(wrap)
-    }
+  if (mine.length || reviews.length || blockers.length) {
+    const turn = el('section', 'work-yours')
+    turn.append(el('h2', '', 'Needs you'))
+    for (const w of mine) workRow(turn, w)
+    for (const review of reviews) turn.append(review)
+    for (const t of blockers) item(turn, t.title, t.blocker, () => goto(t.id))
+    content.append(turn)
   }
-  let count = requests.length + reviews.length + blockers.length
+  let count = mine.length + reviews.length + blockers.length
   function section(label, rows, render) {
     if (!rows.length) return
     count += rows.length
     content.append(el('h2', '', label))
     for (const row of rows) render(row)
   }
-  const waiting = list(store.ws.commitments).filter(c => c.waitingOn === 'other' && c.state === 'waiting'
-    && !list(store.ws.snoozes).some(s => s.kind === 'commitment' && s.target === c.id && Date.parse(s.until) > Date.now()))
-    .sort((a,b) => Date.parse(a.dueAt)-Date.parse(b.dueAt))
-  const running = [...list(store.ws.schedules).filter(j => j.running), ...store.ws.tasks.filter(t => ['queued','running'].includes(t.state))]
-  const visible = day.items.filter(v => ![...requests,...waiting,...running].some(x => x.id === v.id))
+  const busy = list(store.ws.work).filter(w => w.group === 'progress')
+  const waiting = busy.filter(w => w.kind === 'commitment'), running = busy.filter(w => w.phase === 'working')
+  const above = [...mine, ...waiting, ...running]
+  const visible = day.items.filter(v => !above.some(w => w === workItem(v.id)))
   function focus(v) {
-    const task = store.ws.tasks.find(t => t.id === v.id)
-    const commitment = list(store.ws.commitments).find(c => c.id === v.id)
-    const job = list(store.ws.schedules).find(j => j.id === v.id)
-    if (commitment) commitmentRows(content, [commitment])
-    else if (task) taskRows(content,[task])
-    else if (job) item(content, job.detail, topicName(job.topicId) + ' · ' + (job.running ? 'Running' : when(job.dueAt)), () => scheduleView(job))
+    const known = workItem(v.id)
+    if (known) workRow(content, known)
     else item(content, v.title, [v.project, v.when, v.starter].filter(Boolean).join(' · '), () => goto(v.topicId))
   }
   const feedback = (v,status) => work('suggestion_feedback',{target:v.id,rev:v.rev,status})
@@ -150,9 +129,9 @@ export function today(content) {
   }
   if (day.focus && !day.capacity?.blocks.some(b=>b.id===day.focus.taskId) && !list(day.suggestions).some(v=>v.kind==='opening' && v.detail===day.focus.title)) section('Suggested focus', [day.focus], f => item(content, f.title, [f.window, f.reason].filter(Boolean).join(' · ')))
   section('Today',visible.filter(v => ['needs','first'].includes(v.group)), focus)
-  section('Waiting on others',waiting,focus)
+  section('Waiting on others',waiting,w=>workRow(content,w))
   section('In the background',[...running,...list(store.ws.activeBriefs)],v=>{
-    if (v.detail || v.title) focus(v)
+    if (v.group) workRow(content,v)
     else item(content,v.kind === 'morning' ? 'Morning brief' : 'Meeting preparation',topicName(v.topicId),()=>goto(v.topicId))
   })
   const seen = new Set()

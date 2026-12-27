@@ -3,7 +3,6 @@ import { companion } from '../ui/bird'
 import { dialog, editor } from '../ui/dialog'
 import { button, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
-import { icon } from '../ui/icons'
 import { documentView } from './documents'
 import { fileRow } from './files'
 import { details, renderHeader } from './header'
@@ -12,12 +11,11 @@ import { learning, notes } from './memory'
 import { act, disclosure, div, entry, item, show, symbol } from './parts'
 import { birdState } from './presence'
 import { projectPanel } from './project'
-import { pending, requestView } from './requests'
 import { scheduleView } from './schedules'
 import { store } from './store'
 import { work } from './sync'
-import { commitmentRows, taskRows } from './tasks'
 import { goto } from './topics'
+import { workIn, workRow } from './work'
 
 shade.onclick = () => closeInspector()
 compact.onchange = () => positionInspector()
@@ -107,12 +105,7 @@ export function renderInspector() {
   const heading = (label) => panel.append(el('h2', '', label))
   const hint = (text) => panel.append(el('p', 'inspector-hint', text))
   if (tab === 'Tasks') {
-    const tasks = scoped(store.ws.tasks)
-    const active = tasks.filter((v) => ['running', 'queued'].includes(v.state))
-    const open = tasks.filter((v) => !['running', 'queued', 'done', 'cancelled'].includes(v.state))
-    const jobs = scoped(store.ws.schedules)
-    const running = jobs.filter((v) => v.running || v.kind === 'research')
-    const scheduled = jobs.filter((v) => !v.running && v.kind !== 'research')
+    const mine = workIn(id), group = (key) => mine.filter((w) => w.group === key)
     const plans = scoped(store.ws.briefPlans)
     const briefs = scoped(store.ws.activeBriefs)
     const replies = store.page.messages.filter(
@@ -120,27 +113,16 @@ export function renderInspector() {
     )
     const project = store.ws.topics.find(t => t.id === id && !t.archived)
     if (project) projectPanel(panel, project)
+    if (group('needs').length) heading('Needs you')
+    for (const w of group('needs')) workRow(panel, w)
     heading('In progress')
-    if (!running.length && !active.length && !briefs.length && !replies.length) hint('Nothing running')
+    if (!group('progress').length && !briefs.length && !replies.length) hint('Nothing running')
     for (const brief of briefs)
       item(panel, brief.kind === 'morning' ? 'Morning brief' : 'Meeting brief', 'Preparing…')
-    for (const job of running)
-      item(panel, job.detail, job.running ? 'Running' : 'Queued', () => scheduleView(job)).prepend(
-        icon('clock'),
-      )
     for (const m of replies)
       item(panel, store.ws.identity.name, m.state === 'queued' ? 'Reply queued' : 'Preparing a reply…')
-    taskRows(panel, active)
-    const requests = scoped(pending())
-    if (requests.length) heading('Needs you')
-    for (const r of requests)
-      item(panel, r.presentation?.prompt || r.proposal?.detail || 'Review request', 'Waiting for input', () =>
-        requestView(r),
-      )
-    const promises = scoped(store.ws.commitments).filter(c => ['waiting','due'].includes(c.state))
-    if (promises.length) { heading('Commitments'); commitmentRows(panel, promises) }
-    heading('Scheduled')
-    if (!scheduled.length && !plans.length) hint('Ask for a reminder or a brief in this chat.')
+    for (const w of group('progress')) workRow(panel, w)
+    if (plans.length) heading('Briefs')
     for (const plan of plans) {
       const row = item(panel, plan.title, plan.nextAt ? when(plan.nextAt) : 'Paused', () => {
         show(plan.title)
@@ -156,12 +138,8 @@ export function renderInspector() {
         ),
       )
     }
-    for (const job of scheduled)
-      item(panel, job.detail, when(job.dueAt) || 'Scheduled', () => scheduleView(job))
-    if (open.length) {
-      heading('Open tasks')
-      taskRows(panel, open)
-    }
+    if (group('todo').length) heading('To do')
+    for (const w of group('todo')) workRow(panel, w)
     if (!t?.archived)
       panel.append(
         act(

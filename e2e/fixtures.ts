@@ -27,6 +27,35 @@ export const approval = {
 }
 const document = { id: id(30), topicId: chatId, title: 'Packing list', rev: 2, current: 2, following: false }
 
+const email = {
+  id: id(7), topicId: chatId, messageId: id(21), state: 'pending', targetRev: 0, account: 'nora@example.org', delivery: 'pending', digest: hex('e', 64),
+  expiresAt: '2031-05-04T09:00:00Z', presentation: { kind: 'connector_write', version: 1 },
+  proposal: {
+    tool: 'connector_write', integration: 'google', operation: 'create_email', destination: 'desk@lakehotel.example', title: 'Garden room on Friday',
+    detail: 'Hello, is the garden room free on Friday for two people?\nThanks, Nora', goal: 'Lake Hotel confirms the garden room', followUp: 'Hello, could you confirm the room?',
+  },
+}
+const command = (action: string, target: string, rev: number) => ({ action, target, rev })
+/** What the server derives from the records below, in its order. */
+export const items = {
+  email: { id: email.id, kind: 'request', topicId: chatId, title: 'Lake Hotel confirms the garden room', group: 'needs', phase: 'decide', line: 'Email ready to review', requestId: email.id, messageId: id(21) },
+  question: { id: question.id, kind: 'request', topicId: chatId, title: 'Which rooms work?', group: 'needs', phase: 'decide', line: 'Has a question for you', requestId: question.id, messageId: id(23) },
+  ready: {
+    id: id(12), kind: 'task', topicId: chatId, title: 'Collect the travel receipts', group: 'needs', phase: 'ready', line: '11 ready, 1 missing',
+    actions: { done: command('accept_task', id(12), 2), reopen: command('reopen', id(12), 2) },
+  },
+  running: { id: id(11), kind: 'task', topicId: chatId, title: 'Summarize the lease', group: 'progress', phase: 'working', line: 'Reading page 12 of 20', actions: { stop: command('cancel', id(11), 1) } },
+  reply: {
+    id: id(40), kind: 'commitment', topicId: chatId, title: 'Studio Nord sends the plans', group: 'progress', phase: 'waiting', line: 'No reply yet', nextAt: '2031-05-06T07:00:00Z', messageId: id(20),
+    actions: { stop: command('cancel_commitment', id(40), 1), done: command('complete_commitment', id(40), 1) },
+  },
+  plants: {
+    id: id(50), kind: 'schedule', topicId: chatId, title: 'Water the plants', group: 'progress', phase: 'waiting', line: 'Nothing new last time', nextAt: '2031-05-03T16:00:00Z', repeat: 'daily',
+    actions: { stop: command('cancel_schedule', id(50), 1) },
+  },
+  seats: { id: taskId, kind: 'task', topicId: railTopic, title: 'Compare seat reservations', group: 'todo', phase: 'todo', actions: { start: command('run', taskId, 3), done: command('complete', taskId, 3), stop: command('cancel', taskId, 3) } },
+  seed: { id: id(13), kind: 'task', topicId: chatId, title: 'Order bird seed', group: 'closed', phase: 'done', actions: { reopen: command('reopen', id(13), 2) } },
+}
 export const workspace = {
   version: 52, snoozes: [], initiative: 'Balanced', paused: false, identity, attention,
   topics: [
@@ -37,11 +66,13 @@ export const workspace = {
   tasks: [
     { id: taskId, topicId: railTopic, title: 'Compare seat reservations', status: '', state: 'open', rev: 3 },
     { id: id(11), topicId: chatId, title: 'Summarize the lease', status: '', state: 'running', rev: 1 },
-    { id: id(12), topicId: chatId, title: 'Order bird seed', status: '', state: 'done', rev: 2 },
+    { id: id(12), topicId: chatId, title: 'Collect the travel receipts', status: '11 ready, 1 missing', state: 'done', rev: 2 },
+    { id: id(13), topicId: chatId, title: 'Order bird seed', status: '', state: 'done', rev: 2 },
   ],
-  requests: [question],
+  requests: [question, email],
+  work: Object.values(items),
   commitments: [{
-    id: id(40), topicId: chatId, origin: id(20), title: 'Lake Hotel confirms the booking', dueAt: '2031-05-04T10:00:00Z',
+    id: id(40), topicId: chatId, origin: id(20), title: 'Studio Nord sends the plans', dueAt: '2031-05-06T07:00:00Z',
     state: 'waiting', rev: 1, waitingOn: 'other',
   }],
   schedules: [{
@@ -76,7 +107,7 @@ export const history = {
   }, {
     id: id(21), seq: 41, rev: 1, author: 'assistant', replyTo: id(20), createdAt: '2031-05-03T08:01:00Z',
     body: 'The **08:02** leaves platform 7 and arrives at 08:58. Details at https://example.org/trains and `IC 61`.',
-    documents: [document],
+    documents: [document], requests: [email],
   }, {
     id: id(22), seq: 42, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:20:00Z', body: 'Great. Find a room too.',
   }, {
@@ -98,6 +129,20 @@ export const plan = {
     }],
   },
 }
+const step = (at: string, kind: string, line: string) => ({ at, kind, line })
+const details: Record<string, object> = {
+  [items.email.id]: { doneWhen: 'Lake Hotel confirms the garden room', log: [step('2031-05-03T08:01:00Z', 'started', 'Drafted the email')] },
+  [items.ready.id]: {
+    doneWhen: 'Every receipt on the list has a source', detail: 'It isn’t confirmed that this is complete.', unconfirmed: true, documentIds: [document.id],
+    result: 'I found **11 receipts** in two mailboxes. The March train ticket is missing.',
+    log: [step('2031-05-03T06:58:00Z', 'result', '11 ready, 1 missing'), step('2031-05-02T16:30:00Z', 'started', 'Started')],
+  },
+  [items.reply.id]: {
+    detail: 'Each new message is checked. If nothing arrives by then, you’re asked.',
+    log: [step('2031-05-02T14:22:00Z', 'sent', 'Sent it'), step('2031-05-02T14:21:00Z', 'answered', 'You approved it'), step('2031-05-02T14:18:00Z', 'started', 'Drafted the email')],
+  },
+}
+export const workPage = (item: { id: string }) => ({ ...base, messages: [], work: { item, log: [], ...details[item.id] } })
 export const documentPage = {
   ...base, messages: [],
   document: {
@@ -285,6 +330,7 @@ export const codeReply = { ...history, messages: [{ ...history.messages[1]!, bod
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
   ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ...Object.values(items).map((item): [string, unknown] => ['WorkDetailPage', workPage(item)]),
   ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]

@@ -11,6 +11,7 @@ export interface Methods {
   'decisions.list': { params: DecisionQuery; result: DecisionsPage }
   'records.list': { params: RecordQuery; result: RecordsPage }
   'document.get': { params: EditionQuery; result: DocumentPage }
+  'work.get': { params: ById; result: WorkDetailPage }
   'investigation.get': { params: ById; result: InvestigationPage }
   'sources.list': { params: ById; result: SourcesPage }
   'trace.get': { params: ById; result: TracePage }
@@ -71,6 +72,7 @@ export interface Routes {
   'GET /v1/chat/decisions': { body: undefined; result: DecisionsPage }
   'GET /v1/chat/records': { body: undefined; result: RecordsPage }
   'GET /v1/chat/documents/{id}': { body: undefined; result: DocumentPage }
+  'GET /v1/chat/work/{id}': { body: undefined; result: WorkDetailPage }
   'GET /v1/chat/investigations/{id}': { body: undefined; result: InvestigationPage }
   'GET /v1/chat/sources/{id}': { body: undefined; result: SourcesPage }
   'GET /v1/chat/trace/{id}': { body: undefined; result: TracePage }
@@ -184,6 +186,11 @@ export type RecordQuery =
  */
 export type WorkChange =
   | DoAppOption
+  | DoAcceptTask
+  | DoCheckTask
+  | DoReopenCommitment
+  | DoResumeSchedule
+  | DoStopWorker
   | DoRunProgram
   | DoManageProject
   | DoWorkflow
@@ -349,6 +356,7 @@ export type UsagePage = Page & Required<Pick<Page, 'usage'>>
 export type TracePage = Page & Required<Pick<Page, 'trace'>>
 export type SourcesPage = Page & Required<Pick<Page, 'evidence'>>
 export type InvestigationPage = Page & Required<Pick<Page, 'reviewParts'>>
+export type WorkDetailPage = Page & Required<Pick<Page, 'work'>>
 export type DocumentPage = Page & Required<Pick<Page, 'document'>>
 export type UploadPage = Page & Required<Pick<Page, 'part'>>
 export type DownloadPage = Page & Required<Pick<Page, 'part'>>
@@ -364,6 +372,7 @@ export type ClientFrame =
   | RecordsListRequest
   | DocumentGetRequest
   | InvestigationGetRequest
+  | WorkGetRequest
   | SourcesListRequest
   | TraceGetRequest
   | UsageSummaryRequest
@@ -461,6 +470,11 @@ export interface Contract {
   DoSaveBrief?: DoSaveBrief
   DoPreviewBrief?: DoPreviewBrief
   DoBriefStatus?: DoBriefStatus
+  DoAcceptTask?: DoAcceptTask
+  DoCheckTask?: DoCheckTask
+  DoReopenCommitment?: DoReopenCommitment
+  DoResumeSchedule?: DoResumeSchedule
+  DoStopWorker?: DoStopWorker
   DoCancelSchedule?: DoCancelSchedule
   DoUpdateSchedule?: DoUpdateSchedule
   DoCompleteCommitment?: DoCompleteCommitment
@@ -690,6 +704,9 @@ export interface Contract {
   Choice?: Choice
   PricePoint?: PricePoint
   Snooze?: Snooze
+  WorkAction?: WorkAction
+  WorkItem?: WorkItem
+  WorkDetail?: WorkDetail
   WorkTask?: WorkTask
   TaskPlan?: TaskPlan
   PlanSignal?: PlanSignal
@@ -721,6 +738,7 @@ export interface Contract {
   TraceAttempt?: TraceAttempt
   SourcesPage?: SourcesPage
   InvestigationPage?: InvestigationPage
+  WorkDetailPage?: WorkDetailPage
   DocumentPage?: DocumentPage
   UploadPage?: UploadPage
   DownloadPage?: DownloadPage
@@ -739,6 +757,7 @@ export interface Contract {
   DecisionsListRequest?: DecisionsListRequest
   RecordsListRequest?: RecordsListRequest
   DocumentGetRequest?: DocumentGetRequest
+  WorkGetRequest?: WorkGetRequest
   InvestigationGetRequest?: InvestigationGetRequest
   SourcesListRequest?: SourcesListRequest
   TraceGetRequest?: TraceGetRequest
@@ -1640,6 +1659,61 @@ export interface DoBriefStatus {
   commandId: Identifier
   action: 'brief_status'
   status: 'pause' | 'resume' | 'delete'
+  target: Identifier
+  rev: number
+}
+/**
+ * Close a finished task the owner has read. Reopen brings it back.
+ */
+export interface DoAcceptTask {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'accept_task'
+  target: Identifier
+  rev: number
+}
+/**
+ * Look again now instead of at the planned time.
+ */
+export interface DoCheckTask {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'check_task'
+  target: Identifier
+  rev: number
+}
+/**
+ * Wait again after a stop, a completion or an unanswered check.
+ */
+export interface DoReopenCommitment {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'reopen_commitment'
+  target: Identifier
+  rev: number
+}
+/**
+ * Start a stopped routine again at its next usual time.
+ */
+export interface DoResumeSchedule {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'resume_schedule'
+  target: Identifier
+  rev: number
+}
+/**
+ * Stop a private check and everything it started. This cannot be undone.
+ */
+export interface DoStopWorker {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'stop_worker'
   target: Identifier
   rev: number
 }
@@ -3020,6 +3094,7 @@ export interface Capabilities {
   decisionActions: string[]
 }
 export interface Page {
+  work?: WorkDetail
   approvals?: ToolApproval[]
   capabilities?: Capabilities
   apps?: AppCatalog
@@ -3048,6 +3123,95 @@ export interface Page {
   topicMemory?: MemorySnapshot
   usage?: Usage
   workspace?: Workspace
+}
+export interface WorkDetail {
+  item: WorkItem
+  detail?: string
+  doneWhen?: string
+  /**
+   * The run ended without showing that the task is complete.
+   */
+  unconfirmed?: boolean
+  result?: string
+  documentIds?: Identifier[]
+  /**
+   * Newest first.
+   */
+  log: {
+    at: string
+    /**
+     * Currently started, progress, waiting, woke, asked, answered, sent, result, blocked, failed, done, stopped or reopened.
+     */
+    kind: string
+    line: string
+    messageId?: Identifier
+  }[]
+}
+/**
+ * One thing Pip does for the owner. The server derives group, phase and line on every read. Show an unknown phase as text without a symbol of its own.
+ */
+export interface WorkItem {
+  id: Identifier
+  /**
+   * Currently task, request, commitment, schedule, monitor, worker or reviews.
+   */
+  kind: string
+  topicId: Identifier
+  title: string
+  group: 'needs' | 'progress' | 'todo' | 'closed'
+  /**
+   * Currently decide, failed, ready, working, waiting, todo, done or stopped.
+   */
+  phase: string
+  line?: string
+  /**
+   * When Pip looks again, or the deadline of the owner's own work.
+   */
+  nextAt?: string
+  repeat?: 'daily' | 'weekly'
+  /**
+   * The decision that belongs to this item. Never show another one in its place.
+   */
+  requestId?: string
+  /**
+   * The message that shows this item as a card.
+   */
+  messageId?: string
+  actions?: {
+    stop?: WorkAction
+    reopen?: WorkAction
+    check?: WorkAction
+    done?: WorkAction
+    start?: WorkAction
+    /**
+     * Reopen cannot undo this stop. Ask before sending it.
+     */
+    final?: boolean
+  }
+}
+/**
+ * A complete command. Add only chatId, mode and commandId.
+ */
+export interface WorkAction {
+  action:
+    | 'cancel'
+    | 'reopen'
+    | 'complete'
+    | 'run'
+    | 'accept_task'
+    | 'check_task'
+    | 'cancel_commitment'
+    | 'complete_commitment'
+    | 'reopen_commitment'
+    | 'cancel_schedule'
+    | 'resume_schedule'
+    | 'stop_monitor'
+    | 'check_monitor'
+    | 'resume_monitor'
+    | 'stop_worker'
+    | 'cancel_reviews'
+  target: Identifier
+  rev: number
 }
 export interface AppCatalog {
   settings: boolean
@@ -3994,6 +4158,7 @@ export interface UsageSource {
   useful: number
 }
 export interface Workspace {
+  work?: WorkItem[]
   notificationAreas?: {
     id: string
     source: string
@@ -4782,6 +4947,11 @@ export interface DocumentGetRequest {
 export interface InvestigationGetRequest {
   id: Identifier
   method: 'investigation.get'
+  params: ById
+}
+export interface WorkGetRequest {
+  id: Identifier
+  method: 'work.get'
   params: ById
 }
 export interface SourcesListRequest {
