@@ -4,12 +4,12 @@ import { duration } from '../ui/format'
 import { icon } from '../ui/icons'
 import { phone, root, scroller, titleBox } from './layout'
 import { act, div, symbol } from './parts'
-import { scrollMessage } from './messages'
+import { panelCard, scrollMessage } from './messages'
 import { ask } from './requests'
 import { birdState } from './presence'
 import { callQuestions, callReview, promptOf } from './spoken'
 import { keepingNewest } from './stage'
-import { saveLayout, store } from './store'
+import { type ShownCard, saveLayout, store } from './store'
 import { goto, topicName } from './topics'
 
 export interface CallControls {
@@ -26,6 +26,8 @@ export interface CallState {
   researching?: boolean
   seconds: number
   turns: Turn[]
+  /** What Pip showed, oldest first. */
+  cards?: ShownCard[]
 }
 interface Turn { owner: boolean; text: string }
 const statuses = { connecting: 'Connecting…', listening: 'Listening', speaking: 'Speaking', working: 'Working' }
@@ -108,6 +110,32 @@ export function showCall(controls: CallControls) {
   let asked = ''
   const hint = el('small')
 
+  // The newest card of an answer, and the way back to earlier ones. A question goes first.
+  const card = div('call-card'), pager = div('call-pager'), shelf = div('call-shown')
+  const count = el('span'), hide = act('Hide', () => putAway(true), 'call-hide')
+  const earlier = symbol('back', 'Earlier card', () => turn(-1)), later = symbol('back', 'Later card', () => turn(1))
+  const again = act('', () => putAway(false), 'call-answer'), line = el('span')
+  let newest = '', picked = '', away = false, drawn = ''
+  later.classList.add('is-later')
+  pager.append(earlier, count, later, hide)
+  card.append(pager, shelf)
+  again.append(line, el('b', '', 'Show'))
+  const position = () => {
+    const cards = state.cards ?? [], at = cards.findIndex((v) => v.id === picked)
+    return at < 0 ? cards.length - 1 : at
+  }
+  function turn(step: number) {
+    picked = state.cards![position() + step]?.id ?? ''
+    draw()
+  }
+  function putAway(hidden: boolean) {
+    away = hidden
+    picked = ''
+    if (!hidden) open = ''
+    draw()
+    ;(hidden ? again : hide).focus()
+  }
+
   const bar = div('call-bar'), main = div('call-main'), more = div('call-more')
   const barTitle = el('strong'), barNote = el('small'), barTime = el('span'), barDoing = el('span'), said = div('call-turns-now'), small = companion(store.ws.identity.color, 'idle')
   let minimized = false, open: '' | 'question' | 'all' = ''
@@ -134,10 +162,11 @@ export function showCall(controls: CallControls) {
   more.append(said, quiet)
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', 'Voice call')
-  bar.append(main, more, answer)
+  bar.append(main, more, answer, again)
   bar.onkeydown = (e) => {
-    if (e.key !== 'Escape' || !open) return
+    if (e.key !== 'Escape' || !open && card.hidden) return
     e.stopPropagation()
+    if (!open) return putAway(true)
     open = ''
     draw()
     go.focus()
@@ -179,6 +208,10 @@ export function showCall(controls: CallControls) {
     go.focus()
   }
   screen.onkeydown = (e) => { if (e.key === 'Escape') leave() }
+  // A large picture opens in the workspace, which waits behind the screen of a phone.
+  card.addEventListener('click', (e) => {
+    if (!screen.hidden && (e.target as Element).closest('.lead')) leave()
+  }, true)
   screen.append(shrink, who, face, screenCaption, review, slot, keys)
   root.append(screen)
   screenCaption.onscroll = () => cut(screenCaption)
@@ -205,6 +238,8 @@ export function showCall(controls: CallControls) {
     root.classList.toggle('call-here', store.topic === controls.topic)
     if (whole && question.parentElement !== slot) slot.append(question)
     else if (!whole && question.parentElement !== bar) bar.append(question)
+    const around = whole ? slot : bar
+    if (card.parentElement !== around) around.append(card, again)
     if (whole && review.parentElement !== screen) screen.insertBefore(review, slot)
     else if (!whole && review.parentElement !== more) more.append(review)
   }
@@ -231,7 +266,33 @@ export function showCall(controls: CallControls) {
     if (!shown && open === 'question') open = ''
     question.hidden = !shown || !whole && !open
     answer.hidden = !shown || whole || !!open
-    place.classList.toggle('is-asking', !!shown)
+    // A new card shows by itself, because the caller asked for it.
+    const shownCards = state.cards ?? [], top = shownCards.at(-1), at = position()
+    if ((top?.id ?? '') !== newest) {
+      newest = top?.id ?? ''
+      picked = ''
+      away = false
+      if (open === 'all') open = ''
+    }
+    const showing = !!top && !away && !shown && (whole || open !== 'all')
+    card.hidden = !showing
+    again.hidden = !top || showing || !!shown || !whole && !!open
+    if (showing) {
+      const current = shownCards[at]!
+      const version = current.id + JSON.stringify(current.panel)
+      if (drawn !== version) {
+        drawn = version
+        shelf.replaceChildren(panelCard(current.panel))
+        card.scrollTop = 0
+      }
+      for (const b of [earlier, count, later]) b.hidden = shownCards.length < 2
+      earlier.disabled = !at
+      later.disabled = at === shownCards.length - 1
+      write(count, at + 1 + ' of ' + shownCards.length)
+    }
+    write(line, top?.panel.title ?? '')
+    screen.classList.toggle('is-showing', whole && showing)
+    place.classList.toggle('is-asking', !!shown || !again.hidden)
     more.hidden = open !== 'all'
     write(prompt, next ? promptOf(next) : '')
     write(barTitle, controls.topic ? topicName(controls.topic) : name)

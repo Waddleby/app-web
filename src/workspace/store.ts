@@ -18,6 +18,8 @@ export interface Draft {
 export type List = 'today' | 'tasks' | 'artifacts'
 /** What the owner chose to keep open on this device. */
 interface Kept { sidebar: boolean; pane: List | ''; captions: boolean }
+/** A card from an answer of the running call. */
+export interface ShownCard { id: string; panel: NonNullable<Message['panel']> }
 export interface VoiceCall {
   /** Its messages and its later record have this ID. */
   id: string

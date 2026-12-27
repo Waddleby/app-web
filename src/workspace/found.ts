@@ -77,7 +77,7 @@ export function resultsCard(title: string, r: WebResults) {
   return card
 }
 
-function enlarged(file: ChatFile, name: string, link: string) {
+function enlarged(file: ChatFile, name: string, link = '') {
   const sheet = present({ key: 'picture:' + file.id, label: 'Picture', title: name })
   if (!sheet) return
   const big = photo(file, name)
@@ -87,9 +87,11 @@ function enlarged(file: ChatFile, name: string, link: string) {
 }
 
 export function picturesCard(title: string, p: WebPictures) {
-  const items = p.items.filter((v) => secure(v.link)), card = el('section', 'card pictures')
+  // An image the owner sent has no page to open.
+  const items = p.items.filter((v) => !v.link || secure(v.link)), card = el('section', 'card pictures')
   card.setAttribute('aria-label', title)
   if (!items.length) return ''
+  card.classList.toggle('saved', items.every((v) => !v.link))
   const frame = div('frame'), caption = div('caption'), strip = div('strip')
   function show(v: (typeof items)[number]) {
     const name = v.caption || title
@@ -101,7 +103,7 @@ export function picturesCard(title: string, p: WebPictures) {
       frame.replaceChildren(missing)
     }))
     frame.replaceChildren(lead)
-    caption.replaceChildren(el('strong', '', name), outside(host(v.link), v.link, 'host'))
+    caption.replaceChildren(el('strong', '', name), ...(v.link ? [outside(host(v.link), v.link, 'host')] : []))
     for (const [i, b] of [...strip.children].entries()) b.setAttribute('aria-pressed', String(items[i] === v))
   }
   if (items.length > 1)

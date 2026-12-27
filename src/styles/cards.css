@@ -168,6 +168,8 @@
   .frame { margin: -16px -16px 0; background: var(--fill); }
   .lead { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: var(--fill); cursor: zoom-in; }
   .lead img { display: block; width: 100%; height: auto; min-height: 180px; max-height: 340px; object-fit: cover; }
+  /* A tall screenshot of the owner is shown whole. */
+  &.saved .lead img { object-fit: contain; }
   .lead:focus-visible { outline-offset: -3px !important; }
   .caption { display: grid; justify-items: start; }
   .caption strong { font-size: 17px; }

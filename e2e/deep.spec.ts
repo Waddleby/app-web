@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { chatId, documentPage, history, id, railTopic, settings, topicHistory, weatherReply, workspace } from './fixtures'
+import { chatId, documentPage, history, id, railTopic, savedPanel, settings, topicHistory, weatherReply, workspace } from './fixtures'
 import { type Server, expect, test } from './server'
 
 // A call without a microphone, a network or OpenAI. `hear` plays an event from the voice service.
@@ -204,6 +204,68 @@ test('a managed call follows its own chat while another one is open', async ({ p
   server.replies.set('chat.history', asked('completed'))
   await server.changed()
   await expect(line).toContainText('Listening')
+})
+
+test('a call shows the images and cards of its answers @phone', async ({ page, server, open, look }) => {
+  const phone = test.info().project.name === 'phone'
+  const hear = await fakeCall(page, server)
+  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
+  server.replies.set('chat.history', { ...history, capabilities })
+  server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
+  await open()
+  await page.getByRole('button', { name: 'Start voice call' }).click()
+  await page.getByRole('button', { name: 'Start call' }).click()
+  const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
+  await expect(call).toContainText('Listening')
+  await hear({ type: 'session.started' })
+  const { callId } = server.sent('POST /v1/chat/voice')[0]!
+  const turn = (n: number, body: string, answer: string, panel: object, extra = {}) => [
+    { ...history.messages[0]!, id: id(730 + n), callId, body, seq: 50 + n * 2 },
+    { ...history.messages[1]!, documents: undefined, requests: undefined, id: id(740 + n), seq: 51 + n * 2, replyTo: id(730 + n), body: answer, panel, ...extra }]
+  const show = async (messages: object[], requests: object[] = []) => {
+    server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], workspace: { ...workspace, requests: [...workspace.requests, ...requests] } })
+    await server.changed()
+  }
+  const images = turn(1, 'Show me the pictures from the trip', 'They are on your screen.', savedPanel)
+  await show(images)
+  const card = call.getByRole('region', { name: 'Images from Rail trip' })
+  await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
+  // An own image leads nowhere. The chat behind the call doesn't repeat it.
+  await expect(card.getByRole('link')).toHaveCount(0)
+  await expect(chat.getByRole('region', { name: 'Images from Rail trip' })).toHaveCount(0)
+  await expect(call.getByText('1 of 1')).toBeHidden()
+  await still(page, () => look('call-images'))
+  // The voice knows once what is on the screen.
+  const about = async (text: string) => (await toPip(page)).filter((v: string | undefined) => v?.includes(text))
+  await server.changed()
+  expect(await about('Now on the caller’s screen')).toEqual([expect.stringContaining('"rows":["Image 1: 3 May 2031, 10:00"')])
+  // The next card takes its place, and the first one stays in reach.
+  const weather = (weatherReply.messages[1] as { panel: object }).panel
+  await show([...images, ...turn(2, 'And the weather?', 'Rain until two.', weather)])
+  await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
+  await expect(call.getByText('2 of 2')).toBeVisible()
+  await still(page, () => look('call-card'))
+  await call.getByRole('button', { name: 'Earlier card' }).click()
+  await expect(card).toBeVisible()
+  await call.getByRole('button', { name: 'Hide' }).click()
+  await expect(card).toBeHidden()
+  await server.changed()
+  await expect(card).toBeHidden()
+  await call.getByRole('button', { name: 'Weather in Lucerne Show' }).click()
+  await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
+  // A question goes first.
+  const question = { id: id(800), topicId: chatId, messageId: id(743), state: 'pending', targetRev: 0,
+    presentation: { kind: 'ask_feedback', version: 1, mode: 'single', prompt: 'What time suits you?', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] },
+    proposal: { tool: 'ask_feedback', detail: 'What time suits you?' } }
+  await show(images, [question])
+  await expect(call.getByText('What time suits you?').filter({ visible: true })).toBeVisible()
+  await expect(card).toBeHidden()
+  await show(images)
+  await expect(card).toBeVisible()
+  // On a phone the large picture is not left behind the call.
+  await card.getByRole('button', { name: 'Enlarge Sent 3 May 2031, 10:00' }).click()
+  await expect(page.locator('.stage .large-picture, .large-picture')).toBeVisible()
+  if (phone) await expect(call).toBeHidden()
 })
 
 test('spoken questions stay with their call @phone', async ({ page, server, open, look }) => {
