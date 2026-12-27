@@ -45,6 +45,10 @@ export function ask(r: Request) {
       )
     return card
   }
+  if (p.tool === 'connector_write') {
+    card.replaceChildren(letter(r))
+    return card
+  }
   const actions = div('row-actions')
   async function resolve<A extends Action>(action: A, data: Omit<Fields<A>, 'target'>) {
     await work(action, { target: r.id, ...data } as Fields<A>)
@@ -128,31 +132,6 @@ export function ask(r: Request) {
     if (r.blocked) card.append(el('small', '', r.blocked))
     else if (
       c.version === 1 &&
-      p.tool === 'connector_write' &&
-      r.delivery === 'pending' &&
-      r.account &&
-      /^[0-9a-f]{64}$/.test(r.digest ?? '')
-    ) {
-      actions.append(
-        act(
-          'Review change',
-          () => {
-            show('Review change', r.account)
-            editor.append(
-              el('pre', '', JSON.stringify(p, null, 2)),
-              el('small', '', r.evidence || ''),
-              act(
-                'Approve this exact change',
-                () => resolve('confirm_write', { digest: r.digest! }),
-                'primary',
-              ),
-            )
-          },
-          'primary',
-        ),
-      )
-    } else if (
-      c.version === 1 &&
       [
         'ask_permission',
         'create_topic',
@@ -182,6 +161,66 @@ export function ask(r: Request) {
   actions.prepend(act('Decline', () => resolve('decline', {})))
   card.append(actions)
   return card
+}
+const changes: Record<string, [question: string, approve: string, refuse: string]> = {
+  create_email: ['Send this email?', 'Send', 'Don’t send'], create_event: ['Add this event?', 'Add', 'Don’t add'],
+  create_comment: ['Post this comment?', 'Post', 'Don’t post'],
+}
+/**
+ * One change in another app, exactly as the server will make it. Every field of the proposal is on
+ * the page, because the digest covers all of them and the owner can only approve what they can see.
+ */
+export function letter(r: Request) {
+  const { tool: _tool, integration, operation, destination, title, detail, goal, followUp, ...rest } = r.proposal
+  const [question, yes, no] = (Object.hasOwn(changes, operation ?? '') && changes[operation!]) || ['Approve this change?', 'Approve', 'Don’t approve']
+  const box = div('letter-card'), fields = el('dl')
+  const field = (label: string, value?: string) => {
+    if (!value) return
+    const pair = div('')
+    pair.append(el('dt', '', label), el('dd', '', value))
+    fields.append(pair)
+  }
+  const mail = integration === 'google' && operation === 'create_email', event = integration === 'google' && operation === 'create_event'
+  field(mail ? 'From' : 'Account', r.account || 'Unavailable')
+  if (!mail && !event) {
+    field('App', pretty(integration))
+    field('Action', pretty(operation))
+  }
+  field('Before', r.before)
+  if (event) field('Calendar', 'Primary, no guests')
+  if (!event || destination !== 'primary') field(mail ? 'To' : 'Where', destination)
+  field(mail ? 'Subject' : 'Title', title)
+  // The server writes an event as “start / end”.
+  const [starts, ends, ...more] = event ? (detail ?? '').split(' / ') : []
+  const times = !!starts && !!ends && !more.length
+  if (times) {
+    field('Starts', starts)
+    field('Ends', ends)
+  }
+  for (const [key, value] of Object.entries(rest)) field(pretty(key.replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase())), typeof value === 'string' ? value : JSON.stringify(value))
+  box.append(el('h2', '', question), fields)
+  if (detail && !times) box.append(el('p', 'letter', detail))
+  if (goal || followUp) {
+    const then = el('details', 'fold')
+    then.append(el('summary', '', 'Afterwards'), el('p', '', 'Waits for: ' + (goal || 'an answer')))
+    if (followUp) then.append(el('p', '', 'If nothing arrives, you get this draft to review:'), el('p', 'letter', followUp))
+    box.append(then)
+  }
+  if (r.evidence) box.append(disclosure('What led to this', r.evidence))
+  const decide = async <A extends Action>(action: A, data: Omit<Fields<A>, 'target'>) => {
+    await work(action, { target: r.id, ...data } as Fields<A>)
+    if (dialog.open) dialog.close()
+  }
+  const expired = !!r.expiresAt && Date.parse(r.expiresAt) <= Date.now()
+  const exact = r.presentation?.version === 1 && r.delivery === 'pending' && !!r.account && /^[0-9a-f]{64}$/.test(r.digest ?? '')
+  if (expired || r.blocked || !exact)
+    box.append(el('p', 'letter-note', expired ? 'This request has expired.' : r.blocked || 'Open the Apple app to review this.'))
+  else box.append(el('p', 'letter-note', store.ws.identity.name + ' does this once, exactly as shown.'))
+  const bar = div('row-actions')
+  if (!expired) bar.append(act(no, () => decide('decline', {}), 'secondary'))
+  if (exact && !expired && !r.blocked) bar.append(act(yes, () => decide('confirm_write', { digest: r.digest! }), 'primary'))
+  if (bar.childElementCount) box.append(bar)
+  return box
 }
 export function requestView(r: Request) {
   show('Needs you', topicName(r.topicId))

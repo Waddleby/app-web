@@ -9,8 +9,8 @@ import { renderSidebar } from './sidebar'
 import { closeStage, keepingNewest } from './stage'
 import { type List, saveLayout, store } from './store'
 import { reload, work } from './sync'
-import { tasks } from './tasks'
 import { today } from './today'
+import { workList } from './work'
 
 export const lists: Record<List, string> = { today: 'For You', tasks: 'Tasks', artifacts: 'Artifacts' }
 
@@ -109,7 +109,7 @@ export function renderPane() {
   keep.setAttribute('aria-pressed', String(store.kept.pane === list))
   body.dataset.list = list
   body.replaceChildren()
-  if (list === 'tasks') tasks(body)
+  if (list === 'tasks') workList(body)
   else if (list === 'artifacts') artifacts(body)
   else if (store.page.today) today(body)
   else if (store.todayProblem) {

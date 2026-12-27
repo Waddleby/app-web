@@ -55,7 +55,7 @@ test('drafts stay with their conversation', async ({ page, open }) => {
 
 test('an update keeps the answer being written', async ({ page, server, open }) => {
   await open()
-  await page.getByRole('button', { name: 'Garden' }).click()
+  await page.locator('.poll-choice', { hasText: 'Garden' }).click()
   const note = page.getByPlaceholder('Add a note (optional)')
   await note.fill('With a balcony')
   await server.changed()

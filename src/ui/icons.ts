@@ -36,6 +36,14 @@ const icons: Record<string, string> = {
   info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 7v.6',
   send: 'M12 20V4M5 11l7-7 7 7',
   plus: 'M5 12h14M12 5v14',
+  ask: 'M12 6v7M12 17.4v.2',
+  repeat: 'M4 11a8 8 0 0 1 14-5l2 2M20 4v4h-4M20 13a8 8 0 0 1-14 5l-2-2M4 20v-4h4',
+  ready: 'm5 12.5 4.5 4.5L19 7.5',
+  circle: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  stop: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9.5 9.5h5v5h-5z',
+  sent: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
+  document: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6',
+  spin: 'M12 4a8 8 0 1 1-8 8',
 }
 export function icon(name: string) {
   const ns = 'http://www.w3.org/2000/svg',

@@ -14,6 +14,7 @@ import { renderPane } from './panes'
 import { act, empty } from './parts'
 import { renderSidebar } from './sidebar'
 import { type OpenWorkspace, store } from './store'
+import { syncWork } from './work'
 
 export type Action = WorkChange['action']
 type Command<A, T = WorkChange> = T extends { action: infer Named } ? (A extends Named ? T : never) : never
@@ -36,6 +37,7 @@ export function draw() {
   renderInspector()
   renderPane()
   syncDocument()
+  syncWork()
   store.voice?.redraw()
   scroller.scrollTop = y
 }

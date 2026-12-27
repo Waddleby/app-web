@@ -1748,3 +1748,118 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .card .map polyline {fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .card .map circle {fill:var(--muted);stroke:var(--panel);stroke-width:1.5}
 .card .map circle.end {fill:var(--pine)}
+
+/* Tasks. Yellow is the owner's move and the only strong color. What runs by itself stays quiet. */
+.work-mark {display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;color:var(--muted)}
+.work-mark svg {width:20px;height:20px;stroke-width:1.9}
+.work-mark:is(.is-decide,.is-failed) {background:var(--yellow);color:var(--on-yellow)}
+.work-mark.is-ready {background:var(--blue);color:var(--panel)}
+.work-mark:is(.is-decide,.is-failed,.is-ready) svg {width:17px;height:17px;stroke-width:2.6}
+.work-mark.is-working {color:var(--blue)}
+@media (prefers-reduced-motion: no-preference) {
+  .work-mark.is-working svg {animation:work-turn 1.6s linear infinite}
+}
+@keyframes work-turn {to {transform:rotate(1turn)}}
+
+/* A row: state, words, time. The times line up, so the list reads as a plan. */
+#workspace .workspace-row.work-row {padding:0;min-height:0;border:0}
+#workspace .work-row .row-main {display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:14px;align-items:baseline;padding:11px 12px;border-radius:14px}
+#workspace .work-row .row-main:hover {background:var(--hover)}
+.work-row .work-mark {grid-row:1 / 3;align-self:start;margin-top:1px}
+#workspace .work-row .row-main strong {grid-column:2 / 4;font-weight:560;line-height:1.35}
+#workspace .work-yours .row-main strong {font-weight:680}
+#workspace .work-row .row-main small {grid-column:2;grid-row:2;margin:0;color:var(--muted);font-size:15px;line-height:1.4}
+.work-row time {grid-column:3;grid-row:2;color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pane-body:has(.work-yours) {padding-inline:12px}
+.pane-body:has(.work-yours) h2 {padding-inline:12px;font-size:21px}
+.work-yours {margin-bottom:26px;padding:14px 0 6px;border-radius:18px;background:var(--fill)}
+.work-yours h2 {margin-top:0 !important}
+.work-later {margin:22px 12px 0;border-top:1px solid var(--line)}
+.work-fold {border-bottom:1px solid var(--line)}
+.work-fold summary {display:flex;align-items:center;gap:10px;min-height:48px;font-weight:560;cursor:pointer;list-style:none}
+.work-fold summary::-webkit-details-marker {display:none}
+.work-fold summary span {flex:1;color:var(--ink);font-size:16px}
+.work-fold summary small {color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.work-fold summary svg {width:18px;color:var(--muted);transition:rotate .18s ease-out}
+.work-fold[open] summary svg {rotate:180deg}
+.work-fold .work-row {margin-inline:-12px}
+.work-fold[open] {padding-bottom:10px}
+
+/* The same row as a card in the conversation. */
+#workspace .message .workspace-row.work-card {display:flex;align-items:center;width:min(440px,100%);margin-top:8px;padding:2px;border:1px solid var(--line);border-radius:18px}
+.work-card .row-main {flex:1}
+.work-card .row-main:has(.work-review) {grid-template-columns:24px minmax(0,1fr) auto}
+.work-review {grid-column:3;grid-row:1 / 3;align-self:center;padding:8px 16px;border-radius:19px;background:var(--yellow);color:var(--on-yellow);font-weight:680}
+
+/* The page: one block says where things stand. The rest is text. */
+.work-now {display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:14px;width:100%;margin-top:6px;padding:18px 20px;border-radius:18px;background:var(--fill)}
+.work-now > * {grid-column:2;justify-self:start}
+.work-now > .work-mark {grid-column:1;grid-row:1;margin-top:1px}
+.work-now h2 {font:680 19px/1.35 'Sofia Sans',sans-serif}
+.work-now p {max-width:58ch;margin-top:3px;color:var(--muted);text-wrap:pretty}
+#workspace .work-card .row-main:has(.work-review) strong {grid-column:2}
+.work-actions {display:flex;flex-wrap:wrap;gap:8px}
+#workspace .stage .work-now .secondary.secondary.secondary {min-height:40px;margin-top:14px;background:var(--panel)}
+.work-parts {justify-self:stretch !important;margin:12px 0 0;padding:0;list-style:none}
+.work-parts li {display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.work-parts svg {width:17px;color:var(--muted)}
+.work-parts span {flex:1;font-weight:560}
+.work-parts small {color:var(--muted);font-size:15px}
+.work-now.is-letter {display:block;background:none;border:2px solid var(--yellow)}
+.letter-card dl {display:grid;gap:4px;margin:12px 0 0}
+.letter-card dl > div {display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px}
+.letter-card dt {color:var(--muted)}
+.letter-card dd {margin:0;overflow-wrap:anywhere}
+.letter-card .letter {margin-top:14px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink);font-size:18px;line-height:1.55}
+.letter-card .row-actions {display:flex;flex-wrap:wrap;width:100%;justify-content:flex-start;gap:8px;margin-top:18px}
+#workspace .stage .stage-paper .letter-card .row-actions button.secondary.secondary,#workspace .stage .stage-paper .letter-card .row-actions button.primary {align-self:center;min-height:44px;margin:0;border-radius:22px;padding-inline:18px;background:var(--fill)}
+#workspace .stage .stage-paper .letter-card .row-actions button.primary.primary {margin-left:auto;padding-inline:34px;background:var(--yellow);color:var(--on-yellow)}
+.stage .work-done {margin-top:-4px;color:var(--muted);font-size:15px;text-wrap:pretty}
+.stage h2.work-head {margin-top:16px;font:700 21px/1.2 var(--condensed)}
+.work-log {display:grid;gap:15px;width:100%;margin:0;padding:0;list-style:none}
+.work-log li {display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:14px;align-items:baseline;color:var(--muted)}
+.work-log svg {align-self:start;width:18px;height:18px;margin:3px}
+.work-log span {color:var(--ink);text-wrap:pretty}
+.work-log li:first-child {color:var(--ink)}
+.work-log li:first-child span {font-weight:620}
+.work-log time {color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.work-form {display:flex;align-items:center;flex:1;min-height:50px;padding:4px 5px 4px 20px;border:1px solid var(--rule);border-radius:25px;background:var(--panel)}
+.work-form:focus-within {border-color:var(--pine)}
+.work-form .work-tell {flex:1;min-width:0;margin:0;padding:8px 0;border:0;outline:0;background:none;font-size:17px}
+#workspace .stage .work-form .send-chat {display:grid;place-items:center;flex:none;width:40px;min-height:40px;height:40px;padding:0;border-radius:50%}
+.work-card.is-open {box-shadow:0 0 0 2px var(--blue)}
+#workspace .work-back {display:flex;align-items:center;gap:2px;min-height:44px;margin-left:-10px;padding:0 10px 0 4px;color:var(--ink);font-weight:600}
+.stage-head:has(.work-back) .stage-label {visibility:hidden}
+#workspace .work-menu summary {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--fill);cursor:pointer;list-style:none}
+#workspace .work-menu summary:hover,#workspace .work-menu[open] summary {background:var(--hover)}
+.work-menu {position:relative;height:40px;margin:0}
+.work-menu .topic-pop {right:0;width:200px}
+#workspace .work-menu .work-stop {color:var(--danger)}
+@media (max-width: 760px) {
+  .work-menu {height:44px}
+  #workspace .work-menu summary {width:44px;height:44px}
+  #workspace .stage:has(.work-now) .stage-head .stage-expand {display:none}
+  /* The chat's field would send somewhere else, so it steps aside while a task is open. */
+  #workspace:has(.stage:not([hidden]) .work-now) .room-foot {display:none}
+  .stage:has(.work-now) .stage-foot {margin:0 16px;padding:12px 0 max(14px,env(safe-area-inset-bottom))}
+  .work-now {padding:16px}
+  .work-log li {grid-template-columns:24px minmax(0,1fr)}
+  .work-log time {grid-column:2}
+  .letter-card dl {gap:8px}
+  .letter-card dl > div {grid-template-columns:1fr;gap:0}
+  .letter-card dt {font-size:15px}
+}
+.letter-note {margin-top:12px;color:var(--muted);font-size:15px}
+.work-now.is-letter > * {width:100%}
+.day-title + .work-yours {margin-top:14px}
+.work-page > .inline-link {margin-left:-6px}
+.letter-card h2 {margin:0;font:680 19px/1.35 'Sofia Sans',sans-serif}
+.letter-card .letter {overflow-wrap:anywhere;white-space:pre-wrap}
+.letter-card details {margin-top:12px}
+.work-now.is-letter > .answer-card {display:grid;width:100%;margin:0;padding:0;border:0;background:none}
+.work-page {display:grid;justify-items:start;gap:16px;width:100%;outline:0}
+.work-page .work-result {margin-top:12px;color:var(--ink)}
+.stage-foot:has(.work-form) {flex-wrap:wrap}
+.stage-foot .work-sent {flex:1 0 100%;margin:0 0 6px;color:var(--muted);font-size:15px}
+.stage-foot .work-sent:empty {display:none}
+.stage-foot[hidden] {display:none}
