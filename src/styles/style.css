@@ -591,8 +591,23 @@ details[open] {
 .scan-caption {
   text-align: center;
 }
-.field-hint {
-  margin-top: -12px;
+.connector-field,
+.connector-fields {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.connector-fields {
+  gap: 18px;
+  font-size: 1rem;
+}
+.connector-field .field-hint {
+  margin-top: 0;
+  line-height: 1.45;
+}
+/* Lines up with the label beside the checkbox. */
+.connector-field > .choice ~ .field-hint {
+  padding-inline-start: 27px;
 }
 #editor details[open] {
   gap: 16px;
@@ -1333,9 +1348,14 @@ dialog #notice {position:absolute; bottom:20px;max-width:90%;z-index:3}
   background: var(--fill);
   color: var(--ink);
 }
-#editor .connector-warning {
-  border-inline-start: 3px solid var(--danger);
-  padding-inline-start: 12px;
+#editor .connector-consent {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: 10px;
+}
+#editor .connector-consent p {
   color: var(--ink);
   line-height: 1.45;
 }
@@ -1367,6 +1387,9 @@ dialog #notice {position:absolute; bottom:20px;max-width:90%;z-index:3}
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+#editor .login-actions .secondary {
+  background: var(--panel);
 }
 
 dialog:has(.people-editor) { width: min(560px, calc(100% - 24px)) }

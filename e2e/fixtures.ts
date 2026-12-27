@@ -153,6 +153,29 @@ export const settings = {
     sbb: group('SBB', 'sbb', []),
   },
 }
+/** Used only by the sign-in form. Matches the fields the server declares for Discord. */
+export const loginSettings = {
+  ...settings,
+  groups: {
+    ...settings.groups,
+    discord: {
+      ...group('Discord', 'discord', []),
+      form: {
+        version: 1, name: 'Discord', icon: 'discord', kind: 'connector', authorization: 'login',
+        description: 'Follow your Discord notifications. Sign in by scanning a QR code with your phone.',
+        warning: 'This connection is unofficial. Discord prohibits automating personal accounts and may suspend or terminate yours. Pip can read messages from the conversations you follow.',
+        fields: [
+          { key: 'acknowledge', type: 'toggle', required: true, label: 'I understand the risk to my Discord account' },
+          { key: 'name', type: 'text', required: true, label: 'Account label', placeholder: 'Work or personal' },
+          { key: 'events', type: 'toggle', defaultOn: true, label: 'Follow Discord notifications', hint: 'Pip gets direct and server messages that match your Discord notification settings. It skips muted conversations.' },
+          { key: 'channels', type: 'list', advanced: true, label: 'Only follow these conversations', placeholder: 'Channel links or DM IDs', hint: 'Separate entries with commas, or leave blank for no limit. To include a thread, add its own link.' },
+          { key: 'sendTo', type: 'list', advanced: true, label: 'Where Pip can propose messages', placeholder: 'Channel links or DM IDs', hint: 'You approve every message before it is sent. Leave blank to block sending. If you listed conversations above, use only those.' },
+          { key: 'publish', type: 'toggle', advanced: true, label: 'Let Pip see which conversations you listed', hint: 'Pip gets their channel IDs when it asks, but no message history.' },
+        ],
+      },
+    },
+  },
+}
 /** Used only by the links page, so other screens stay as they are. */
 export const linkedSettings = {
   ...settings, attention: { ...attention, adaptive: true },
@@ -252,7 +275,7 @@ export const codeReply = { ...history, messages: [{ ...history.messages[1]!, bod
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
   ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]

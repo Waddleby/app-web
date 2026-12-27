@@ -22,9 +22,10 @@ function loginMessage(view, name) {
   return (
     {
       idle: `Not connected. Scan a QR code with ${name} to sign in.`,
+      connected: `Connected${view.username ? ' as ' + view.username : ''}. Saving restarts the session.`,
       starting: 'Preparing a QR code…',
       approving: 'Approved. Finishing sign-in…',
-      connecting: 'Signed in. Connecting…',
+      connecting: `Signed in${view.username ? ' as ' + view.username : ''}. Connecting…`,
       retrying: 'Temporarily unavailable. Reconnecting…',
       scope: 'Access changed. Save this profile to reconnect.',
       expired: 'This QR code expired. Create a new one.',
@@ -57,30 +58,29 @@ export function edit(id, item = {}, autoLogin = false) {
   const deferred = schema.authorization === 'pending'
   const login = schema.authorization === 'login'
   const connected = existing && group.ready?.[item.id] === 'connected'
-  let statusLine = null
+  let loginBox = null
   if (deferred) {
     editor.append(el('p', 'connector-status', connected
       ? 'Connected. A change ends the current session.'
       : 'You can’t sign in yet. Save the profile now and sign in later.'))
-  } else if (login) {
-    statusLine = el(
-      'p',
-      'connector-status',
-      !existing
-        ? `Save first, then scan a QR code with ${schema.name}.`
-        : connected
-          ? 'Connected. Saving restarts the session.'
-          : `Not connected. Scan a QR code with ${schema.name} to sign in.`,
-    )
-    editor.append(statusLine)
+  } else if (login && existing) {
+    loginBox = el('div', 'connector-login')
+    loginBox.append(el('p', 'login-message', loginMessage({ state: connected ? 'connected' : '' }, schema.name)))
+    editor.append(loginBox)
   }
-  if (schema.warning) editor.append(el('p', 'connector-warning', schema.warning))
+  // A required toggle accepts the warning, so both come last, right above the save button.
+  const accepts = (f) => !!schema.warning && f.type === 'toggle' && !!f.required
+  const consent = el('div', 'connector-consent')
+  consent.append(el('p', '', schema.warning))
+  if (schema.warning) editor.append(consent)
   if (existing) tools.append(editor, item.id)
-  const advanced = el('details')
-  advanced.append(el('summary', '', 'Advanced settings'))
+  const advanced = el('details'),
+    more = el('div', 'connector-fields')
+  advanced.append(el('summary', '', 'Advanced settings'), more)
   for (const f of schema.fields) {
     if (mailboxField(f)) continue
-    const area = f.advanced ? advanced : editor
+    const area = el('div', 'connector-field')
+    ;(accepts(f) ? consent : f.advanced ? more : editor).append(area)
     const fieldName = 'setting-' + f.key
     const value = Object.hasOwn(item, f.key) ? item[f.key] : undefined
     let input
@@ -151,8 +151,7 @@ export function edit(id, item = {}, autoLogin = false) {
     editor.append(
       el('small', '', 'After a change, sign in again and review the permissions.'),
     )
-  let loginBox = null,
-    loginView = null,
+  let loginView = null,
     loginTimer = null,
     loginClosed = false,
     loginBusy = false
@@ -227,19 +226,6 @@ export function edit(id, item = {}, autoLogin = false) {
     loginView = view
     if (!loginBox) return
     loginBox.replaceChildren()
-    if (statusLine) {
-      if (view.state === 'connected')
-        statusLine.textContent =
-          'Connected' + (view.username ? ' as ' + view.username : '') + '. Saving changes restarts the current session.'
-      else if (view.state === 'connecting' || view.state === 'retrying')
-        statusLine.textContent =
-          'Signed in' + (view.username ? ' as ' + view.username : '') + '. Connecting to ' + schema.name + '…'
-      else if (view.state === 'scope')
-        statusLine.textContent = 'Access changed. Save this profile to reconnect.'
-      else if (loginPending(view)) statusLine.textContent = 'Signing in to ' + schema.name + '…'
-      else
-        statusLine.textContent = `Not connected. Scan a QR code with ${schema.name} to sign in.`
-    }
     const state = view.state
     if (state === 'qr' && view.qr) {
       const image = el('img', 'login-qr')
@@ -301,9 +287,7 @@ export function edit(id, item = {}, autoLogin = false) {
       if (!loginClosed && loginBox?.isConnected) renderLogin({ state: 'idle' })
     }
   }
-  if (login && existing) {
-    loginBox = el('div', 'connector-login')
-    editor.append(loginBox)
+  if (loginBox) {
     dialog.addEventListener(
       'close',
       () => {
@@ -315,11 +299,12 @@ export function edit(id, item = {}, autoLogin = false) {
       { once: true },
     )
   }
-  if (advanced.childElementCount > 1) editor.append(advanced)
+  if (more.childElementCount) editor.append(advanced)
+  if (schema.fields.some(accepts)) editor.append(consent)
   const base = { service: id, rev: group.rev, formRev: group.formRev }
   actions(
     editor,
-    deferred || (login && !existing) ? 'Save profile' : oauth && !existing ? 'Continue to sign in ↗' : 'Save',
+    deferred ? 'Save profile' : login && !existing ? 'Save and sign in' : oauth && !existing ? 'Continue to sign in ↗' : 'Save',
     (data) => {
       const entry = { id: item.id || '' }
       for (const f of schema.fields) {

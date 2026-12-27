@@ -1,4 +1,4 @@
-import { chatId, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
+import { chatId, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -99,6 +99,44 @@ test('a connector form sends typed values and keeps saved secrets', async ({ pag
     service: 'weather', rev: 'r1', formRev: 'b'.repeat(32), reauthorize: false,
     entry: { id: 'home', name: 'Bern old town', point: '46.94,7.44', areas: ['Bern', 'Thun'], alerts: true },
   }])
+})
+
+test('a sign-in form keeps hints clear of controls and asks for consent last @phone', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', loginSettings)
+  await open('#settings/connectors')
+  await page.locator('#settings').getByRole('button', { name: /Discord/ }).click()
+  const form = page.locator('#editor')
+  await expect(form.getByRole('heading', { name: 'Add Discord' })).toBeVisible()
+  await look('login-form')
+  await form.getByText('Advanced settings').click()
+  // A hint once slid under the field above it when the section opened.
+  const boxes = await form.locator('label, .field-hint').evaluateAll((all) => all.map((n) => n.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })))
+  expect(boxes).toHaveLength(10)
+  for (const [i, box] of boxes.slice(1).entries()) expect(box.top).toBeGreaterThanOrEqual(boxes[i]!.bottom)
+  await form.getByLabel('Let Pip see which conversations you listed').scrollIntoViewIfNeeded()
+  await look('login-form-advanced')
+  await form.getByLabel('Account label').fill('Garden club')
+  await form.getByLabel('Where Pip can propose messages').fill('42, 43')
+  const save = form.getByRole('button', { name: 'Save and sign in' })
+  await save.click()
+  expect(server.sent('POST /v1/settings')).toEqual([])
+  await form.getByLabel('I understand the risk to my Discord account').check()
+  await save.click()
+  await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([
+    { service: 'discord', entry: { id: '', name: 'Garden club', acknowledge: true, events: true, publish: false, sendTo: ['42', '43'] } },
+  ])
+})
+
+test('a saved sign-in profile shows one status and asks for consent again @phone', async ({ page, server, open, look }) => {
+  const discord = { ...loginSettings.groups.discord, entries: [{ id: 'garden', name: 'Garden club', events: true, sendTo: ['42'] }] }
+  server.replies.set('GET /v1/settings', { ...loginSettings, groups: { ...loginSettings.groups, discord } })
+  server.replies.set('GET /v1/settings/discord/login', { state: 'connected', username: 'robin' })
+  await open('#settings/connectors/discord/garden')
+  const form = page.locator('#editor')
+  await expect(form.getByText(/^Connected/)).toHaveText(['Connected as robin. Saving restarts the session.'])
+  await expect(form.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(form.getByLabel('I understand the risk to my Discord account')).not.toBeChecked()
+  await look('login-profile')
 })
 
 test('permissions show a failing connector and save one change', async ({ page, server, open, look }) => {
