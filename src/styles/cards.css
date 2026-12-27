@@ -34,6 +34,14 @@
   .late { color: light-dark(#a04a00, var(--orange)); font-weight: 650; }
   .bad { color: var(--danger); font-weight: 650; }
   .host { color: var(--blue); font-size: 14px; overflow-wrap: anywhere; }
+  .widget-symbol { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--fill); color: var(--pine); }
+  .facts { margin: 0; }
+  .facts > div { display: grid; grid-template-columns: minmax(72px, 24%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .facts dt { color: var(--muted); font-size: 15px; }
+  .facts dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+  .more-link { color: var(--blue); font-size: 15px; font-weight: 550; }
+  .more-link .host { display: block; }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 }
 /* Only a default, so a button or a link in a card keeps its own color. */
 :where(.card a) { color: inherit; text-decoration: none; }
@@ -131,7 +139,6 @@
 .card.widget {
   .card-head .figure { color: var(--ink); white-space: nowrap; }
   .detail { font-size: 15px; }
-  .widget-symbol { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--fill); color: var(--pine); }
   .paragraph { color: var(--ink); font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 
   .status { color: var(--ink); display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
@@ -206,17 +213,86 @@
   .key span { display: flex; align-items: center; gap: 6px; }
   .key i { width: 10px; height: 10px; border-radius: 3px; }
 
-  .facts { margin: 0; }
-  .facts > div { display: grid; grid-template-columns: minmax(72px, 24%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .facts dt { color: var(--muted); font-size: 15px; }
-  .facts dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-
-  .foot, .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-  .foot { justify-content: space-between; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
   .rows + .foot { margin: -14px -16px 0; padding: 11px 16px 0; border-top: 1px solid var(--line); }
-  .more-link { color: var(--blue); font-size: 15px; font-weight: 550; }
-  .more-link .host { display: block; }
 }
 @media (max-width: 360px) {
   .card.weather .days li { grid-template-columns: 38px 24px 34px 30px 1fr 30px; gap: 5px; }
 }
+
+/* What waits for the owner. Yellow is always their move, and a red button cannot be undone. */
+#workspace .go, .web-detail .go { min-height: 40px; padding: 0 18px; border-radius: 22px; background: var(--yellow); color: var(--on-yellow); font-weight: 600; white-space: nowrap; }
+#workspace .go:not(:disabled):hover, .web-detail .go:not(:disabled):hover { background: color-mix(in srgb, var(--yellow) 88%, var(--on-yellow)); }
+#workspace .go:disabled, .web-detail .go:disabled { opacity: .45; }
+#workspace .go.is-destructive { background: #b52630; color: white; }
+#workspace .go.is-destructive:not(:disabled):hover { background: #9e1f29; }
+
+/* Room for the focus ring. */
+.card.question { overflow: visible; }
+.question {
+  .prompt-head { display: grid; gap: 1px; overflow-wrap: anywhere; }
+  .prompt-head strong { font-size: 19px; font-weight: 650; line-height: 1.25; white-space: pre-line; }
+  .prompt-head small { margin: 0; }
+  .prompt-head span { color: var(--muted); font-size: 15px; }
+  .choices { display: grid; gap: 7px; }
+  input { min-height: 42px; margin: 0; padding: 9px 15px; border: 0; border-radius: 19px; background: var(--fill); }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  .prompt-long { color: light-dark(#a04a00, var(--orange)); }
+  .row-actions button { min-height: 40px; padding-inline: 18px; border-radius: 22px; }
+}
+:is(#workspace, .web-detail) .poll-choice { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 9px 15px; border-radius: 16px; background: var(--fill); color: var(--ink); font-weight: 600; text-align: start; overflow-wrap: anywhere; }
+:is(#workspace, .web-detail) .poll-choice[aria-pressed='true'] { background: var(--pine); color: var(--panel); }
+.poll-choice span { flex: 1; min-width: 0; }
+.poll-choice i { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; }
+.is-multiple .poll-choice i { border-radius: 7px; }
+.poll-choice[aria-pressed='false'] i { box-shadow: inset 0 0 0 1.6px var(--muted); }
+.prompt-answer { display: grid; justify-items: start; gap: 1px; padding: 4px; overflow-wrap: anywhere; }
+.prompt-answer > span { color: var(--muted); font-size: 15px; }
+.prompt-answer > strong { white-space: pre-line; }
+
+.card.prompt-row { display: flex; align-items: center; gap: 12px; padding: 13px 15px; }
+.prompt-row > svg { width: 20px; height: 20px; margin-inline-end: 1px; color: var(--green); }
+.prompt-row:has(.is-unknown, .is-changed) > svg { color: var(--orange); }
+.room-content > .prompt-row:not(:has(+ .prompt-row)) { margin-bottom: 20px; }
+.prompt-row.is-over { background: none; }
+/* On a phone the button goes below, so an address stays in one piece. */
+.prompt-body { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.prompt-words { display: grid; flex: 1 1 200px; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.prompt-words strong { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.prompt-words > span { color: var(--muted); font-size: 15px; }
+.prompt-row .outcome { color: var(--ink); font-weight: 600; white-space: pre-line; }
+.prompt-row .outcome:is(.is-unknown, .is-changed), .approval-note.is-unknown { color: light-dark(#a04a00, var(--orange)); }
+.spinner { flex: none; width: 18px; height: 18px; border: 2.4px solid var(--line); border-top-color: var(--blue); border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) { .spinner { animation: work-turn 1s linear infinite; } }
+/* In a list the rows share one frame. */
+.pane .prompt-row { width: 100%; margin: 0; padding: 11px 12px; border: 0; background: none; }
+.pane .prompt-row .widget-symbol { background: var(--panel); }
+
+.approval-page { display: grid; gap: 14px; width: 100%; }
+.card.approval {
+  width: 100%;
+  margin: 0;
+  :is(h1, h2) { font: 650 19px/1.25 'Sofia Sans', sans-serif; letter-spacing: 0; }
+  .card-head span:not(.widget-symbol) { font-size: 15px; }
+  .effect { max-width: 62ch; color: var(--muted); font-size: 15px; }
+  .fold { margin: 0; }
+  .fold summary { color: var(--muted); font-size: 15px; cursor: pointer; }
+  pre { margin: 8px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--fill); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+  .facts { border-bottom: 0; }
+  .facts dd { white-space: pre-wrap; unicode-bidi: plaintext; }
+}
+.card.approval:only-child { padding: 0; border: 0; border-radius: 0; background: none; }
+.approval-text { display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
+.approval-text textarea { min-height: 74px; margin: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font-size: 17px; line-height: 1.4; resize: vertical; field-sizing: content; }
+.approval-note { color: var(--ink); font-weight: 600; white-space: pre-line; }
+.approval-note:empty { display: none; }
+.approval-choice { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.approval-choice label { display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--fill); font-size: 15px; font-weight: 600; cursor: pointer; }
+.approval-choice label:has(:checked) { background: var(--pine); color: var(--panel); }
+.approval-choice label.is-destructive:has(:checked) { background: #b52630; color: white; }
+.approval-choice label:has(:disabled) { opacity: .45; cursor: default; }
+.approval-choice label:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.approval-choice input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.is-over .approval-choice, .is-over .effect { display: none; }
+.stage-foot.approval-foot { display: grid; gap: 10px; }
+.approval-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }

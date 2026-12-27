@@ -18,6 +18,7 @@ const icons: Record<string, string> = {
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   chart: 'M4 20h16M7 16v-5M12 16V6M17 16V9',
   door: 'M6 21V4l10-1v18M4 21h16M13 12h.01',
+  home: 'm3 11 9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6',
   mail: 'M3 6h18v12H3zM3 7l9 7 9-7',
   pull: 'M6 8v8M6 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 8c0 6-12 3-12 8',
   terminal: 'm5 7 5 5-5 5M12 18h7',

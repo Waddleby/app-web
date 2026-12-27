@@ -9,8 +9,13 @@ import { store } from './store'
 import { threadLink } from './threads'
 
 const symbols: Record<string, string> = {
-  calendar: 'calendar', chart: 'chart', door: 'door', drive: 'document', issue: 'circle', list: 'tasks', mail: 'mail', map: 'journeys', news: 'document', note: 'document',
+  calendar: 'calendar', chat: 'chat', chart: 'chart', door: 'door', drive: 'document', home: 'home', issue: 'circle', list: 'tasks', mail: 'mail', map: 'journeys', news: 'document', note: 'document',
   pull: 'pull', route: 'journeys', tasks: 'tasks', terminal: 'terminal', thermometer: 'thermometer', train: 'journeys', weather: 'day',
+}
+export function symbolTile(name = '') {
+  const tile = el('span', 'widget-symbol')
+  tile.append(icon(Object.hasOwn(symbols, name) ? symbols[name]! : 'info'))
+  return tile
 }
 const tones = ['info', 'attention', 'warning', 'good', 'bad']
 const tone = (name?: string) => (name && tones.includes(name) ? ' is-' + name : '')
@@ -60,7 +65,7 @@ export function address(l: WidgetLink) {
   if (l.kind === 'waddleby' && l.topicId) return '#chat/' + l.topicId
   return ''
 }
-function follow(l: WidgetLink, first: boolean) {
+export function follow(l: WidgetLink, first: boolean) {
   if (l.kind === 't3code' && l.environment && l.thread) return threadLink({ environment: l.environment, id: l.thread }, l.label)
   const url = address(l)
   if (!url) return ''
@@ -236,7 +241,7 @@ function map(b: WidgetMap, w: Widget) {
   if (r.provider === 'apple') setTimeout(() => appleMap(box, `Map from ${r.from.name} to ${r.to.name}`, { route: r }))
   return box
 }
-function facts(items: { label: string; text: string }[]) {
+export function facts(items: { label: string; text: string }[]) {
   const box = el('dl', 'facts')
   for (const f of items) {
     const pair = div('')
@@ -289,11 +294,7 @@ export function widgetCard(shown: Widget) {
   const drawn = w.blocks.map((b) => [b, draw(b, w, at)] as const).filter(([, node]) => node !== '')
   const top = drawn[0]?.[0].type === 'map' ? drawn.shift()![1] : ''
   const head = div('card-head'), names = div('')
-  if (!top) {
-    const tile = el('span', 'widget-symbol')
-    tile.append(icon(symbols[w.symbol] ?? 'info'))
-    head.append(tile)
-  }
+  if (!top) head.append(symbolTile(w.symbol))
   names.append(el('strong', '', w.title))
   if (w.detail) names.append(el('span', 'detail', w.detail))
   head.append(names)

@@ -1,12 +1,11 @@
-import { tools } from '../settings/services'
 import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
-import { list } from '../ui/format'
 import { icon } from '../ui/icons'
 import { inspect } from './inspector'
 import { header, inspector, pane, phone, settings, sidebar, title, toolbar } from './layout'
 import { act, div, symbol } from './parts'
 import { birdState } from './presence'
+import { approvals } from './prompts'
 import { closeSidebar, openList, openSidebar } from './panes'
 import { type List, store } from './store'
 import { goto, topicName } from './topics'
@@ -47,7 +46,7 @@ title.append(details)
 
 /** A question or approval in this conversation still needs the owner. */
 export function needsOwner(id: string) {
-  return needs().some((w) => w.topicId === id) || list(store.page.approvals).some((a) => a.topicId === id && a.state === 'pending')
+  return needs().some((w) => w.topicId === id) || approvals().some(([p]) => p!.topicId === id)
 }
 /** A topic is a rounded square with its initial, as in the Apple apps. Only the assistant is round. */
 export function tile(name: string) {
@@ -64,9 +63,9 @@ export function renderHeader() {
   waiting.setAttribute('aria-label', 'Another chat needs you')
   toggles.chats.dataset.tip = phone.matches ? 'Menu' : 'Chats'
   toggles.chats.setAttribute('aria-expanded', String(!sidebar.hidden))
-  const requests = needs().length + tools.reviews().length
-  count.textContent = requests ? String(requests) : ''
-  toggles.today.setAttribute('aria-label', requests ? 'For You, ' + requests + ' waiting' : 'For You')
+  const open = needs().length + approvals().length
+  count.textContent = open ? String(open) : ''
+  toggles.today.setAttribute('aria-label', open ? 'For You, ' + open + ' waiting' : 'For You')
   for (const key of ['today', 'tasks', 'artifacts'] as const)
     toggles[key].setAttribute('aria-expanded', String(store.pane === key && !pane.hidden && inspector.hidden))
   home.hidden = !store.topic

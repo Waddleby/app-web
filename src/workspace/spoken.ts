@@ -1,34 +1,31 @@
-import type { Message, Request } from '../api/contract'
-import { list } from '../ui/format'
-import { pending } from './requests'
+import type { Message } from '../api/contract'
+import { approvals, asked, known, waiting } from './prompts'
 import { store, unsavedCalls, voiceRetries } from './store'
 
 /** What Pip asked since the running call started. The call shows it, so it can be answered there. */
 export const callQuestions = () => {
   const call = store.voice
-  return call ? pending().filter((r) => r.proposal.tool === 'ask_feedback' && r.presentation?.version === 1 && !call.before.has(r.id)) : []
+  return call ? waiting().filter((p) => p.kind === 'question' && known(p) && !call.before.has(p.id)) : []
 }
-/** What the running call left to do in the conversation, next to its exact content. The newest comes first. */
+/** What the running call left to do in the conversation. An approval is only ever decided there. */
 export function callReview(): { label: string; message?: string; failed?: boolean } | undefined {
   const id = store.voice?.id
   // The page is empty for a moment while another conversation opens.
   if (!id || !store.page) return
   const asks = store.page.messages.filter((m) => m.callId === id)
-  const approval = list(store.page.approvals).findLast((a) => a.state === 'pending' && asks.some((m) => m.id === a.originId))
-  if (approval) return { label: 'Review “' + approval.title + '” in the chat' }
-  const letter = pending().findLast((r) => r.proposal.tool === 'connector_write' && store.page.messages.some((m) => m.id === r.messageId && asks.some((a) => a.id === m.replyTo)))
-  if (letter) return { label: 'Review “' + (letter.proposal.title || 'the change') + '” in the chat', message: letter.messageId }
+  const group = approvals().findLast((g) => asks.some((m) => m.id === g[0]!.groupId))
+  if (group) return {
+    label: (group.length > 1 ? `Review ${group.length} actions` : `Review “${group[0]!.title}”`) + ' in the chat',
+    message: store.page.messages.find((m) => m.author === 'assistant' && m.replyTo === group[0]!.groupId)?.id,
+  }
   if ([...voiceRetries.values()].some((r) => r.callId === id)) return { label: 'Check your request in the chat', failed: true }
   const failed = asks.findLast((m) => m.state === 'failed')
   if (failed) return { label: 'See the failed request in the chat', message: failed.id, failed: true }
 }
-/** The text Pip shows for a question. */
-export const promptOf = (r: Request) => r.presentation?.prompt || r.proposal.detail || ''
 /** An approval, a code or a question that is still open waits for the owner in the conversation. */
 function needsOwner(ask: Message, reply: Message) {
-  const inCall = callQuestions().map((r) => r.id)
-  return !!reply.loginCode || list(store.page.approvals).some((a) => a.originId === ask.id) || list(reply.requests).some((r) =>
-    (store.ws.requests.find((v) => v.id === r.id)?.state ?? r.state) === 'pending' && !inCall.includes(r.id))
+  const inCall = callQuestions()
+  return !!reply.loginCode || store.prompts.some((p) => p.groupId === ask.id) || asked(reply).some((p) => p.state === 'pending' && !inCall.some((v) => v.id === p.id))
 }
 
 /**

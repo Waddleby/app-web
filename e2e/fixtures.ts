@@ -13,33 +13,37 @@ const attention = { quietStart: '22:00', quietEnd: '07:00', loginCodes: 'hide', 
   areas: { work: { mode: 'work' }, open_source: { mode: 'personal', digest: 'Evening' } },
   learned: [{ id: id(60), text: 'Prepare client meetings 20 minutes ahead', kind: 'meeting' }],
 }
-const question = {
-  id: id(5), topicId: chatId, messageId: id(23), state: 'pending', targetRev: 0,
-  presentation: {
-    kind: 'ask_feedback', version: 1, mode: 'multiple', prompt: 'Which rooms work?',
-    options: [{ id: '1', label: 'Garden' }, { id: '2', label: 'Studio' }, { id: '3', label: 'Loft' }],
-  },
-  proposal: { tool: 'ask_feedback', detail: 'Which rooms work?' },
+export const question = {
+  id: id(5), version: 1, kind: 'question', state: 'pending', topicId: chatId, messageId: id(23), title: 'Which rooms work?',
+  question: { mode: 'multiple', options: [{ id: '1', label: 'Garden' }, { id: '2', label: 'Studio' }, { id: '3', label: 'Loft' }] },
 }
+/** In the list, without the content of the email. */
 export const approval = {
-  id: id(6), topicId: chatId, label: 'Studio', service: 'gmail', title: 'Send email', state: 'pending',
-  expires: '2031-05-03T10:00:00Z',
+  id: id(6), version: 1, kind: 'approval', state: 'pending', topicId: chatId, groupId: id(22), expiresAt: '2031-05-03T10:00:00Z',
+  symbol: 'mail', title: 'Send email', line: 'To lake.hotel@example.org', account: 'Gmail · Studio',
+}
+const cancelled = { ...approval, id: id(7), expiresAt: '2031-05-03T09:50:00Z', symbol: 'calendar', title: 'Delete event', line: 'Paint samples, today 15:00', account: 'Google Calendar · Studio' }
+/** What prompt.get adds while a prompt waits. */
+export const details: Record<string, object> = {
+  [approval.id]: {
+    fields: [{ label: 'From', value: 'lea@studio.example' }, { label: 'To', value: 'lake.hotel@example.org' }, { label: 'Subject', value: 'Garden room on Friday' }],
+    edit: { label: 'Message', value: 'Is the garden room free on Friday from 14:00? We are six people.' }, effect: 'Sends one message.',
+    exact: { account: 'google_0123456789abcdef.gmail', tool: 'send_message', arguments: '{"to":"lake.hotel@example.org","subject":"Garden room on Friday","body":"Is the garden room free on Friday from 14:00? We are six people."}' },
+    approve: { label: 'Send' }, decline: { label: 'Don’t send' },
+  },
+  [cancelled.id]: {
+    fields: [{ label: 'Event', value: 'Paint samples' }, { label: 'When', value: 'Sat, 3 May, 15:00 to 15:30' }, { label: 'Guests', value: 'mara@lake.example\nanja@studio.example' }],
+    effect: 'Deletes this event and sends a cancellation to both guests.',
+    exact: { account: 'google_0123456789abcdef.calendar', tool: 'delete_event', arguments: '{"eventId":"paint-samples","sendUpdates":"all"}' },
+    approve: { label: 'Delete event', destructive: true }, decline: { label: 'Keep event' },
+  },
 }
 const document = { id: id(30), topicId: chatId, title: 'Packing list', rev: 2, current: 2, following: false }
 
-const email = {
-  id: id(7), topicId: chatId, messageId: id(21), state: 'pending', targetRev: 0, account: 'nora@example.org', delivery: 'pending', digest: hex('e', 64),
-  expiresAt: '2031-05-04T09:00:00Z', presentation: { kind: 'connector_write', version: 1 },
-  proposal: {
-    tool: 'connector_write', integration: 'google', operation: 'create_email', destination: 'desk@lakehotel.example', title: 'Garden room on Friday',
-    detail: 'Hello, is the garden room free on Friday for two people?\nThanks, Nora', goal: 'Lake Hotel confirms the garden room', followUp: 'Hello, could you confirm the room?',
-  },
-}
 const command = (action: string, target: string, rev: number) => ({ action, target, rev })
 /** What the server derives from the records below, in its order. */
 export const items = {
-  email: { id: email.id, kind: 'request', topicId: chatId, title: 'Lake Hotel confirms the garden room', group: 'needs', phase: 'decide', line: 'Email ready to review', requestId: email.id, messageId: id(21) },
-  question: { id: question.id, kind: 'request', topicId: chatId, title: 'Which rooms work?', group: 'needs', phase: 'decide', line: 'Has a question for you', requestId: question.id, messageId: id(23) },
+  question: { id: question.id, kind: 'prompt', topicId: chatId, title: 'Which rooms work?', group: 'needs', phase: 'decide', line: 'Has a question for you', promptId: question.id, messageId: id(23) },
   ready: {
     id: id(12), kind: 'task', topicId: chatId, title: 'Collect the travel receipts', group: 'needs', phase: 'ready', line: '11 ready, 1 missing',
     actions: { done: command('accept_task', id(12), 2), reopen: command('reopen', id(12), 2) },
@@ -69,7 +73,6 @@ export const workspace = {
     { id: id(12), topicId: chatId, title: 'Collect the travel receipts', status: '11 ready, 1 missing', state: 'done', rev: 2 },
     { id: id(13), topicId: chatId, title: 'Order bird seed', status: '', state: 'done', rev: 2 },
   ],
-  requests: [question, email],
   work: Object.values(items),
   commitments: [{
     id: id(40), topicId: chatId, origin: id(20), title: 'Studio Nord sends the plans', dueAt: '2031-05-06T07:00:00Z',
@@ -97,26 +100,26 @@ const memory = {
 }
 const base = { chatId, mode: 'codex', more: false }
 const capabilities = {
-  contract: '1.5.0', features: ['callRequests', 'sideQuestions'], presentations: { ask_feedback: 1 }, feedbackModes: ['text'], decisionActions: ['answer'],
+  contract: '1.5.0', features: ['callRequests', 'sideQuestions'], prompts: { question: 1, approval: 1, elsewhere: 1 },
 }
 export const history = {
-  ...base, memory, workspace, capabilities, approvals: [approval],
+  ...base, memory, workspace, capabilities, prompts: { items: [question, approval] },
   messages: [{
     id: id(20), seq: 40, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:00:00Z',
     body: 'Can you check the trains to Bern on Friday?',
   }, {
     id: id(21), seq: 41, rev: 1, author: 'assistant', replyTo: id(20), createdAt: '2031-05-03T08:01:00Z',
     body: 'The **08:02** leaves platform 7 and arrives at 08:58. Details at https://example.org/trains and `IC 61`.',
-    documents: [document], requests: [email],
+    documents: [document],
   }, {
     id: id(22), seq: 42, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:20:00Z', body: 'Great. Find a room too.',
   }, {
     id: id(23), seq: 43, rev: 1, author: 'assistant', replyTo: id(22), createdAt: '2031-05-03T08:21:00Z', body: 'Which rooms work?',
-    requests: [question],
+    prompts: [question],
   }],
 }
 export const topicHistory = {
-  ...base, workspace, capabilities, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
+  ...base, workspace, capabilities, prompts: history.prompts, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
 }
 export const plan = {
   ...base, messages: [],
@@ -130,8 +133,7 @@ export const plan = {
   },
 }
 const step = (at: string, kind: string, line: string) => ({ at, kind, line })
-const details: Record<string, object> = {
-  [items.email.id]: { doneWhen: 'Lake Hotel confirms the garden room', log: [step('2031-05-03T08:01:00Z', 'started', 'Drafted the email')] },
+const progress: Record<string, object> = {
   [items.ready.id]: {
     doneWhen: 'Every receipt on the list has a source', detail: 'It isn’t confirmed that this is complete.', unconfirmed: true, documentIds: [document.id],
     result: 'I found **11 receipts** in two mailboxes. The March train ticket is missing.',
@@ -142,7 +144,7 @@ const details: Record<string, object> = {
     log: [step('2031-05-02T14:22:00Z', 'sent', 'Sent it'), step('2031-05-02T14:21:00Z', 'answered', 'You approved it'), step('2031-05-02T14:18:00Z', 'started', 'Drafted the email')],
   },
 }
-export const workPage = (item: { id: string }) => ({ ...base, messages: [], work: { item, log: [], ...details[item.id] } })
+export const workPage = (item: { id: string }) => ({ ...base, messages: [], work: { item, log: [], ...progress[item.id] } })
 export const documentPage = {
   ...base, messages: [],
   document: {
@@ -248,18 +250,10 @@ export const gatewaySettings = {
     tools: [tool('get_forecast', 'allow'), tool('get_warnings', 'ask')],
     pollStatus: { reason: 'catch_up', failures: 2, nextCheck: '2031-05-03T09:15:00Z', lastSuccess: '2031-05-03T08:30:00Z' },
   }],
-  reviews: [{
-    id: approval.id, card: {
-      version: 1, kind: 'email', title: 'Send email', effect: 'Sends one message from Studio', confirm: 'Send', reject: 'Don’t send',
-      fields: [{ label: 'To', value: 'lake.hotel@example.org' }, { label: 'Message', value: 'Is the garden room free on Friday?' }],
-    },
-    provider: 'Gmail', label: 'Studio', service: 'gmail', expires: approval.expires, state: 'pending',
-    query: { action: 'call_mcp_tool', tool: 'send_message', account: 'studio.gmail', arguments: '{"to":"lake.hotel@example.org"}' },
-  }],
 }
 const linkedAccount = (accountId: string, name: string, service: string) => ({ ...gatewaySettings.accounts[0]!, id: accountId, name, service, pollStatus: undefined })
 export const linkedAccounts = {
-  accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')], reviews: [],
+  accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')],
 }
 /** A GitHub account whose repositories belong to several areas. */
 export const codeSettings = {
@@ -268,7 +262,7 @@ export const codeSettings = {
     repositories: [{ name: 'kim/ferry-times', area: 'open_source' }, { name: 'lake-club/*', area: 'personal' }],
   }] },
 }
-export const codeAccounts = { accounts: [linkedAccount('github_0123456789abcdef', 'Kim', 'github')], reviews: [] }
+export const codeAccounts = { accounts: [linkedAccount('github_0123456789abcdef', 'Kim', 'github')] }
 /** An SBB profile and two mailboxes. Only Studio may be read. */
 export const ticketSettings = {
   ...settings, groups: {
@@ -288,7 +282,7 @@ export const ticketAccounts = {
   accounts: [
     { ...linkedAccount('studio.gmail', 'Studio', 'gmail'), tools: mailTools('allow') },
     { ...linkedAccount('garden.gmail', 'Garden', 'gmail'), tools: mailTools('ask') },
-  ], reviews: [],
+  ],
 }
 export const homeAccount = { ...gatewaySettings.accounts[0]!, id: 'homeassistant_0123456789abcdef', name: 'Flat', service: 'homeassistant', poll: false, pollStatus: undefined, fixed: true, devices: 0, tools: [tool('read_device_history', 'allow'), tool('control_device', 'ask', false)] }
 export const homeDevices = {
@@ -334,7 +328,7 @@ export const codeReply = { ...history, messages: [{ ...history.messages[1]!, bod
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount], reviews: [] }], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount] }], ['GatewaySettings', { accounts: [homeAccount] }],
   ...Object.values(items).map((item): [string, unknown] => ['WorkDetailPage', workPage(item)]),
   ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
@@ -368,11 +362,10 @@ const thread = {
   account: codingAccount.id, environment: 'studio', id: 'mcp:1', title: 'Speed up booking search', project: 'north-app', state: 'question', model: 'Claude Opus 5.6',
   said: 'Added a covering index. The two test runs need a build.', since: '2031-05-03T08:40:00Z', pullRequest: { number: 214, state: 'open', url: 'https://github.com/north/north-app/pull/214' },
 }
-const codingRequest = {
-  id: id(777), topicId: chatId, messageId: history.messages[1]!.id, state: 'pending', targetRev: 0,
-  proposal: { tool: 'coding_question', integration: codingAccount.id, title: thread.title, detail: 'Answer “Speed up booking search” in T3 Code' },
-  presentation: { kind: 'coding_question', version: 1, thread, questions: [{ prompt: 'Which build should the two test runs use?', options: [
-    { label: 'Atlas', detail: 'The current release branch. Both runs can start now.' }, { label: 'Birch', detail: 'Has the new index, but needs a fresh build first.' }] }] },
+export const codingPrompt = {
+  id: id(777), version: 1, kind: 'elsewhere', state: 'pending', topicId: chatId, messageId: history.messages[1]!.id, symbol: 'terminal', title: thread.title, line: thread.project, thread,
+  questions: [{ prompt: 'Which build should the two test runs use?', options: [
+    { label: 'Atlas', detail: 'The current release branch. Both runs can start now.' }, { label: 'Birch', detail: 'Has the new index, but needs a fresh build first.' }] }],
 }
 /** The card is older than the workspace, which knows the thread's newest state. */
 const threadWidget = {
@@ -385,12 +378,12 @@ export const threadReply = {
   workspace: { ...history.workspace, widgets: [threadWidget] },
 }
 export const codingItem = {
-  id: codingRequest.id, kind: 'request', topicId: chatId, title: thread.title, group: 'needs', phase: 'decide', line: 'Has a question for you in T3 Code',
-  requestId: codingRequest.id, messageId: codingRequest.messageId,
+  id: codingPrompt.id, kind: 'prompt', topicId: chatId, title: thread.title, group: 'needs', phase: 'decide', line: 'Has a question for you in T3 Code',
+  promptId: codingPrompt.id, messageId: codingPrompt.messageId,
 }
 export const questionReply = {
-  ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: '“Speed up booking search” in north-app has a question for you.', documents: undefined, requests: [codingRequest] }],
-  workspace: { ...history.workspace, requests: [codingRequest], work: [codingItem] },
+  ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: '“Speed up booking search” in north-app has a question for you.', documents: undefined, prompts: [codingPrompt] }],
+  prompts: { items: [codingPrompt] }, workspace: { ...history.workspace, work: [codingItem] },
 }
 checked.push(['WorkDetailPage', workPage(codingItem)], ['HistoryPage', threadReply], ['HistoryPage', questionReply])
 
@@ -462,7 +455,7 @@ const newsWidget = {
   source: { name: 'News feeds', checkedAt },
 }
 const several = (widgets: object[], body: string) => ({
-  ...history, messages: [history.messages[0]!, ...widgets.map((widget, i) => ({ ...history.messages[1]!, id: id(600 + i), seq: history.messages[1]!.seq + i, body: i ? 'And this.' : body, documents: undefined, requests: undefined, widget }))],
+  ...history, messages: [history.messages[0]!, ...widgets.map((widget, i) => ({ ...history.messages[1]!, id: id(600 + i), seq: history.messages[1]!.seq + i, body: i ? 'And this.' : body, documents: undefined, widget }))],
 })
 export const agendaReply = several([tasksWidget, agendaWidget], 'Two things overlap this afternoon.')
 export const homeReply = several([climateWidget, doorWidget], 'It’s warming up again.')
@@ -473,3 +466,27 @@ export const newerReply = reply({
   blocks: [{ type: 'gauge', value: 31 }], links: [{ kind: 'web', label: 'Open the station', url: 'https://air.example/' }, { kind: 'command', label: 'Run' }],
 }, 'It’s good.')
 checked.push(...[tripsReply, placesReply, agendaReply, homeReply, viewsReply].map((v): [string, unknown] => ['HistoryPage', v]))
+
+const answerTo = history.messages[3]!
+const which = { ...question, title: 'Which rooms work for you?' }
+/** Two actions from one message, and a question with one answer. */
+export const promptsReply = {
+  ...history, prompts: { items: [which, { ...approval }, cancelled, { ...cancelled, id: id(8), groupId: id(20), title: 'Turn off heating', symbol: 'home', line: 'Studio, until Monday 07:00', account: 'Home Assistant · Flat' },
+    { ...question, id: id(9), messageId: id(24), title: 'Which day is better?', question: { mode: 'single', options: [{ id: '1', label: 'Friday' }, { id: '2', label: 'Saturday' }] } }] },
+  messages: [...history.messages.slice(0, 3), { ...answerTo, body: which.title, prompts: [which] }, { ...answerTo, id: id(24), seq: 44, body: 'Which day is better?', prompts: undefined }],
+  workspace: { ...workspace, work: [] },
+}
+const { expiresAt: _, ...settled } = approval, { expiresAt: __, ...event } = cancelled
+/** What became of six approvals, and a kind that this page does not know. */
+export const settledReply = {
+  ...history, workspace: { ...workspace, work: [] }, messages: history.messages.slice(0, 3),
+  prompts: { items: [
+    { ...settled, id: id(101), state: 'running', result: 'Sending…' }, { ...settled, id: id(102), state: 'done', line: 'To mara@lake.example', result: 'Sent at 10:31' },
+    { ...settled, id: id(103), state: 'declined', result: 'Not sent' },
+    { ...event, id: id(104), state: 'unknown', title: 'Add event', line: 'Ferry to Weggis, Fri 09:10', result: 'It may be in the calendar already. Check before you ask again.', links: [{ kind: 'web', label: 'Open calendar', url: 'https://calendar.google.com/', own: true }] },
+    { ...event, id: id(105), state: 'changed', line: 'Paint samples', result: 'The event changed. Ask again to review the new version.' }, { ...settled, id: id(106), state: 'expired', result: 'Expired at 10:20. Nothing was sent.' },
+    { id: id(107), version: 2, kind: 'signature', state: 'pending', topicId: chatId, title: 'Sign the rental contract', line: 'Lake Hotel, 4 pages' },
+  ] },
+}
+checked.push(['HistoryPage', promptsReply], ['HistoryPage', settledReply], ...history.prompts.items.map((prompt): [string, unknown] => ['PromptPage', { ...base, messages: [], prompt: { ...prompt, details: details[prompt.id] } }]),
+  ['PromptPage', { ...base, messages: [], prompt: { ...cancelled, details: details[cancelled.id] } }])

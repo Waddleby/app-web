@@ -5,9 +5,9 @@ import { icon } from '../ui/icons'
 import { phone, root, scroller, titleBox } from './layout'
 import { act, div, symbol } from './parts'
 import { scrollMessage } from './messages'
-import { ask } from './requests'
+import { promptView } from './prompts'
 import { birdState } from './presence'
-import { callQuestions, callReview, promptOf } from './spoken'
+import { callQuestions, callReview } from './spoken'
 import { keepingNewest } from './stage'
 import { saveLayout, store } from './store'
 import { goto, topicName } from './topics'
@@ -64,13 +64,11 @@ function transcript(box: HTMLElement, turns: Turn[]) {
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 /** Many choices scroll between the question and its buttons, so sending stays in reach. */
-function scrolling(card: HTMLElement, multiple: boolean, hint: HTMLElement) {
-  const choices = div('call-choices'), prompt = card.firstElementChild
-  choices.append(...card.querySelectorAll('.poll-choice'))
-  prompt?.after(hint)
-  if (!choices.children.length) return card
-  hint.after(choices)
-  if (multiple) card.classList.add('is-multiple')
+function scrolling(card: HTMLElement, hint: HTMLElement) {
+  const choices = card.querySelector<HTMLElement>('.choices')
+  card.querySelector('.prompt-head')?.replaceChildren(card.querySelector('.prompt-head strong') ?? '', hint)
+  if (!choices) return card
+  choices.classList.add('call-choices')
   const more = () => choices.classList.toggle('has-more', choices.scrollHeight - choices.clientHeight - choices.scrollTop > 8)
   choices.onscroll = more
   new ResizeObserver(more).observe(choices)
@@ -224,7 +222,7 @@ export function showCall(controls: CallControls) {
     const time = duration(seconds), whole = !screen.hidden
     const deaf = muted && status === 'listening'
     const doing = deaf ? 'Microphone muted' : silent && status !== 'working' ? 'Voice off' : researching && status === 'listening' ? 'Listening and researching' : statuses[status]
-    const waiting = callQuestions(), next = waiting[0], version = next ? [next.id, next.targetRev, store.topic, waiting.length].join() : ''
+    const waiting = callQuestions(), next = waiting[0], version = next ? [next.id, store.topic, waiting.length].join() : ''
     // Another conversation that is open already shows its own question.
     const from = next && (next.topicId === store.owner.chatId ? '' : next.topicId)
     const shown = next && (whole || from === controls.topic || from !== store.topic)
@@ -233,7 +231,7 @@ export function showCall(controls: CallControls) {
     answer.hidden = !shown || whole || !!open
     place.classList.toggle('is-asking', !!shown)
     more.hidden = open !== 'all'
-    write(prompt, next ? promptOf(next) : '')
+    write(prompt, next ? next.title : '')
     write(barTitle, controls.topic ? topicName(controls.topic) : name)
     write(barTime, status === 'connecting' ? '' : time)
     write(barDoing, doing)
@@ -256,15 +254,15 @@ export function showCall(controls: CallControls) {
       question.replaceChildren(...(next ? [
         ...(from !== store.topic ? [el('small', '', 'From ' + topicName(from!))] : []),
         ...(waiting.length > 1 ? [el('small', '', 'First of ' + waiting.length + ' questions')] : []),
-        scrolling(ask(next), next.presentation?.mode === 'multiple', hint)] : []))
+        scrolling(promptView(next), hint)] : []))
     }
     if (next) {
-      const several = next.presentation?.mode === 'multiple', written = !next.presentation?.options?.length
+      const several = next.question?.mode === 'multiple', written = !next.question?.options?.length
       const how = written ? 'write it' : several ? 'choose one or more' : 'choose one'
       write(hint, muted ? how[0]!.toUpperCase() + how.slice(1) : 'Say your answer or ' + how)
     }
     // Once Pip has asked, the question beside its answers is enough.
-    const last = turns.at(-1), asks = next && last && !last.owner && status !== 'speaking' && plain(last.text).endsWith(plain(promptOf(next)))
+    const last = turns.at(-1), asks = next && last && !last.owner && status !== 'speaking' && plain(last.text).endsWith(plain(next.title))
     captionText(screenCaption, asks ? undefined : last)
     face.dataset.state = small.dataset.state = status === 'connecting' ? 'idle' : birdState()
     write(screenTime, status === 'connecting' ? '' : time)

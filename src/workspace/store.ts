@@ -1,4 +1,4 @@
-import type { CallRecord, ChatFile, DayPlan, Message, Page, SettingsPanel, SocketSend, Workspace } from '../api/contract'
+import type { CallRecord, ChatFile, DayPlan, Message, Page, Prompt, PromptDecision, PromptOutcomes, SettingsPanel, SocketSend, Workspace } from '../api/contract'
 import type { Socket } from '../api/wire'
 import type { Piece } from './stage'
 
@@ -21,7 +21,7 @@ interface Kept { sidebar: boolean; pane: List | ''; captions: boolean }
 export interface VoiceCall {
   /** Its messages and its later record have this ID. */
   id: string
-  /** Requests that already waited when the call started. */
+  /** Prompts that already waited when the call started. */
   before: Set<string>
   /** The conversation it was started in. It keeps running while another one is open. */
   topic: string
@@ -46,6 +46,8 @@ export const store = {
   page: null as unknown as OpenPage,
   ws: null as unknown as OpenWorkspace,
   owner: null as unknown as SettingsPanel,
+  /** Everything open and what was settled lately. `held` are approvals the gateway could not confirm. */
+  prompts: [] as Prompt[], held: new Set<string>(),
   todayProblem: '', topic: '', pane: '' as List | '', sidebar: false, kept: { sidebar: false, pane: '', captions: false } as Kept,
   generation: 0, older: [] as Message[], more: false,
   online: false, refreshTimer: undefined as ReturnType<typeof setTimeout> | undefined, lastDayCheck: 0,
@@ -72,7 +74,11 @@ export function saveLayout() {
 export const phases = new Map<string, string>()
 export const textDrafts = new Map<string, { text: string; rev: number }>()
 export const drafts = new Map<string, Draft>()
+/** What the owner chose or wrote for a question and has not sent. */
 export const answers = new Map<string, { ids: Set<string>; text: string }>()
+/** A decision without a reply yet. `sent` while it is on its way. */
+export interface Attempt { commandId: string; decisions: PromptDecision[]; sent?: Promise<PromptOutcomes['outcomes']> }
+export const attempts = new Map<string, Attempt>()
 export const images = new Map<ChatFile['id'], Promise<string | null>>()
 export const voiceRetries = new Map<string, SocketSend>()
 /** `saving` until the last automatic attempt failed. `heard` is the last message that arrived during the call. */

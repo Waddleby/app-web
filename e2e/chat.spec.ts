@@ -1,7 +1,8 @@
-import { agendaReply, approval, chatId, codeReply, codingItem, gatewaySettings, history, homeReply, id, newerReply, placesReply, questionReply, railTopic, routeReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
+import { agendaReply, approval, chatId, codeReply, codingItem, codingPrompt, details, history, homeReply, id, newerReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
+const decide = 'POST /v1/chat/prompts'
 
 test('signing in opens Main Chat @phone', async ({ page, open, look }) => {
   await page.goto('/')
@@ -61,73 +62,219 @@ test('an update keeps the answer being written', async ({ page, server, open }) 
   await server.changed()
   await expect(note).toHaveValue('With a balcony')
   await page.getByRole('button', { name: 'Send answer' }).click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'answer', selections: ['1'], answer: 'With a balcony' }])
+  await expect.poll(() => server.sent(decide)).toEqual([{ commandId: expect.any(String), decisions: [{ id: question.id, action: 'answer', selections: ['1'], text: 'With a balcony' }] }])
+  await expect(page.getByText('Garden With a balcony')).toBeVisible()
+  await expect(note).toHaveCount(0)
+  // An answer can be corrected, which is a new message about the old one.
+  await page.getByRole('button', { name: 'Correct answer' }).click()
+  await page.getByLabel(composer).fill('The loft after all')
+  await page.getByLabel(composer).press('Enter')
+  await expect.poll(() => server.sent('chat.send')).toMatchObject([{ correctionFor: question.id, quoteId: question.messageId }])
 })
 
-test('an external action is reviewed before it is approved', async ({ page, server, open, look }) => {
-  server.replies.set('POST /v1/settings/gateway', { state: 'completed' })
+test('an approval is opened before it is approved', async ({ page, server, open, look }) => {
   await open()
-  await page.getByRole('button', { name: /Send email/ }).click()
-  await expect(page.getByText('lake.hotel@example.org').first()).toBeVisible()
+  const row = page.locator('.room .prompt-row'), stage = page.locator('.stage')
+  await row.getByRole('button', { name: 'Review Send email' }).click()
+  for (const text of ['lea@studio.example', 'lake.hotel@example.org', 'Garden room on Friday', 'Sends one message. Pip does this once, exactly as shown.', 'Expires at 12:00']) await expect(stage.getByText(text, { exact: true })).toBeVisible()
+  await expect(stage.getByText('send_message')).toBeHidden()
+  await stage.getByText('Exact request').click()
+  await expect(stage.getByText('send_message')).toBeVisible()
   await look('approval')
-  await page.getByLabel('Close without deciding').click()
-  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
-  await page.getByRole('button', { name: /Send email/ }).click()
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.locator('#notice')).toHaveText('Completed')
-  expect(server.sent('POST /v1/settings/gateway')).toEqual([{ action: 'approve', id: approval.id }])
+  await stage.getByLabel('Close without deciding').click()
+  expect(server.sent(decide)).toEqual([])
+  await row.getByRole('button', { name: 'Review Send email' }).click()
+  await stage.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('#notice')).toHaveText('Sent at 11:00')
+  await expect(stage).toBeHidden()
+  expect(server.sent(decide)).toEqual([{ commandId: expect.any(String), decisions: [{ id: approval.id, action: 'approve' }] }])
+  // The row stays and says what happened.
+  await expect(row).toContainText('Sent at 11:00')
+  await expect(row.getByRole('button')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'For You, 2 waiting' })).toBeVisible()
 })
 
 test('an approval stays beside the chat and closing it decides nothing @phone', async ({ page, server, open, look }) => {
   const phone = test.info().project.name === 'phone'
-  const reviews = structuredClone(gatewaySettings)
-  Object.assign(reviews.reviews[0]!, { editField: 'body' })
-  server.replies.set('GET /v1/settings/gateway', reviews)
-  server.replies.set('POST /v1/settings/gateway', { state: 'completed' })
   await open('#today')
   const stage = page.locator('.stage'), pane = page.locator('.pane')
-  await pane.getByRole('button', { name: /Send email/ }).click()
-  await expect(stage.getByText('lake.hotel@example.org').first()).toBeVisible()
+  await pane.getByRole('button', { name: 'Review Send email' }).click()
+  await expect(stage.getByText('lake.hotel@example.org', { exact: true })).toBeVisible()
   await expect(stage.getByText('Gmail · Studio')).toBeVisible()
   await expect(pane).toBeHidden()
   await look('review')
-  const message = stage.getByLabel('Message for Studio')
+  const message = stage.getByLabel('Message')
   await message.fill('Is the garden room free on Friday and Saturday?')
-  // The conversation keeps working, and a refresh keeps the edited text.
+  // The conversation keeps working, and a refresh keeps the changed text.
   await page.getByLabel(composer).fill('Thanks')
   await server.changed()
   await expect(message).toHaveValue('Is the garden room free on Friday and Saturday?')
   await stage.getByLabel('Close without deciding').click()
   await expect(stage).toBeHidden()
   await expect(pane.getByText('Book the early train')).toBeVisible()
-  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
-  await pane.getByRole('button', { name: /Send email/ }).click()
+  expect(server.sent(decide)).toEqual([])
+  await pane.getByRole('button', { name: 'Review Send email' }).click()
   await expect(message).toHaveValue('Is the garden room free on Friday and Saturday?')
   await expect(page.getByLabel(composer)).toHaveText('Thanks')
   if (!phone) await expect(page.getByText('leaves platform 7')).toBeVisible()
   await stage.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.locator('#notice')).toHaveText('Completed')
+  await expect(page.locator('#notice')).toHaveText('Sent at 11:00')
   await expect(stage).toBeHidden()
-  expect(server.sent('POST /v1/settings/gateway')).toEqual([{ action: 'decide', id: approval.id, decisions: [{ id: approval.id, action: 'approve', text: 'Is the garden room free on Friday and Saturday?' }] }])
+  await expect(pane.getByRole('button', { name: 'Review Send email' })).toHaveCount(0)
+  expect(server.sent(decide)).toMatchObject([{ decisions: [{ id: approval.id, action: 'approve', text: 'Is the garden room free on Friday and Saturday?' }] }])
 })
 
-test('an approval with an unknown outcome is not offered again', async ({ page, server, open }) => {
-  server.replies.set('POST /v1/settings/gateway', Error('500'))
+test('a lost reply is found again with the same command', async ({ page, server, open, look }) => {
   await open()
-  await page.getByRole('button', { name: /Send email/ }).click()
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.locator('.stage').getByText('This may have worked. Check the app before you retry.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
-  expect(server.sent('POST /v1/settings/gateway')).toHaveLength(1)
+  const stage = page.locator('.stage')
+  await page.getByRole('button', { name: 'Review Send email' }).click()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  // The email is sent, but the connection breaks before anyone hears about it.
+  server.loseReply = true
+  server.replies.set('chat.history', Error('chat_unavailable'))
+  await stage.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(stage.getByText('No answer from the server, so this may have worked.')).toBeVisible()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+  await look('review-lost')
+  await stage.getByRole('button', { name: 'Check again' }).click()
+  await expect(page.locator('#notice')).toHaveText('Sent at 11:00')
+  const [first, second] = server.sent(decide)
+  expect(second).toEqual(first)
+  expect(server.settled.size).toBe(1)
 })
 
-test('a request handled on another device closes for review', async ({ page, server, open }) => {
+test('an unknown outcome is not offered again', async ({ page, server, open }) => {
+  server.outcomes.set(approval.id, { state: 'unknown', result: 'It may have been sent. Check Gmail before you ask again.' })
   await open()
-  await page.getByRole('button', { name: /Send email/ }).click()
-  server.replies.set('chat.history', { ...history, approvals: [] })
+  const stage = page.locator('.stage'), row = page.locator('.room .prompt-row')
+  await page.getByRole('button', { name: 'Review Send email' }).click()
+  await stage.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(stage.getByText('It may have been sent. Check Gmail before you ask again.')).toBeVisible()
+  await expect(stage.locator('.stage-foot').getByRole('button')).toHaveText(['Close'])
+  await stage.locator('.stage-foot').getByRole('button', { name: 'Close' }).click()
+  await expect(row).toContainText('Couldn’t confirm “Send email”')
+  await expect(row.getByRole('button')).toHaveCount(0)
+  expect(server.sent(decide)).toHaveLength(1)
+})
+
+test('an approval opens while the socket is away', async ({ page, server, open }) => {
+  await open()
+  server.drop()
+  await expect(page.locator('.sync')).toHaveText('Reconnecting…')
+  await page.getByRole('button', { name: 'Review Send email' }).click()
+  await page.locator('.stage').getByRole('button', { name: 'Don’t send' }).click()
+  await expect(page.locator('#notice')).toHaveText('Not sent')
+  expect(server.sent('GET /v1/chat/prompts/' + approval.id)).toHaveLength(1)
+})
+
+test('an approval settled on another device closes for review', async ({ page, server, open }) => {
+  await open()
+  const stage = page.locator('.stage')
+  await page.getByRole('button', { name: 'Review Send email' }).click()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  // The click and the news cross on the way.
+  server.settled.set(approval.id, { state: 'declined', result: 'Not sent' })
+  await stage.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('#notice')).toContainText('settled or changed in the meantime')
+  await expect(stage.getByText('Not sent')).toBeVisible()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+})
+
+test('an approval ends at its deadline', async ({ page, server, open }) => {
+  server.replies.set('chat.history', { ...history, prompts: { items: [question, { ...approval, expiresAt: '2031-05-03T09:10:00Z' }] } })
+  await open()
+  const stage = page.locator('.stage')
+  await page.getByRole('button', { name: 'Review Send email' }).click()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  await page.clock.fastForward('10:01')
+  await expect(stage.getByText('This has expired. Nothing ran.')).toBeVisible()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Review Send email' })).toHaveCount(0)
+  expect(server.sent(decide)).toEqual([])
+})
+
+test('questions and approvals wait in the chat @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', promptsReply)
+  await open()
+  const rooms = page.getByRole('region', { name: 'Which rooms work for you?' })
+  await expect(rooms.getByText('Choose one or more')).toBeVisible()
+  await expect(rooms.getByRole('button', { name: 'Send answer' })).toBeDisabled()
+  await rooms.getByRole('button', { name: 'Garden' }).click()
+  const group = page.getByRole('region', { name: '2 actions to review' })
+  await expect(group.getByText('Send email, Delete event')).toBeVisible()
+  await expect(group.getByText('Gmail and Google Calendar · Studio')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Turn off heating' }).getByText('Home Assistant · Flat')).toBeVisible()
+  await page.locator('.room-scroll').evaluate((e) => { e.scrollTop = 1e6 })
+  await look('prompts')
+  await rooms.scrollIntoViewIfNeeded()
+  await rooms.evaluate((e) => e.scrollIntoView({ block: 'start' }))
+  await look('question')
+})
+
+test('a group is decided in one request, and one action can wait @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', promptsReply)
+  await open()
+  await page.getByRole('button', { name: 'Review 2 actions to review' }).click()
+  const stage = page.locator('.stage'), event = stage.getByRole('group', { name: 'Delete event' })
+  await expect(stage.getByRole('button', { name: 'Approve 2' })).toBeVisible()
+  await look('review-group')
+  await event.getByText('Keep event').click()
+  await expect(stage.getByRole('button', { name: 'Approve 1 · Decline 1' })).toBeVisible()
+  await event.getByText('Later').click()
+  await stage.getByRole('button', { name: 'Approve 1', exact: true }).click()
+  await expect(stage).toBeHidden()
+  expect(server.sent(decide)).toMatchObject([{ decisions: [{ id: approval.id, action: 'approve' }] }])
+  // What was left out still waits, now on its own.
+  await page.getByRole('button', { name: 'Review Delete event' }).click()
+  await expect(stage.getByText('Deletes this event and sends a cancellation to both guests. Pip does this once, exactly as shown.')).toBeVisible()
+  await page.clock.runFor(5000) // The word about the email has gone.
+  await expect(page.locator('#notice')).toBeHidden()
+  await look('review-destructive')
+  await stage.getByRole('button', { name: 'Keep event' }).click()
+  await expect.poll(() => server.sent(decide)).toHaveLength(2)
+})
+
+test('what became of a prompt stays readable @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', settledReply)
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1300 })
+  await open()
+  const event = page.getByRole('region', { name: 'Couldn’t confirm “Add event”' })
+  await expect(event.getByRole('link', { name: 'Open calendar' })).toHaveAttribute('href', 'https://calendar.google.com/')
+  // A kind from a newer server has no buttons.
+  await expect(page.getByRole('region', { name: 'Sign the rental contract' })).toContainText('You can’t answer this here yet.')
+  await expect(page.locator('.room .prompt-row button')).toHaveCount(0)
+  // Only a confirmed result has a check mark.
+  await expect(page.locator('.prompt-row:has(.is-done) > svg')).toHaveCount(1)
+  await expect(page.locator('.prompt-row:is(:has(.is-declined), :has(.is-expired), :has(.is-pending)) > svg')).toHaveCount(0)
+  await look('prompts-settled')
+})
+
+test('while the gateway is away its approvals stay, without actions', async ({ page, server, open }) => {
+  await open()
+  const row = page.locator('.room .prompt-row')
+  await row.getByRole('button').click()
+  const send = page.locator('.stage').getByRole('button', { name: 'Send', exact: true })
+  await expect(send).toBeVisible()
+  server.replies.set('chat.history', { ...history, prompts: { items: [question], partial: true } })
   await server.changed()
-  await expect(page.getByText('This request is no longer pending.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+  await expect(row).toContainText('Can’t check this right now.')
+  await expect(row.getByRole('button')).toHaveCount(0)
+  await expect(send).toHaveCount(0)
+  server.replies.delete('chat.history')
+  await server.changed()
+  await expect(send).toBeVisible()
+})
+
+test('an approval that cannot be shown in full cannot be approved', async ({ page, server, open }) => {
+  const { exact: _, ...rest } = details[approval.id] as { exact: object }
+  server.replies.set('prompt.get', { prompt: { ...approval, details: { ...rest, fields: [{ label: 'File', value: 'invoice\\u202efdp.exe' }] } } })
+  await open()
+  const stage = page.locator('.stage')
+  await page.getByRole('button', { name: 'Review Send email' }).click()
+  await expect(stage.getByText('invoice\\u202efdp.exe')).toBeVisible()
+  await expect(stage.getByText('This page can’t show all of it, so you can’t approve it here.')).toBeVisible()
+  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
+  await expect(stage.getByRole('button', { name: 'Don’t send' })).toBeEnabled()
 })
 
 test('conversation details list work, files and memory', async ({ page, open, look }) => {
@@ -278,7 +425,8 @@ test('an agent’s question stays in the chat and is answered in T3 Code @phone'
   await expect(page.locator('.message .work-card')).toHaveCount(0)
   await look('thread-question')
   await card.getByRole('button', { name: 'Dismiss' }).click()
-  expect(server.sent('work.change')).toMatchObject([{ action: 'decline', target: questionReply.workspace.requests[0]!.id }])
+  await expect(card.getByText('Dismissed here')).toBeVisible()
+  expect(server.sent(decide)).toMatchObject([{ decisions: [{ id: codingPrompt.id, action: 'dismiss' }] }])
 })
 
 test('an agent’s question opens from the list of ongoing work @phone', async ({ page, server, open, look }) => {
@@ -294,7 +442,7 @@ test('an agent’s question opens from the list of ongoing work @phone', async (
 
 test('an open question stays one click away', async ({ page, server, open, look }) => {
   const last = questionReply.messages.at(-1)!
-  const later = Array.from({ length: 14 }, (_, i) => ({ ...last, id: id(800 + i), seq: last.seq + 1 + i, body: 'Something else we talked about, message ' + (i + 1), requests: undefined }))
+  const later = Array.from({ length: 14 }, (_, i) => ({ ...last, id: id(800 + i), seq: last.seq + 1 + i, body: 'Something else we talked about, message ' + (i + 1), prompts: undefined }))
   server.replies.set('chat.history', { ...questionReply, messages: [...questionReply.messages, ...later] })
   await open()
   const bar = page.locator('.thread-waiting')

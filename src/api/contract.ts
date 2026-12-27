@@ -8,7 +8,7 @@ export interface Methods {
   'work.change': { params: WorkChange; result: WorkPage }
   'memory.change': { params: MemoryChange; result: MemoryPage }
   'plan.today': { params: Empty; result: TodayPage }
-  'decisions.list': { params: DecisionQuery; result: DecisionsPage }
+  'prompt.get': { params: ById; result: PromptPage }
   'records.list': { params: RecordQuery; result: RecordsPage }
   'document.get': { params: EditionQuery; result: DocumentPage }
   'work.get': { params: ById; result: WorkDetailPage }
@@ -27,7 +27,6 @@ export interface Methods {
 export interface Routes {
   'POST /v1/settings/journeys': { body: TravelRequest; result: TravelPage }
   'GET /v1/settings/map': { body: undefined; result: MapAccess }
-  'POST /v1/settings/review': { body: ReviewAction; result: ReviewResponse }
   'POST /v1/settings/coding': { body: CodingEdit; result: CodingProjects }
   'POST /v1/settings/home': { body: HomeEdit; result: HomeDevices }
   'POST /v1/settings/people': { body: PeopleEdit; result: PeopleReview }
@@ -70,7 +69,8 @@ export interface Routes {
   'POST /v1/chat/side/{panel}/keep': { body: SideKeep; result: SidePanel }
   'POST /v1/chat/memory': { body: MemoryChange; result: MemoryPage }
   'GET /v1/chat/today': { body: undefined; result: TodayPage }
-  'GET /v1/chat/decisions': { body: undefined; result: DecisionsPage }
+  'POST /v1/chat/prompts': { body: PromptDecide; result: PromptOutcomes }
+  'GET /v1/chat/prompts/{id}': { body: undefined; result: PromptPage }
   'GET /v1/chat/records': { body: undefined; result: RecordsPage }
   'GET /v1/chat/documents/{id}': { body: undefined; result: DocumentPage }
   'GET /v1/chat/work/{id}': { body: undefined; result: WorkDetailPage }
@@ -98,21 +98,16 @@ export type RepositoryAreas = {
   name: string
   area: string
 }[]
-export type ReviewAction = SingleReview | ReviewBatch
+export type Identifier = string
 /**
  * Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still.
  */
 export type PictureReason = 'handoff' | 'asked' | 'spoken' | 'scene'
 export type GatewayEdit =
-  | ReviewBatch
   | {
       action: 'verification'
       id: string
       rev: string
-    }
-  | {
-      action: 'approve' | 'deny'
-      id: string
     }
   | {
       action: 'discover'
@@ -157,7 +152,6 @@ export type SettingsEdit =
   | {
       command: DoPersonalSkill | DoPreviewMorning | DoUndoAdaptation
     }
-export type Identifier = string
 export type DeviceAction =
   | {
       action: 'issue'
@@ -238,7 +232,6 @@ export type WorkChange =
   | DoCompleteCommitment
   | DoCancelCommitment
   | DoRescheduleCommitment
-  | DoReviewFollowup
   | DoRetryReviewPart
   | DoCancelReviews
   | DoCancelReviewPart
@@ -247,17 +240,8 @@ export type WorkChange =
   | DoSteerReviews
   | DoSteerReviewPart
   | DoPersonalSkill
-  | DoAnswer
-  | DoApprove
-  | DoDecline
-  | DoConfirmWrite
-  | DoCheckedWrite
   | DoDismissUpdate
-  | DoDraftComment
   | DoBookingUpdate
-  | DoEditDraft
-  | DoDismissDraft
-  | DoReviewBooking
   | DoFollowDocument
   | DoFreezeDocument
   | DoRefreshDocument
@@ -305,17 +289,10 @@ export type WorkChange =
   | DoNotificationFeedback
   | DoUndoAdaptation
 export type GatewayResult =
-  | ReviewResults
   | GatewayState
   | {
       state: 'verification'
       verificationToken: string
-    }
-export type ReviewResponse =
-  | ReviewResults
-  | GatewayReview
-  | {
-      state: 'running' | 'completed' | 'denied' | 'unconfirmed' | 'changed' | 'expired'
     }
 export type PasskeyList = {
   id: string
@@ -346,7 +323,6 @@ export type WidgetBlock = WidgetText | WidgetFacts | WidgetList | WidgetChart | 
  */
 export type Sky = string
 export type RecordsPage = Page & Required<Pick<Page, 'records'>>
-export type DecisionsPage = Page & Required<Pick<Page, 'decisions'>>
 export type HistoryPage = Page & Required<Pick<Page, 'memory'>>
 export type SendPage = Page & {
   messages?: {
@@ -354,6 +330,7 @@ export type SendPage = Page & {
   }
 }
 export type WorkPage = Page & Required<Pick<Page, 'workspace'>>
+export type PromptPage = Page & Required<Pick<Page, 'prompt'>>
 export type MemoryPage = Page
 export type TodayPage = Page & Required<Pick<Page, 'today'>>
 export type AppsPage = Page & Required<Pick<Page, 'apps'>>
@@ -375,7 +352,7 @@ export type ClientFrame =
   | WorkChangeRequest
   | MemoryChangeRequest
   | PlanTodayRequest
-  | DecisionsListRequest
+  | PromptGetRequest
   | RecordsListRequest
   | DocumentGetRequest
   | InvestigationGetRequest
@@ -393,9 +370,8 @@ export type ClientFrame =
 export interface Contract {
   RepositoryAreas?: RepositoryAreas
   TravelRequest?: TravelRequest
-  ReviewAction?: ReviewAction
-  ReviewBatch?: ReviewBatch
-  SingleReview?: SingleReview
+  PromptDecision?: PromptDecision
+  PromptDecide?: PromptDecide
   CodingEdit?: CodingEdit
   HomeEdit?: HomeEdit
   PeopleEdit?: PeopleEdit
@@ -433,7 +409,6 @@ export interface Contract {
   ById?: ById
   EditionQuery?: EditionQuery
   RecordQuery?: RecordQuery
-  DecisionQuery?: DecisionQuery
   UsageQuery?: UsageQuery
   LabQuery?: LabQuery
   Attachment?: Attachment
@@ -489,7 +464,6 @@ export interface Contract {
   DoCompleteCommitment?: DoCompleteCommitment
   DoCancelCommitment?: DoCancelCommitment
   DoRescheduleCommitment?: DoRescheduleCommitment
-  DoReviewFollowup?: DoReviewFollowup
   DoRetryReviewPart?: DoRetryReviewPart
   DoCancelReviews?: DoCancelReviews
   DoCancelReviewPart?: DoCancelReviewPart
@@ -498,17 +472,8 @@ export interface Contract {
   DoSteerReviews?: DoSteerReviews
   DoSteerReviewPart?: DoSteerReviewPart
   DoPersonalSkill?: DoPersonalSkill
-  DoAnswer?: DoAnswer
-  DoApprove?: DoApprove
-  DoDecline?: DoDecline
-  DoConfirmWrite?: DoConfirmWrite
-  DoCheckedWrite?: DoCheckedWrite
   DoDismissUpdate?: DoDismissUpdate
-  DoDraftComment?: DoDraftComment
   DoBookingUpdate?: DoBookingUpdate
-  DoEditDraft?: DoEditDraft
-  DoDismissDraft?: DoDismissDraft
-  DoReviewBooking?: DoReviewBooking
   DoFollowDocument?: DoFollowDocument
   DoFreezeDocument?: DoFreezeDocument
   DoRefreshDocument?: DoRefreshDocument
@@ -573,13 +538,8 @@ export interface Contract {
   SetupProgress?: SetupProgress
   PlanStatus?: PlanStatus
   PlanStart?: PlanStart
-  ReviewResults?: ReviewResults
   GatewayResult?: GatewayResult
   GatewayState?: GatewayState
-  ApprovalCard?: ApprovalCard
-  ToolApproval?: ToolApproval
-  ReviewResponse?: ReviewResponse
-  GatewayReview?: GatewayReview
   GatewayTool?: GatewayTool
   HomeSelection?: HomeSelection
   CodingProjects?: CodingProjects
@@ -613,11 +573,13 @@ export interface Contract {
   ActivityItem?: ActivityItem
   RunDetails?: RunDetails
   SourceHealth?: SourceHealth
-  Decisions?: Decisions
   QuestionOption?: QuestionOption
-  Presentation?: Presentation
-  Request?: Request
-  Proposal?: Proposal1
+  PromptQuestion?: PromptQuestion
+  PromptButton?: PromptButton
+  PromptDetails?: PromptDetails1
+  Prompt?: Prompt
+  Prompts?: Prompts1
+  PromptOutcomes?: PromptOutcomes
   Adjustment?: Adjustment
   AlternativePlan?: AlternativePlan
   Cost?: Cost
@@ -701,7 +663,6 @@ export interface Contract {
   Workspace?: Workspace
   ProjectChoice?: ProjectChoice
   Commitment?: Commitment
-  FollowUp?: FollowUp
   Connection?: Connection
   DeliveryRule?: DeliveryRule
   Highlight?: Highlight
@@ -746,10 +707,10 @@ export interface Contract {
   VoiceAnswer?: VoiceAnswer
   Error?: Error
   RecordsPage?: RecordsPage
-  DecisionsPage?: DecisionsPage
   HistoryPage?: HistoryPage
   SendPage?: SendPage
   WorkPage?: WorkPage
+  PromptPage?: PromptPage
   MemoryPage?: MemoryPage
   TodayPage?: TodayPage
   AppsPage?: AppsPage
@@ -779,7 +740,7 @@ export interface Contract {
   WorkChangeRequest?: WorkChangeRequest
   MemoryChangeRequest?: MemoryChangeRequest
   PlanTodayRequest?: PlanTodayRequest
-  DecisionsListRequest?: DecisionsListRequest
+  PromptGetRequest?: PromptGetRequest
   RecordsListRequest?: RecordsListRequest
   DocumentGetRequest?: DocumentGetRequest
   WorkGetRequest?: WorkGetRequest
@@ -834,18 +795,24 @@ export interface Journey {
   board?: string
   boardAt?: string
 }
-export interface SingleReview {
-  id: string
-  action: 'inspect' | 'approve' | 'deny'
+export interface PromptDecision {
+  id: Identifier
+  action: 'answer' | 'approve' | 'decline' | 'dismiss'
+  /**
+   * Offered IDs in display order. Send one for single.
+   */
+  selections?: string[]
+  /**
+   * A written answer or a note, or the changed wording of an approval that offered edit. An answer with its labels must fit 4096 UTF-8 bytes.
+   */
+  text?: string
 }
-export interface ReviewBatch {
-  id: string
-  action: 'decide'
-  decisions: {
-    id: string
-    action: 'approve' | 'deny'
-    text?: string
-  }[]
+export interface PromptDecide {
+  commandId: Identifier
+  /**
+   * One prompt, or several approvals of one group. Prompts you leave out stay pending.
+   */
+  decisions: PromptDecision[]
 }
 export interface CodingEdit {
   action: 'list' | 'save'
@@ -1141,9 +1108,6 @@ export interface ById {
 export interface EditionQuery {
   id: Identifier
   rev?: number
-}
-export interface DecisionQuery {
-  before?: Identifier
 }
 export interface UsageQuery {
   days: 1 | 7 | 30
@@ -1839,18 +1803,6 @@ export interface DoRescheduleCommitment {
   at: string
 }
 /**
- * Commitment ID and revision. Stage an unsent draft for review.
- */
-export interface DoReviewFollowup {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'review_followup'
-  target: Identifier
-  rev: number
-  answer: string
-}
-/**
  * Review part ID and revision.
  */
 export interface DoRetryReviewPart {
@@ -1930,62 +1882,6 @@ export interface DoSteerReviewPart {
   answer: string
 }
 /**
- * Pending feedback ID and text, choices, or both. The rendered answer including labels must fit 4096 UTF-8 bytes.
- */
-export interface DoAnswer {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'answer'
-  target: Identifier
-  /**
-   * IDs from this question, in display order. Send one for single mode. Omit for a text reply.
-   */
-  selections?: string[]
-  answer?: string
-}
-/**
- * Only an eligible internal request or permission answer. Never an external write.
- */
-export interface DoApprove {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'approve'
-  target: Identifier
-}
-/**
- * Decline the pending request. Connector refusal is final for that draft.
- */
-export interface DoDecline {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'decline'
-  target: Identifier
-}
-/**
- * Pending connector request ID and exact digest shown to the owner. No replacements. Approval is distinct from execution.
- */
-export interface DoConfirmWrite {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'confirm_write'
-  target: Identifier
-  digest: string
-}
-/**
- * Mark an unknown connector outcome reviewed. No retry.
- */
-export interface DoCheckedWrite {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'checked_write'
-  target: Identifier
-}
-/**
  * Connector event ID.
  */
 export interface DoDismissUpdate {
@@ -1993,16 +1889,6 @@ export interface DoDismissUpdate {
   mode: 'codex'
   commandId: Identifier
   action: 'dismiss_update'
-  target: Identifier
-}
-/**
- * Linked event ID. Stage a draft without sending it.
- */
-export interface DoDraftComment {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'draft_comment'
   target: Identifier
 }
 /**
@@ -2016,41 +1902,6 @@ export interface DoBookingUpdate {
   target?: Identifier
   rev: number
   booking: BookingUpdate
-}
-/**
- * Booking draft request and revision.
- */
-export interface DoEditDraft {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'edit_draft'
-  target: Identifier
-  rev: number
-  title: string
-  answer: string
-}
-/**
- * Booking draft request and revision. Review does not authorize sending.
- */
-export interface DoDismissDraft {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'dismiss_draft'
-  target: Identifier
-  rev: number
-}
-/**
- * Booking draft request and revision. Review does not authorize sending.
- */
-export interface DoReviewBooking {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'review_booking'
-  target: Identifier
-  rev: number
 }
 /**
  * Document ID and current revision.
@@ -2723,57 +2574,8 @@ export interface PlanStatus {
 export interface PlanStart {
   url: string
 }
-export interface ReviewResults {
-  state: 'settled'
-  outcomes: {
-    id: string
-    state: 'completed' | 'denied' | 'changed' | 'expired' | 'unconfirmed'
-  }[]
-}
 export interface GatewayState {
-  state: 'saved' | 'denied' | 'completed' | 'unconfirmed' | 'changed'
-}
-export interface ApprovalCard {
-  version: 1
-  kind: string
-  title: string
-  effect: string
-  confirm: string
-  reject: string
-  destructive?: boolean
-  fields: {
-    label: string
-    value: string
-  }[]
-}
-export interface ToolApproval {
-  id: Identifier
-  originId?: Identifier
-  topicId: Identifier
-  service: string
-  label: string
-  title: string
-  detail?: string
-  expires: string
-  state: 'pending' | 'running' | 'completed' | 'denied' | 'unconfirmed' | 'changed' | 'expired'
-}
-export interface GatewayReview {
-  workflow?: boolean
-  originId?: Identifier
-  editField?: 'body' | 'text'
-  card: ApprovalCard
-  provider: string
-  id: string
-  label: string
-  service: string
-  expires: string
-  state: 'pending'
-  query: {
-    action: 'call_mcp_tool'
-    tool: string
-    account: string
-    arguments: string
-  }
+  state: 'saved'
 }
 export interface GatewayTool {
   locked?: string
@@ -2924,7 +2726,6 @@ export interface GatewayAccount {
 }
 export interface GatewaySettings {
   accounts: GatewayAccount[]
-  reviews: GatewayReview[]
 }
 export interface ConfigField {
   defaultOn?: boolean
@@ -3083,13 +2884,9 @@ export interface Connection {
    * Account address, if the provider has reported it. Display it to tell accounts apart.
    */
   address?: string
-  actions?: {
-    [k: string]: string | undefined
-  }
   gaps: number
   id: string
   name: string
-  operations: string[]
   readAt?: string
   reads?: string
   recoveredAt?: string
@@ -3188,21 +2985,22 @@ export interface PairedDevice {
 export interface Capabilities {
   features?: string[]
   contract: string
-  presentations: {
+  /**
+   * The kinds this server sends, each with its version.
+   */
+  prompts: {
     [k: string]: number | undefined
   }
-  feedbackModes: string[]
-  decisionActions: string[]
 }
 export interface Page {
   work?: WorkDetail
-  approvals?: ToolApproval[]
   capabilities?: Capabilities
   apps?: AppCatalog
   linked?: Linked
   activity?: Activity
   chatId: Identifier
-  decisions?: Decisions
+  prompts?: Prompts
+  prompt?: Prompt
   document?: Document
   evidence?: Evidence
   trace?: MessageTrace
@@ -3211,7 +3009,7 @@ export interface Page {
   messages: Message[]
   mode: 'codex'
   /**
-   * Advance using messages, decisions or records as specified by the method.
+   * Advance using messages or records as specified by the method.
    */
   more: boolean
   part?: FilePart
@@ -3253,7 +3051,7 @@ export interface WorkDetail {
 export interface WorkItem {
   id: Identifier
   /**
-   * Currently task, request, commitment, schedule, monitor, worker or reviews.
+   * Currently task, prompt, commitment, schedule, monitor, worker or reviews.
    */
   kind: string
   topicId: Identifier
@@ -3270,9 +3068,9 @@ export interface WorkItem {
   nextAt?: string
   repeat?: 'daily' | 'weekly'
   /**
-   * The decision that belongs to this item. Never show another one in its place.
+   * The prompt that belongs to this item. Never show another one in its place.
    */
-  requestId?: string
+  promptId?: string
   /**
    * The message that shows this item as a card.
    */
@@ -3463,211 +3261,164 @@ export interface SourceHealth {
   source: string
   status: string
 }
-export interface Decisions {
-  items: Request[]
-  version: number
-}
-export interface Request {
-  account?: string
-  answer?: string
-  before?: string
-  blocked?: string
-  canReview?: boolean
-  checked?: boolean
-  continuation?: string
-  delivery?: string
+/**
+ * Everything open and what was settled recently. Comes with every chat.history.
+ */
+export interface Prompts {
+  items: Prompt[]
   /**
-   * Opaque digest from a connector write request. Confirm only the exact preview reviewed by the owner.
+   * The gateway did not answer, so approvals are missing. Keep the ones you have, without actions.
    */
-  digest?: string
-  evidence?: string
-  /**
-   * Deadline of a pending connector write. The server refuses both decisions after it.
-   */
-  expiresAt?: string
-  id: string
-  messageId: string
-  observed?: string
-  presentation: Presentation
-  proposal: Proposal
-  receiptReason?: string
-  state: string
-  targetRev: number
-  taskId?: string
-  topicId: string
+  partial?: boolean
 }
 /**
- * Unrecognized kinds and versions remain readable with all actions disabled.
+ * One thing that waits for the owner, or what became of it. It never changes under its ID while it is pending. Keep an unknown kind, version or state readable without actions.
  */
-export interface Presentation {
-  kind: string
+export interface Prompt {
+  id: Identifier
   version: number
-  mode?: 'text' | 'single' | 'multiple'
-  input?: string
-  prompt?: string
-  options?: QuestionOption[]
-  selected?: string[]
-  comment?: string
+  /**
+   * question, approval or elsewhere
+   */
+  kind: string
+  /**
+   * pending, running, done, declined, expired, changed or unknown
+   */
+  state: string
+  topicId: Identifier
+  /**
+   * The message that asks. Show the prompt there.
+   */
+  messageId?: string
+  /**
+   * Only for an approval. The owner message that led to it. Show the prompt with the reply to that message. Pending approvals of one group are decided together.
+   */
+  groupId?: string
+  taskId?: Identifier
+  /**
+   * The server refuses every decision after it. Only while pending.
+   */
+  expiresAt?: string
+  /**
+   * The same names as in a widget.
+   */
+  symbol?: string
+  title: string
+  /**
+   * What it is about, such as the recipient.
+   */
+  line?: string
+  /**
+   * The app and account it uses.
+   */
+  account?: string
+  /**
+   * What happened, in words.
+   */
+  result?: string
+  /**
+   * Where the owner can look, such as the calendar after an unknown outcome.
+   */
+  links?: WidgetLink[]
+  /**
+   * How the work that waited for this answer goes on.
+   */
+  continuation?: 'queued' | 'running' | 'failed'
+  /**
+   * A step of a workflow, which asks even for a read.
+   */
+  workflow?: boolean
+  question?: PromptQuestion
   thread?: CodingThread
   /**
-   * Only for coding_question. Empty if the agent needs a permission, which T3 Code does not describe. The owner answers in T3 Code. Decline only stops showing it.
+   * Only for elsewhere. Empty if the agent needs a permission, which T3 Code does not describe.
    */
   questions?: CodingQuestion[]
+  details?: PromptDetails
+}
+/**
+ * A target. Build the address from it. Ignore an unknown kind.
+ */
+export interface WidgetLink {
   /**
-   * How it ended in T3 Code: resolved, expired or cancelled
+   * web, maps, t3code or waddleby
    */
-  outcome?: string
+  kind: string
+  /**
+   * For t3code the verb, such as Answer. The client adds where.
+   */
+  label?: string
+  url?: string
+  /**
+   * An address of the service itself. Show the host of any other.
+   */
+  own?: boolean
+  from?: WidgetPoint
+  to?: WidgetPoint
+  mode?: string
+  environment?: string
+  thread?: string
+  topicId?: string
+  documentId?: string
+}
+export interface WidgetPoint {
+  name: string
+  latitude: number
+  longitude: number
+}
+export interface PromptQuestion {
+  mode: 'text' | 'single' | 'multiple'
+  /**
+   * date asks for a day, checklist for things to tick off. Show an unknown value as usual for its mode.
+   */
+  input?: string
+  options?: QuestionOption[]
+  /**
+   * What the owner chose. Only once it is done.
+   */
+  selected?: string[]
+  /**
+   * What the owner wrote next to the choices.
+   */
+  note?: string
 }
 export interface QuestionOption {
   id: string
   label: string
 }
 /**
- * Display data. Never treat a proposal as the owner’s approval or forward it as a command.
+ * Only from prompt.get, and only for a pending approval.
  */
-export interface Proposal {
-  adjustments?: Adjustment[]
-  after?: string[]
-  alternative?: AlternativePlan
-  assess?: string
-  at?: string
-  background?: string
-  blocker?: string
-  budget?: CostUpdate
-  cadence?: string
-  calendar?: string
-  compare?: string
-  conditions?: string[]
-  confirmed?: string
-  constraints?: Constraints
-  cooldown?: string
-  days?: string
-  destination?: string
-  detail?: string
-  followUp?: string
-  frequency?: string
-  goal?: string
-  guards?: string[]
-  hold?: string
-  integration?: string
-  list?: Comparison
-  match?: string
-  netChange?: string
-  nextStep?: string
-  operation?: string
-  parts?: string[]
-  record?: Record
-  reference?: string
-  refs?: string[]
-  relation?: string
-  section?: string
-  source?: string
-  state?: string
-  status?: string
-  step?: string
-  stopWhen?: string
-  target?: string
-  taskId?: string
-  tasks?: string[]
-  threshold?: string
-  title?: string
-  tool: string
-  transition?: string
-  unit?: string
-  unless?: string[]
-  window?: string
+export interface PromptDetails {
+  /**
+   * Plain text. Hidden direction characters are already written out, such as \u202e.
+   */
+  fields: {
+    label: string
+    value: string
+  }[]
+  effect: string
+  /**
+   * The one text the owner may change. It is not in fields. Send the new wording as text with approve.
+   */
+  edit?: {
+    label: string
+    value: string
+  }
+  exact: {
+    account: string
+    tool: string
+    /**
+     * JSON
+     */
+    arguments: string
+  }
+  approve: PromptButton
+  decline: PromptButton
 }
-export interface Adjustment {
-  brief?: string
-  id: string
-}
-export interface AlternativePlan {
-  costs?: Cost[]
-  drops?: string[]
-  end?: string
-  missing?: QuoteRequest
-  note?: string
-  start?: string
-  title: string
-}
-export interface Cost {
-  amount: string
-  currency: string
-  quantity: number
-  scope: string
-  stage: string
-  title: string
-}
-export interface QuoteRequest {
-  brief: string
-  currency: string
-  quantity: number
-  scope: string
-  title: string
-}
-export interface CostUpdate {
-  costs?: Cost[]
-  people?: number
-}
-export interface Constraints {
-  airlines?: string
-  basis?: string
-  budget?: string
-  currency?: string
-  end?: string
-  lodging?: string
-  preferences?: string
-  required?: string
-  start?: string
-}
-export interface Comparison {
-  basis: string
-  category: string
-  options: Option[]
-  title: string
-}
-export interface Option {
-  availability: string
-  currency?: string
-  end?: string
-  name: string
-  price?: string
-  quote?: string
-  source?: string
-  start?: string
-  tradeoff: string
-}
-export interface Record {
-  commitment?: string
-  correction?: boolean
-  currency?: string
-  deadlines?: Deadline[]
-  end?: string
-  expense?: string
-  facts?: RecordFact[]
-  kind: string
-  milestone?: string
-  paid?: string
-  previous?: string
-  priceSource?: string
-  question?: string
-  quotes: string[]
-  reference?: string
-  refunded?: string
-  start?: string
-  state: string
-  task?: string
-  title: string
-  total?: string
-}
-export interface Deadline {
-  kind: string
-  lead?: string
-  when: string
-}
-export interface RecordFact {
+export interface PromptButton {
   label: string
-  value: string
+  destructive?: boolean
 }
 export interface Document {
   addedLinks?: string[]
@@ -3902,7 +3653,10 @@ export interface Message {
   id: Identifier
   records?: RecordLink[]
   replyTo?: Identifier
-  requests?: Request[]
+  /**
+   * What this message asked. An entry in the page’s prompts is newer.
+   */
+  prompts?: Prompt[]
   retrying?: boolean
   rev: number
   scheduleLinks?: ScheduleLink[]
@@ -4069,36 +3823,6 @@ export interface WidgetValue1 {
 export interface WidgetBadge {
   text: string
   tone?: WidgetTone
-}
-/**
- * A target. Build the address from it. Ignore an unknown kind.
- */
-export interface WidgetLink {
-  /**
-   * web, maps, t3code or waddleby
-   */
-  kind: string
-  /**
-   * For t3code the verb, such as Answer. The client adds where.
-   */
-  label?: string
-  url?: string
-  /**
-   * An address of the service itself. Show the host of any other.
-   */
-  own?: boolean
-  from?: WidgetPoint
-  to?: WidgetPoint
-  mode?: string
-  environment?: string
-  thread?: string
-  topicId?: string
-  documentId?: string
-}
-export interface WidgetPoint {
-  name: string
-  latitude: number
-  longitude: number
 }
 export interface WidgetChart {
   type: 'chart'
@@ -4316,6 +4040,38 @@ export interface RecordAlert {
   kind: string
   scheduleId: string
   status: string
+}
+export interface Record {
+  commitment?: string
+  correction?: boolean
+  currency?: string
+  deadlines?: Deadline[]
+  end?: string
+  expense?: string
+  facts?: RecordFact[]
+  kind: string
+  milestone?: string
+  paid?: string
+  previous?: string
+  priceSource?: string
+  question?: string
+  quotes: string[]
+  reference?: string
+  refunded?: string
+  start?: string
+  state: string
+  task?: string
+  title: string
+  total?: string
+}
+export interface Deadline {
+  kind: string
+  lead?: string
+  when: string
+}
+export interface RecordFact {
+  label: string
+  value: string
 }
 export interface Payment {
   outstanding: string
@@ -4575,7 +4331,6 @@ export interface Workspace {
   planSources?: SignalSource[]
   projectDecisions?: ProjectDecision[]
   records?: RecordCount[]
-  requests: Request[]
   researchRatings?: ResearchRating[]
   reviews?: ProjectReview[]
   scenarios?: ProjectScenario[]
@@ -4645,13 +4400,11 @@ export interface Commitment {
   cue?: string
   dueAt: string
   evidence?: string
-  followUp?: FollowUp
   goal?: string
   id: string
   nextStep?: string
   notice?: string
   origin: string
-  responded?: boolean
   rev: number
   source?: string
   state: string
@@ -4659,12 +4412,6 @@ export interface Commitment {
   topicId: string
   waitingOn?: string
   checkOnly?: boolean
-  writeId?: string
-}
-export interface FollowUp {
-  destination: string
-  draft: string
-  reviewable: boolean
 }
 export interface DeliveryRule {
   connector: string
@@ -4768,7 +4515,6 @@ export interface MonitorReading {
   value?: string
 }
 export interface NotificationRule {
-  canDraft?: boolean
   choice: string
   evidence?: string
   id: string
@@ -4852,6 +4598,30 @@ export interface ProjectScenario {
   quote?: PriceQuote
   rev: number
   topicId: string
+}
+export interface AlternativePlan {
+  costs?: Cost[]
+  drops?: string[]
+  end?: string
+  missing?: QuoteRequest
+  note?: string
+  start?: string
+  title: string
+}
+export interface Cost {
+  amount: string
+  currency: string
+  quantity: number
+  scope: string
+  stage: string
+  title: string
+}
+export interface QuoteRequest {
+  brief: string
+  currency: string
+  quantity: number
+  scope: string
+  title: string
 }
 export interface PriceQuote {
   checked?: string
@@ -4943,6 +4713,17 @@ export interface PricePoint {
   price: string
   source?: string
   start?: string
+}
+export interface Option {
+  availability: string
+  currency?: string
+  end?: string
+  name: string
+  price?: string
+  quote?: string
+  source?: string
+  start?: string
+  tradeoff: string
 }
 export interface Snooze {
   kind: string
@@ -5068,57 +4849,77 @@ export interface Routine {
   unless?: string[]
   window?: string
 }
-export interface Proposal1 {
-  adjustments?: Adjustment[]
-  after?: string[]
-  alternative?: AlternativePlan
-  assess?: string
-  at?: string
-  background?: string
-  blocker?: string
-  budget?: CostUpdate
-  cadence?: string
-  calendar?: string
-  compare?: string
-  conditions?: string[]
-  confirmed?: string
-  constraints?: Constraints
-  cooldown?: string
-  days?: string
-  destination?: string
-  detail?: string
-  followUp?: string
-  frequency?: string
-  goal?: string
-  guards?: string[]
-  hold?: string
-  integration?: string
-  list?: Comparison
-  match?: string
-  netChange?: string
-  nextStep?: string
-  operation?: string
-  parts?: string[]
-  record?: Record
-  reference?: string
-  refs?: string[]
-  relation?: string
-  section?: string
-  source?: string
-  state?: string
-  status?: string
-  step?: string
-  stopWhen?: string
-  target?: string
-  taskId?: string
-  tasks?: string[]
-  threshold?: string
-  title?: string
-  tool: string
-  transition?: string
-  unit?: string
-  unless?: string[]
-  window?: string
+/**
+ * Everything the owner approves. Without exact, or with a field this client cannot show, turn Approve off.
+ */
+export interface PromptDetails1 {
+  /**
+   * Plain text. Hidden direction characters are already written out, such as \u202e.
+   */
+  fields: {
+    label: string
+    value: string
+  }[]
+  effect: string
+  /**
+   * The one text the owner may change. It is not in fields. Send the new wording as text with approve.
+   */
+  edit?: {
+    label: string
+    value: string
+  }
+  exact: {
+    account: string
+    tool: string
+    /**
+     * JSON
+     */
+    arguments: string
+  }
+  approve: PromptButton
+  decline: PromptButton
+}
+export interface Prompts1 {
+  items: Prompt[]
+  /**
+   * The gateway did not answer, so approvals are missing. Keep the ones you have, without actions.
+   */
+  partial?: boolean
+}
+export interface PromptOutcomes {
+  outcomes: {
+    id: Identifier
+    /**
+     * running, done, declined, expired, changed or unknown
+     */
+    state: string
+    result?: string
+  }[]
+}
+export interface Adjustment {
+  brief?: string
+  id: string
+}
+export interface CostUpdate {
+  costs?: Cost[]
+  people?: number
+}
+export interface Constraints {
+  airlines?: string
+  basis?: string
+  budget?: string
+  currency?: string
+  end?: string
+  lodging?: string
+  preferences?: string
+  required?: string
+  start?: string
+}
+export interface Comparison {
+  basis: string
+  category: string
+  options: Option[]
+  title: string
 }
 /**
  * Lets a browser on this server's web address load Apple's map.
@@ -5273,10 +5074,10 @@ export interface PlanTodayRequest {
   method: 'plan.today'
   params: Empty
 }
-export interface DecisionsListRequest {
+export interface PromptGetRequest {
   id: Identifier
-  method: 'decisions.list'
-  params: DecisionQuery
+  method: 'prompt.get'
+  params: ById
 }
 export interface RecordsListRequest {
   id: Identifier

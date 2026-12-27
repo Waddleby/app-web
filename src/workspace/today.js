@@ -1,10 +1,10 @@
-import { tools } from '../settings/services'
 import { notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
 import { act, div, empty, item, show } from './parts'
+import { approvals, find, promptRow } from './prompts'
 import { reviewRoutine } from './schedules'
 import { store } from './store'
 import { work } from './sync'
@@ -46,13 +46,13 @@ export function today(content) {
     el('small', '', day.day + ' · ' + day.zone),
   )
   content.append(banner)
-  const mine = needs(), reviews = tools.reviews()
+  const mine = needs(), reviews = approvals()
   const blockers = store.ws.topics.filter(t => !t.archived && t.blocker)
   if (mine.length || reviews.length || blockers.length) {
     const turn = el('section', 'work-yours')
     turn.append(el('h2', '', 'Needs you'))
     for (const w of mine) workRow(turn, w)
-    for (const review of reviews) turn.append(review)
+    for (const group of reviews) turn.append(promptRow(group))
     for (const t of blockers) item(turn, t.title, t.blocker, () => goto(t.id))
     content.append(turn)
   }
@@ -150,8 +150,7 @@ export function today(content) {
   section('Can wait',visible.filter(v => v.group === 'later'),focus)
   if (!count) empty('You’re caught up', 'Your meetings, questions and tasks appear here.', content, 'today')
   for (const snooze of list(store.ws.snoozes)) {
-    const r = store.ws.requests.find((r) => r.id === snooze.target)
-    item(content, r?.proposal.detail || 'Snoozed item', when(snooze.until)).append(
+    item(content, find(snooze.target)?.title || workItem(snooze.target)?.title || 'Snoozed item', when(snooze.until)).append(
       act('Restore', () =>
         work('unsnooze', { status: snooze.kind, target: snooze.target, rev: store.ws.version }),
       ),

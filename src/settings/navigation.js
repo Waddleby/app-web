@@ -1,6 +1,6 @@
 import { edit } from './connector'
 import { display } from './pages'
-import { library, tools } from './services'
+import { library } from './services'
 import { app } from './state'
 import { notice } from '../ui/dialog'
 import { $, avatar, button, el } from '../ui/dom'
@@ -17,7 +17,7 @@ const sections = [
     '',
     'assistant behavior name avatar color personality instructions role reply style tone voice speaking pace emoji warmth enthusiasm visual answers headers lists',
   ],
-  ['connectors', 'Connectors', 'integrations apps permissions accounts approvals mcp'],
+  ['connectors', 'Connectors', 'integrations apps permissions accounts mcp'],
   ['skills', 'Skills', 'instructions guides'],
   ['day', 'Your Day', 'work hours quiet hours brief morning notification attention learned undo background proactive balanced web research follow-ups pause login codes privacy gmail'],
   ['links', 'Linked', 'linked work personal account area sender topic day vacation rules'],
@@ -59,10 +59,6 @@ function navigation(active) {
     )
     tab.dataset.page = key
     if (key === active) tab.setAttribute('aria-current', 'page')
-    if (key === 'connectors') {
-      const count = tools.reviews().length
-      if (count) tab.append(el('span', 'count', count))
-    }
     nav.append(tab)
   }
   if (!nav.childElementCount) nav.append(el('p', 'empty', 'No matching settings'))

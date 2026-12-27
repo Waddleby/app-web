@@ -1,7 +1,6 @@
 import type { SettingsPanel } from '../api/contract'
 import { connect, http } from '../api/wire'
 import { closeSettings } from '../settings/navigation'
-import { tools } from '../settings/services'
 import { dialog } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { preferences } from './activity'
@@ -10,8 +9,8 @@ import { content, foot, inspector, pane, phone, root, settings, syncStatus } fro
 import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from './panes'
 import { showActivity } from './presence'
 import { renderSidebar, searchTopics } from './sidebar'
-import { closeStage, present } from './stage'
-import { type List, type OpenPage, phases, store, textDrafts } from './store'
+import { closeStage } from './stage'
+import { type List, type OpenPage, answers, attempts, phases, store, textDrafts } from './store'
 import { draw, reload, schedule } from './sync'
 
 window.addEventListener('pagehide', () => {
@@ -39,12 +38,12 @@ document.addEventListener('keydown', (e) => {
 })
 
 watchWidth()
-tools.showIn(present)
 
 export const client = { preferences, reload, open }
 function open(state: SettingsPanel) {
   if (store.owner?.chatId!==state.chatId) {
-    textDrafts.clear()
+    for (const kept of [textDrafts, answers, attempts]) kept.clear()
+    store.prompts = []
     store.voice?.end()
   }
   const same = !!store.page && store.owner?.chatId === state.chatId

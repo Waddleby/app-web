@@ -100,12 +100,15 @@ function activityView(content, toolbar, activity, usage) {
     }
   })
   const runs = activity.items || []
+  // Older runs keep the names that these had before they became prompts.
+  const kinds = { connector_write: 'Approval', ask_permission: 'Permission', booking_draft: 'Booking draft', approval: 'Approval', ask_feedback: 'Question' }
+  const name = a => kinds[a.kind] ?? pretty(a.kind)
   const progress = runs.filter(a => a.state === 'running' && !['task','research','morning','meeting'].includes(a.kind))
   function runRow(parent,a) {
     const fields = a.details || {}
     const detail = [topicName(a.topicId),when(a.startedAt),fields.reason && pretty(fields.reason),...list(fields.actions).map(pretty)].filter(Boolean)
-    item(parent, pretty(a.kind) + ' · ' + pretty(a.state),detail.join(' · '),() => {
-      show(pretty(a.kind),detail.join(' · '))
+    item(parent, name(a) + ' · ' + pretty(a.state),detail.join(' · '),() => {
+      show(name(a),detail.join(' · '))
       editor.append(disclosure('Run details',fields))
     })
   }
