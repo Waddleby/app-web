@@ -317,7 +317,8 @@ export type WidgetTone = string
 /**
  * Skip an unknown type. If none is left, show title, status, summary and links.
  */
-export type WidgetBlock = WidgetText | WidgetFacts | WidgetList | WidgetChart | WidgetMap | WidgetForecast | WidgetTrips
+export type WidgetBlock =
+  WidgetText | WidgetFacts | WidgetList | WidgetChart | WidgetMap | WidgetForecast | WidgetTrips | WidgetPictures
 /**
  * clear, partly_cloudy, cloudy, fog, drizzle, rain, sleet, snow, thunderstorm or wind. Show an unknown one as cloudy.
  */
@@ -626,6 +627,7 @@ export interface Contract {
   WidgetMap?: WidgetMap
   WidgetForecast?: WidgetForecast
   WidgetTrips?: WidgetTrips
+  WidgetPictures?: WidgetPictures
   WidgetBlock?: WidgetBlock
   Widget?: Widget
   CallReceipt?: CallReceipt
@@ -3703,7 +3705,7 @@ export interface Widget {
    */
   key: string
   /**
-   * calendar, chart, door, drive, issue, list, mail, map, news, note, pull, route, tasks, terminal, thermometer, train or weather. Show an unknown one with a neutral symbol.
+   * calendar, chart, door, drive, image, issue, list, mail, map, news, note, pull, route, tasks, terminal, thermometer, train or weather. Show an unknown one with a neutral symbol.
    */
   symbol: string
   title: string
@@ -3959,14 +3961,15 @@ export interface WidgetTrips {
     warning?: string
   }[]
 }
-export interface BriefLink {
-  id: string
-  kind: string
-}
-export interface MessageAnchor {
-  id: string
-  request?: boolean
-  seq: number
+/**
+ * Images the owner sent earlier. Load each file like any chat file, with its own topicId, never from a website.
+ */
+export interface WidgetPictures {
+  type: 'pictures'
+  items: {
+    file: ChatFile
+    caption?: string
+  }[]
 }
 export interface ChatFile {
   thumbnailSize?: number
@@ -3980,6 +3983,15 @@ export interface ChatFile {
   size: number
   taskId?: string
   topicId: string
+}
+export interface BriefLink {
+  id: string
+  kind: string
+}
+export interface MessageAnchor {
+  id: string
+  request?: boolean
+  seq: number
 }
 export interface RecordLink {
   id: string

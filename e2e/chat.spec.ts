@@ -1,4 +1,4 @@
-import { agendaReply, approval, chatId, codeReply, codingItem, codingPrompt, details, history, homeReply, id, newerReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
+import { agendaReply, approval, chatId, codeReply, codingItem, codingPrompt, details, history, homeReply, id, newerReply, picturesReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -562,4 +562,21 @@ test('trains that have left say so', async ({ page, server, open }) => {
   const trains = page.getByRole('region', { name: 'Lucerne to Bern' })
   await expect(trains.getByText('These trains have left.')).toBeVisible()
   await expect(trains.getByText('Left', { exact: true })).toHaveCount(3)
+})
+
+test('images the owner sent before show large, and a failed one can be tried again @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', picturesReply)
+  server.replies.set('file.get', () => Error('404 not_found'))
+  await open()
+  const card = page.getByRole('region', { name: 'Images from Rail trip' })
+  await expect(card.getByText('Picture unavailable')).toBeVisible()
+  server.replies.delete('file.get')
+  await card.getByRole('button', { name: 'Try again' }).click()
+  await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
+  await card.getByRole('button', { name: 'Picture 2 of 2, Sent 2 May 2031, 18:30' }).click()
+  await expect(card.getByRole('button', { name: 'Enlarge Sent 2 May 2031, 18:30' })).toBeVisible()
+  await card.scrollIntoViewIfNeeded()
+  await look('pictures')
+  await card.locator('.lead').click()
+  await expect(page.locator('.large-picture')).toBeVisible()
 })

@@ -4,12 +4,13 @@ import { el } from '../ui/dom'
 import { list } from '../ui/format'
 import { icon } from '../ui/icons'
 import { appleMap, distance, journeysCard, outside, sketch, travelTime, weatherCard } from './cards'
+import { gallery } from './files'
 import { act, div } from './parts'
 import { store } from './store'
 import { threadLink } from './threads'
 
 const symbols: Record<string, string> = {
-  calendar: 'calendar', chat: 'chat', chart: 'chart', door: 'door', drive: 'document', home: 'home', issue: 'circle', list: 'tasks', mail: 'mail', map: 'journeys', news: 'document', note: 'document',
+  calendar: 'calendar', chat: 'chat', chart: 'chart', door: 'door', drive: 'document', home: 'home', image: 'image', issue: 'circle', list: 'tasks', mail: 'mail', map: 'journeys', news: 'document', note: 'document',
   pull: 'pull', route: 'journeys', tasks: 'tasks', terminal: 'terminal', thermometer: 'thermometer', train: 'journeys', weather: 'day',
 }
 export function symbolTile(name = '') {
@@ -255,6 +256,7 @@ function draw(b: WidgetBlock, w: Widget, at: Clock): Node | string {
     case 'text': return el('p', 'paragraph', b.text)
     case 'facts': return facts(b.items)
     case 'list': return rows(b, w, at)
+    case 'pictures': return gallery(b.items, w.title)
     case 'map': return map(b, w)
     case 'chart': return b.style === 'bars' ? bars(b, at) : b.style === 'line' ? line(b, at) : b.style === 'spans' ? spans(b, at) : ''
   }

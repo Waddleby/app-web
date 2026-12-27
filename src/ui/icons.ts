@@ -15,6 +15,7 @@ const icons: Record<string, string> = {
   aside: 'M14 4H3v11h3v4l4-4h4M18 9h3v8h-2v3l-3-3h-4',
   today: 'M3 10h18M6 5h12l3 7v7H3v-7l3-7M3 13h5l1 3h6l1-3h5',
   tasks: 'm3 6 2 2 4-5M12 6h9M3 14l2 2 4-5M12 14h9M12 20h9',
+  image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M16 9h.01',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   chart: 'M4 20h16M7 16v-5M12 16V6M17 16V9',
   door: 'M6 21V4l10-1v18M4 21h16M13 12h.01',
