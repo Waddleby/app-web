@@ -11,7 +11,7 @@ import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from
 import { showActivity } from './presence'
 import { renderSidebar, searchTopics } from './sidebar'
 import { closeStage, present } from './stage'
-import { appDrafts, type List, type OpenPage, phases, store } from './store'
+import { type List, type OpenPage, phases, store, textDrafts } from './store'
 import { draw, reload, schedule } from './sync'
 
 window.addEventListener('pagehide', () => {
@@ -44,7 +44,7 @@ tools.showIn(present)
 export const client = { preferences, reload, open }
 function open(state: SettingsPanel) {
   if (store.owner?.chatId!==state.chatId) {
-    appDrafts.clear()
+    textDrafts.clear()
     store.voice?.end()
   }
   const same = !!store.page && store.owner?.chatId === state.chatId

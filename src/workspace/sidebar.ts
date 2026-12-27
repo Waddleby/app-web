@@ -1,9 +1,7 @@
 import type { Workspace } from '../api/contract'
 import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
-import { list } from '../ui/format'
 import { icon } from '../ui/icons'
-import { documentView } from './documents'
 import { needsOwner, tile } from './header'
 import { phone, sidebar } from './layout'
 import { act, div, symbol } from './parts'
@@ -43,14 +41,6 @@ function chats() {
     const main = row('#chat', companion(color, birdState()), name, needsOwner(store.page.chatId))
     if (!store.topic) main.setAttribute('aria-current', 'page')
     rows.push(main)
-    for (const app of list(store.ws.documents).filter((d) => d.pinnedApp && d.interactive)) {
-      const open = act('', () => {
-        leaveSidebar()
-        return documentView(app)
-      }, 'chat-row')
-      open.append(icon('apps'), el('span', 'chat-name', app.title))
-      rows.push(open)
-    }
   }
   const topics = store.ws.topics.filter(shown).sort((a, b) => Number(b.pinned) - Number(a.pinned))
   for (const topic of topics) {

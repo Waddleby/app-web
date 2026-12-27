@@ -70,7 +70,7 @@ export function saveLayout() {
 }
 
 export const phases = new Map<string, string>()
-export const appDrafts = new Map<string, { text: string; rev: number }>()
+export const textDrafts = new Map<string, { text: string; rev: number }>()
 export const drafts = new Map<string, Draft>()
 export const answers = new Map<string, { ids: Set<string>; text: string }>()
 export const images = new Map<ChatFile['id'], Promise<string | null>>()

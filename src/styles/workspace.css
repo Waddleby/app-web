@@ -1111,13 +1111,6 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
 .artifact-table tfoot { font-weight:600; font-variant-numeric:tabular-nums; }
 .web-detail .sheet-window + .actions { align-items:center; justify-content:space-between; gap:10px; }
 
-dialog:has(.program-view) { width:min(94vw,860px); max-width:94vw }
-.program-view { display:grid; gap:12px; min-width:0; margin-block:18px; grid-template-columns:minmax(0,1fr) }
-.program-view code { font-size:12px; overflow-wrap:anywhere }
-.program-status { display:flex; align-items:center; justify-content:space-between }
-.program-frame { width:100%; height:min(54vh,560px); border:1px solid var(--line); border-radius:12px; box-sizing:border-box }
-.program-view[aria-busy=true] { opacity:.7; pointer-events:none }
-
 #workspace .chat .tool-review {
   display:flex; align-items:center; gap:12px; text-align:left; align-self:flex-start;
   width:min(100%,430px); padding:13px 15px; margin:7px 0 0;
@@ -1147,20 +1140,6 @@ dialog:has(.program-view) { width:min(94vw,860px); max-width:94vw }
 
 .workflow-steps .workflow-complete:not([hidden]) { display:flex; align-items:center; gap:8px; font-size:13px; }
 .workflow-steps .workflow-complete input { width:auto; flex:none; }
-
-dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
-.app-studio {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));
-  gap:16px; margin-block:12px;
-}
-.app-studio > div { min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr); gap:8px }
-.app-studio strong { font-size:14px }
-.app-studio textarea, .app-preview { min-height:min(52dvh,520px) }
-.app-studio textarea { font:13px/1.55 ui-monospace,monospace; tab-size:2; height:100%; resize:none }
-.app-preview { display:grid; place-items:center; color:var(--muted); font-size:14px; min-width:0 }
-.app-preview .program-frame { height:100% }
-.app-preview[aria-busy=true] { opacity:.6 }
-.app-studio + .row-actions small { flex:1; min-width:min(230px,100%); margin-right:auto }
 
 /* One surface for every floating button: 44 px, icon first, its name on hover. */
 #workspace :is(.tool, .who.is-topic, .list-tools, .compose > .round) {
@@ -1677,7 +1656,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   margin: auto;
   overflow-wrap: anywhere;
 }
-.stage-paper:has(.sheet-window, .program-view) {
+.stage-paper:has(.sheet-window) {
   max-width: none;
 }
 .stage h1 {
@@ -1724,7 +1703,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   color: var(--muted);
   font-size: 16px;
 }
-.stage-paper > :is(input, .fold, .program-view, .sheet-window) {
+.stage-paper > :is(input, .fold, .sheet-window) {
   width: 100%;
   margin: 0;
 }
@@ -1789,9 +1768,6 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   border: 1px solid var(--orange);
   border-radius: 24px;
   background: color-mix(in srgb, var(--orange) 14%, var(--panel));
-}
-.stage .program-frame {
-  height: 56dvh;
 }
 /* The header and a running call stay in reach. */
 #workspace.whole-stage:not(.inspecting) :is(.room, .stage) {

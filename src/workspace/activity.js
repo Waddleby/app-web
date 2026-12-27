@@ -4,7 +4,6 @@ import { drawPace } from '../settings/pace'
 import { editor } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
-import { documentView } from './documents'
 import { insights } from './insights'
 import { act, disclosure, div, item, show } from './parts'
 import { store } from './store'
@@ -115,13 +114,6 @@ function activityView(content, toolbar, activity, usage) {
     if (!count) rows.append(el('small','','Nothing running'))
     for (const b of briefs) item(rows, b.kind === 'morning' ? 'Morning brief' : 'Meeting preparation',topicName(b.topicId))
     for (const a of progress) runRow(rows,a)
-  })
-  const programs = list(store.ws.programs)
-  if (programs.length) group('Background tools',programs.length, rows=>{
-    for (const doc of programs) {
-      const p=doc.program
-      item(rows,doc.title,[topicName(doc.topicId),pretty(p.status),p.next && when(p.next)].filter(Boolean).join(' · '),()=>documentView(doc))
-    }
   })
   if (plans.length) group('Briefs',plans.length,rows=>{
     for (const plan of plans) {

@@ -7,7 +7,7 @@ import { act, div, item } from './parts'
 import { store } from './store'
 import { topicName } from './topics'
 
-const types = ['Docs', 'Slides', 'Data', 'Images', 'Files', 'Apps']
+const types = ['Docs', 'Slides', 'Data', 'Images', 'Files']
 let kind = '',
   query = '',
   alpha = false
@@ -30,7 +30,7 @@ export function artifacts(content) {
   function filter() {
     results.replaceChildren()
     const rows = [
-      ...list(store.ws.documents).map((d) => ({ title: d.title, item: d, kind: d.interactive ? 'Apps' : 'Docs', doc: true })),
+      ...list(store.ws.documents).map((d) => ({ title: d.title, item: d, kind: 'Docs', doc: true })),
       ...list(store.ws.files).map((f) => ({
         title: f.name,
         item: f,
@@ -64,7 +64,7 @@ export function artifacts(content) {
       if (r.doc)
         item(results, r.title, topicName(r.item.topicId) + ' · Version ' + r.item.rev, () =>
           documentView(r.item),
-        ).prepend(icon(r.kind === 'Apps' ? 'apps' : 'memory'))
+        ).prepend(icon('memory'))
       else fileRow(results, r.item)
     }
   }
@@ -73,7 +73,7 @@ export function artifacts(content) {
       kind = kind === label ? '' : label
       artifacts(content)
     })
-    card.append(icon(['memory', 'artifacts', 'apps', 'activity', 'clip', 'apps'][i]), el('strong', '', label))
+    card.append(icon(['memory', 'artifacts', 'apps', 'activity', 'clip'][i]), el('strong', '', label))
     card.setAttribute('aria-pressed', kind === label)
     grid.append(card)
   }

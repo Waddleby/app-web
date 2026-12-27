@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { chatId, documentPage, history, id, railTopic, settings, topicHistory, weatherReply, workspace } from './fixtures'
+import { chatId, history, id, railTopic, settings, topicHistory, weatherReply, workspace } from './fixtures'
 import { type Server, expect, test } from './server'
 
 // A call without a microphone, a network or OpenAI. `hear` plays an event from the voice service.
@@ -481,28 +481,6 @@ test('a finished call opens its transcript @phone', async ({ page, server, open,
   await page.keyboard.press('Escape')
   await expect(stage).toBeHidden()
   await expect(entry).toHaveAttribute('aria-expanded', 'false')
-})
-
-test('an app keeps typed inputs in its frame and runs an action', async ({ page, server, open }) => {
-  const program = { status: 'ready', access: [], digest: 'e'.repeat(64), id: chatId, language: 'javascript', html: '<input name="city"><button data-action="go">Go</button>' }
-  const app = { ...documentPage.document, title: 'Trip planner', interactive: true, pinnedApp: true, body: 'app', tables: undefined }
-  server.replies.set('chat.history', { ...history, workspace: { ...workspace, documents: [app] } })
-  server.replies.set('GET /v1/chat', { ...history, workspace: { ...workspace, documents: [app] } })
-  server.replies.set('document.get', { ...documentPage, document: { ...app, program } })
-  await open()
-  await page.getByRole('button', { name: 'Chats' }).click()
-  await page.locator('.side').getByRole('button', { name: 'Trip planner' }).click()
-  const frame = page.frameLocator('.program-frame')
-  await frame.locator('input').fill('Bern')
-  await frame.getByRole('button', { name: 'Go' }).click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'run_program', status: 'interact', title: 'go', answer: '{"city":"Bern"}' }])
-  expect(await page.locator('.program-frame').getAttribute('sandbox')).toBe('allow-same-origin')
-  await page.locator('.stage').getByRole('button', { name: 'Ask Pip to revise' }).click()
-  await expect(page.getByLabel('Message Pip')).toHaveText(/^Update the app "Trip planner" \(version 2\)/)
-  await expect(frame.locator('input')).toBeVisible()
-  await page.getByRole('button', { name: 'Edit & preview' }).click()
-  await page.getByLabel('App source').fill('changed')
-  await expect(page.getByText('Unsaved changes from version 2')).toBeVisible()
 })
 
 test('a file is uploaded in parts before the message', async ({ page, server, open }) => {

@@ -186,13 +186,11 @@ export type RecordQuery =
  * Select by action. Every variant also requires chatId, mode and a stable commandId. Server checks authorization, current revisions and cross-field business rules at execution.
  */
 export type WorkChange =
-  | DoAppOption
   | DoAcceptTask
   | DoCheckTask
   | DoReopenCommitment
   | DoResumeSchedule
   | DoStopWorker
-  | DoRunProgram
   | DoManageProject
   | DoWorkflow
   | DoTaskDuration
@@ -559,8 +557,6 @@ export interface Contract {
   DoMatterNode?: DoMatterNode
   DoRoutineIdea?: DoRoutineIdea
   DoManageProject?: DoManageProject
-  DoAppOption?: DoAppOption
-  DoRunProgram?: DoRunProgram
   WorkChange?: WorkChange
   Journey?: Journey
   TravelProfile?: TravelProfile
@@ -2655,29 +2651,6 @@ export interface DoManageProject {
   status: 'start' | 'stop' | 'pause' | 'resume' | 'research'
   title?: string
 }
-export interface DoAppOption {
-  chatId: Identifier
-  commandId: Identifier
-  mode: 'codex'
-  target: Identifier
-  rev: number
-  action: 'app_option' | 'preview_program'
-  answer?: string
-  status?: 'pin' | 'unpin' | 'notify' | 'silent'
-}
-export interface DoRunProgram {
-  chatId: Identifier
-  mode: 'codex'
-  commandId: Identifier
-  action: 'run_program'
-  target: Identifier
-  rev: number
-  runId?: Identifier
-  status: 'once' | 'quarter_hour' | 'hourly' | 'daily' | 'interact' | 'stop' | 'clear'
-  digest?: string
-  title?: string
-  answer?: string
-}
 export interface TravelProfile {
   id: string
   name: string
@@ -3214,7 +3187,6 @@ export interface Page {
   chatId: Identifier
   decisions?: Decisions
   document?: Document
-  appPreview?: string
   evidence?: Evidence
   trace?: MessageTrace
   lab?: Lab
@@ -3690,30 +3662,6 @@ export interface Document {
     first: number
     rows: string[][]
   }[]
-  pinnedApp?: boolean
-  appAlerts?: boolean
-  interactive?: boolean
-  program?: {
-    status: 'idle' | 'invalid' | 'blocked' | 'queued' | 'running' | 'failed' | 'ready' | 'cancelled'
-    access: string[]
-    digest?: string
-    id?: Identifier
-    language?: 'javascript' | 'python'
-    log?: string[]
-    download?: {
-      format: 'docx' | 'pptx' | 'xlsx' | 'pdf'
-      data: string
-    }
-    history?: {
-      at: string
-      status: 'failed' | 'ready'
-      ms: number
-    }[]
-    cadence?: 'once' | 'quarter_hour' | 'hourly' | 'daily'
-    next?: string
-    html?: string
-    reason?: string
-  }
   editableBody?: string
   following: boolean
   id: string
@@ -4498,7 +4446,6 @@ export interface Workspace {
   learning?: LearningEvent[]
   scheduleActivity: ScheduleRun[]
   setupTurn?: string
-  programs?: Document[]
   activeBriefs?: {
     id: string
     topicId: string
