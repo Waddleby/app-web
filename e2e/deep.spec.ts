@@ -515,8 +515,9 @@ test('a file is uploaded in parts before the message', async ({ page, server, op
 })
 
 // Real pixels, because the browser decodes each image to make its preview.
-async function paste(page: Page, names: string[], from = 0) {
-  await page.getByLabel('Message Pip').evaluate(async (input, { names, from }) => {
+// Tells whether the composer handled the paste. Otherwise the browser pastes the text.
+async function paste(page: Page, names: string[], from = 0, text = '', html = '') {
+  return page.getByLabel('Message Pip').evaluate(async (input, { names, from, text, html }) => {
     const clipboard = new DataTransfer()
     for (const [i, name] of names.entries()) {
       const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: i % 2 ? 420 : 220 })
@@ -526,8 +527,10 @@ async function paste(page: Page, names: string[], from = 0) {
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done))
       clipboard.items.add(new File([blob!], name, { type: 'image/png' }))
     }
-    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
-  }, { names, from })
+    if (text) clipboard.setData('text/plain', text)
+    if (html) clipboard.setData('text/html', html)
+    return !input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
+  }, { names, from, text, html })
 }
 const manyImages = { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'multipleImages'] } }
 
@@ -556,6 +559,29 @@ test('several pasted images go out as one message @phone', async ({ page, server
   const ids = [first!.commandId, ...first!.moreImages.map((f: { id: string }) => f.id)]
   expect(new Set(ids).size).toBe(3)
   expect([...new Set(server.sent('file.put').map((p) => p.id))]).toEqual(ids)
+})
+
+test('text and images from one paste both arrive', async ({ page, server, open }) => {
+  server.replies.set('chat.history', manyImages)
+  await open()
+  const tray = page.locator('.attached-image'), input = page.getByLabel('Message Pip')
+  // A spreadsheet or document adds a picture of its own text.
+  expect(await paste(page, ['image.png'], 0, 'Double\t410', '<table><tr><td>Double</td><td>410</td></tr></table>')).toBe(false)
+  await expect(tray).toHaveCount(0)
+  // Copy Image brings an address, a copied file its name.
+  expect(await paste(page, ['image.png'], 0, 'https://example.com/a.png', '<meta charset="utf-8"><img src="https://example.com/a.png">')).toBe(true)
+  expect(await paste(page, ['image.png'], 1, 'https://example.com/a.png')).toBe(true)
+  expect(await paste(page, ['1.png', '2.png'], 2, '1.png\n2.png')).toBe(true)
+  await expect(tray).toHaveCount(4)
+  await expect(input).toHaveValue('')
+  // A copied message has both, and the text goes to the cursor.
+  await input.fill('Is  free?')
+  await input.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(3, 3))
+  expect(await paste(page, ['image.png'], 4, 'this room', '<p>this room</p><img src="https://example.com/a.png">')).toBe(true)
+  await expect(tray).toHaveCount(5)
+  await expect(input).toHaveValue('Is this room free?')
+  await expect(input).toBeFocused()
+  expect(await input.evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(12)
 })
 
 test('images have a limit and never travel with a document', async ({ page, server, open }) => {

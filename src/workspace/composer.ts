@@ -37,6 +37,18 @@ function clearFiles(d: Draft) {
   for (const { url } of d.files.splice(0)) URL.revokeObjectURL(url)
 }
 
+// Copied files bring their names as text, and a copied image its address. A copied message has
+// its text and images in the HTML. Spreadsheets and documents add a picture of their own text.
+function pasted(data: DataTransfer): 'text' | 'files' | 'both' {
+  const text = data.getData('text/plain').trim()
+  if (!data.files.length) return 'text'
+  const names = [...data.files].map((f) => f.name)
+  if (!text || text.split(/\r?\n/).every((line) => names.includes(line))) return 'files'
+  const { body } = new DOMParser().parseFromString(data.getData('text/html'), 'text/html')
+  if (body.querySelector('img')) return body.textContent.trim() ? 'both' : 'files'
+  return /^(https?|data|blob):\S*$/i.test(text) ? 'files' : 'text'
+}
+
 export function composer() {
   const key = store.topic,
     d = draft(key),
@@ -80,8 +92,8 @@ export function composer() {
   pick.hidden = true
   pick.accept = 'image/*,.pdf,.txt,.csv,.md,.docx,.json,.log,.tsv,.ics,.xml,.eml'
   pick.multiple = several()
-  const attach = (files?: FileList | null) => {
-    if (!files?.length || d.sending || !choose(d, [...files])) return
+  const attach = (files?: ArrayLike<File> | null) => {
+    if (!files?.length || d.sending || !choose(d, Array.from(files))) return
     composer()
     $('#compose-text').focus()
   }
@@ -90,10 +102,15 @@ export function composer() {
     pick.value = ''
   }
   input.onpaste = (e) => {
-    if (e.clipboardData?.files.length) {
-      e.preventDefault()
-      attach(e.clipboardData.files)
-    }
+    const data = e.clipboardData, kind = data ? pasted(data) : 'text'
+    if (!data || kind === 'text') return
+    e.preventDefault()
+    if (kind === 'files') return attach(data.files)
+    input.setRangeText(data.getData('text/plain'), input.selectionStart, input.selectionEnd, 'end')
+    sync()
+    const caret = input.selectionEnd
+    attach([...data.files].filter((f) => f.type.startsWith('image/')))
+    $<HTMLTextAreaElement>('#compose-text').setSelectionRange(caret, caret)
   }
   input.ondragover = (e) => e.preventDefault()
   input.ondrop = (e) => {
