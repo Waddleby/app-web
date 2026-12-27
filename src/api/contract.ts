@@ -334,6 +334,14 @@ export type DeviceList = {
   created: string
 }[]
 /**
+ * info: the assistant works on it. attention: the owner's move. warning: changed or late. good. bad. Show an unknown one as neutral. The words always say it too.
+ */
+export type WidgetTone = string
+/**
+ * Skip an unknown type. If none is left, show title, status, summary and links.
+ */
+export type WidgetBlock = WidgetText | WidgetFacts | WidgetList | WidgetChart | WidgetMap | WidgetForecast | WidgetTrips
+/**
  * clear, partly_cloudy, cloudy, fog, drizzle, rain, sleet, snow, thunderstorm or wind. Show an unknown one as cloudy.
  */
 export type Sky = string
@@ -640,15 +648,24 @@ export interface Contract {
   Quote?: Quote
   Sky?: Sky
   WeatherPoint?: WeatherPoint
-  Forecast?: Forecast
-  RoutePoint?: RoutePoint
-  Route?: Route
-  Journeys?: Journeys
-  WebResults?: WebResults
-  WebPictures?: WebPictures
-  BrowserWork?: BrowserWork
   MapAccess?: MapAccess
-  Panel?: Panel
+  WidgetTone?: WidgetTone
+  WidgetValue?: WidgetValue1
+  WidgetBadge?: WidgetBadge
+  WidgetStatus?: WidgetStatus
+  WidgetPoint?: WidgetPoint
+  WidgetLink?: WidgetLink
+  WidgetItem?: WidgetItem
+  WidgetText?: WidgetText
+  WidgetFacts?: WidgetFacts
+  WidgetList?: WidgetList
+  WidgetChart?: WidgetChart
+  WidgetRoute?: WidgetRoute
+  WidgetMap?: WidgetMap
+  WidgetForecast?: WidgetForecast
+  WidgetTrips?: WidgetTrips
+  WidgetBlock?: WidgetBlock
+  Widget?: Widget
   CallReceipt?: CallReceipt
   CallPicture?: CallPicture
   CallPictures?: CallPictures
@@ -3849,7 +3866,7 @@ export interface Message {
   callId?: string
   brief?: MessageBrief
   quote?: Quote
-  panel?: Panel
+  widget?: Widget
   loginCode?: {
     code: string
     expiresAt: string
@@ -3923,29 +3940,229 @@ export interface Quote {
   text?: string
   correctionFor?: Identifier
 }
-export interface Panel {
-  kind: string
+/**
+ * Display data. It carries no commands and no permissions.
+ */
+export interface Widget {
+  /**
+   * What it is about. In a call a newer widget with the same key replaces the older one.
+   */
+  key: string
+  /**
+   * calendar, chart, door, drive, issue, list, mail, map, news, note, pull, route, tasks, terminal, thermometer, train or weather. Show an unknown one with a neutral symbol.
+   */
+  symbol: string
   title: string
-  unit?: string
-  rows: {
-    label: string
-    detail?: string
-    value?: number
-    latitude?: number
-    longitude?: number
-  }[]
-  weather?: Forecast
-  route?: Route
-  journeys?: Journeys
-  results?: WebResults
-  pictures?: WebPictures
-  browser?: BrowserWork
-  thread?: CodingThread
+  detail?: string
+  /**
+   * Show all times in this zone.
+   */
+  zone?: string
+  lead?: WidgetValue
+  status?: WidgetStatus
+  blocks: WidgetBlock[]
+  links?: WidgetLink[]
+  /**
+   * Missing on a view the assistant wrote itself.
+   */
+  source?: {
+    name: string
+    account?: string
+    checkedAt?: string
+  }
+  /**
+   * One line for a minimized call and for a client that knows none of the blocks.
+   */
+  summary: string
+  /**
+   * What the blocks show, in words. Give it to the voice in a call.
+   */
+  text?: string[]
 }
 /**
- * Filled from the provider. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.
+ * The one thing to see first.
  */
-export interface Forecast {
+export interface WidgetValue {
+  /**
+   * time, date, duration, distance, money, number or text
+   */
+  kind: string
+  at?: string
+  date?: string
+  seconds?: number
+  meters?: number
+  amount?: string
+  currency?: string
+  number?: number
+  unit?: string
+  digits?: number
+  text?: string
+}
+/**
+ * Add how long it lasts since then, or how long it took until then.
+ */
+export interface WidgetStatus {
+  text: string
+  tone?: WidgetTone
+  since?: string
+  until?: string
+}
+export interface WidgetText {
+  type: 'text'
+  text: string
+}
+export interface WidgetFacts {
+  type: 'facts'
+  items: {
+    label: string
+    text: string
+  }[]
+}
+export interface WidgetList {
+  type: 'list'
+  /**
+   * agenda, numbered or missing. The numbers belong to the pins of a map.
+   */
+  style?: string
+  items: WidgetItem[]
+  /**
+   * Rows that were not sent.
+   */
+  omitted?: number
+}
+export interface WidgetItem {
+  title: string
+  detail?: string
+  start?: string
+  end?: string
+  /**
+   * For the whole day.
+   */
+  date?: string
+  /**
+   * The day after the last one.
+   */
+  endDate?: string
+  value?: WidgetValue1
+  badge?: WidgetBadge
+  link?: WidgetLink
+}
+/**
+ * Format it for the device. Leave out an unknown kind.
+ */
+export interface WidgetValue1 {
+  /**
+   * time, date, duration, distance, money, number or text
+   */
+  kind: string
+  at?: string
+  date?: string
+  seconds?: number
+  meters?: number
+  amount?: string
+  currency?: string
+  number?: number
+  unit?: string
+  digits?: number
+  text?: string
+}
+export interface WidgetBadge {
+  text: string
+  tone?: WidgetTone
+}
+/**
+ * A target. Build the address from it. Ignore an unknown kind.
+ */
+export interface WidgetLink {
+  /**
+   * web, maps, t3code or waddleby
+   */
+  kind: string
+  /**
+   * For t3code the verb, such as Answer. The client adds where.
+   */
+  label?: string
+  url?: string
+  /**
+   * An address of the service itself. Show the host of any other.
+   */
+  own?: boolean
+  from?: WidgetPoint
+  to?: WidgetPoint
+  mode?: string
+  environment?: string
+  thread?: string
+  topicId?: string
+  documentId?: string
+}
+export interface WidgetPoint {
+  name: string
+  latitude: number
+  longitude: number
+}
+export interface WidgetChart {
+  type: 'chart'
+  /**
+   * bars, line or spans
+   */
+  style: string
+  bars?: {
+    label: string
+    detail?: string
+    value: WidgetValue1
+  }[]
+  /**
+   * In order of time. A point without a value is a gap.
+   */
+  points?: {
+    at: string
+    value?: number
+    low?: number
+    high?: number
+  }[]
+  unit?: string
+  digits?: number
+  from?: string
+  to?: string
+  /**
+   * The state between the spans.
+   */
+  rest?: string
+  spans?: {
+    from: string
+    to: string
+    label: string
+    tone?: WidgetTone
+  }[]
+}
+/**
+ * Places or one route.
+ */
+export interface WidgetMap {
+  type: 'map'
+  places?: WidgetPoint[]
+  route?: WidgetRoute
+}
+export interface WidgetRoute {
+  /**
+   * walking, cycling, driving or transit
+   */
+  mode: string
+  from: WidgetPoint
+  to: WidgetPoint
+  meters: number
+  seconds: number
+  provider: string
+  /**
+   * Latitude and longitude along the way. Missing for transit.
+   */
+  path?: number[][]
+}
+/**
+ * It draws the whole card. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.
+ */
+export interface WidgetForecast {
+  type: 'forecast'
   place: string
   latitude: number
   longitude: number
@@ -3980,30 +4197,11 @@ export interface WeatherPoint {
   windKmh: number
   night?: boolean
 }
-export interface Route {
-  /**
-   * walking, cycling, driving or transit
-   */
-  mode: string
-  from: RoutePoint
-  to: RoutePoint
-  meters: number
-  seconds: number
-  provider: string
-  /**
-   * Latitude and longitude along the way. Missing for transit.
-   */
-  path?: number[][]
-}
-export interface RoutePoint {
-  name: string
-  latitude: number
-  longitude: number
-}
 /**
- * The next connections between two stops, filled from the timetable.
+ * The next connections between two stops. It draws the whole card.
  */
-export interface Journeys {
+export interface WidgetTrips {
+  type: 'trips'
   from: string
   to: string
   /**
@@ -4037,43 +4235,14 @@ export interface Journeys {
     warning?: string
   }[]
 }
-/**
- * Pages found for one question, in the order to show them. The server sorts offers by total. Show the host of each link.
- */
-export interface WebResults {
-  /**
-   * offers, options or sources. Show an unknown one as options.
-   */
-  style: string
-  checked: string
-  picture?: ChatFile
-  items: {
-    name: string
-    detail?: string
-    link: string
-    picture?: ChatFile
-    currency?: string
-    /**
-     * Decimal price of the item alone.
-     */
-    price?: string
-    /**
-     * Decimal delivery cost, 0 when free. Missing means unknown, never free.
-     */
-    delivery?: string
-    /**
-     * Price and delivery. Only present if both are known.
-     */
-    total?: string
-    /**
-     * Only set if every offer has a total.
-     */
-    cheapest?: boolean
-    /**
-     * The one the assistant recommends in its reply. At most one.
-     */
-    pick?: boolean
-  }[]
+export interface BriefLink {
+  id: string
+  kind: string
+}
+export interface MessageAnchor {
+  id: string
+  request?: boolean
+  seq: number
 }
 export interface ChatFile {
   thumbnailSize?: number
@@ -4087,39 +4256,6 @@ export interface ChatFile {
   size: number
   taskId?: string
   topicId: string
-}
-/**
- * Pictures from the web. The server keeps a copy, so a client never contacts the website to show one.
- */
-export interface WebPictures {
-  items: {
-    file: ChatFile
-    caption?: string
-    link: string
-  }[]
-}
-/**
- * What the assistant is doing in its own browser. An action that needs the owner is a separate request with its exact content.
- */
-export interface BrowserWork {
-  id: Identifier
-  /**
-   * working, waiting, done, stopped or failed. Show an unknown one without actions.
-   */
-  state: string
-  step: string
-  link?: string
-  picture?: ChatFile
-  updated: string
-}
-export interface BriefLink {
-  id: string
-  kind: string
-}
-export interface MessageAnchor {
-  id: string
-  request?: boolean
-  seq: number
 }
 export interface RecordLink {
   id: string
@@ -4465,9 +4601,9 @@ export interface Workspace {
    */
   version: number
   /**
-   * Newest state of recent threads. Prefer it over the thread in an older card with the same account and id.
+   * Newest state of cards that can change, such as coding threads. Prefer it to the card of a message with the same key.
    */
-  codingThreads?: CodingThread[]
+  widgets?: Widget[]
   watches?: {
     conditions: string[]
     cooldown: number

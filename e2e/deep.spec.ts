@@ -227,7 +227,7 @@ test('spoken questions stay with their call @phone', async ({ page, server, open
   const prices = { id: id(700), kind: 'task', topicId: chatId, title: 'Compare TV prices', group: 'progress', phase: 'working', line: 'Reading reviews', messageId: id(902) }
   await hear({ type: 'session.started' })
   const weather = await ask(1, 'How is the weather?')
-  const forecast = answer(weather, 1, { body: 'Take an umbrella until two.', panel: (weatherReply.messages[1] as { panel: object }).panel })
+  const forecast = answer(weather, 1, { body: 'Take an umbrella until two.', widget: (weatherReply.messages[1] as { widget: object }).widget })
   await show(weather, forecast)
   await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('Take an umbrella'))
   const chat = page.locator('.room-content')

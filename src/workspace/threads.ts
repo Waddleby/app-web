@@ -59,49 +59,8 @@ export function threadLink(t: Pick<CodingThread, 'environment' | 'id'>, verb = '
   return box
 }
 
-const states: Record<string, [text: string, tone: string]> = {
-  working: ['Working', 'busy'], question: ['Has a question for you', 'needs'], approval: ['Needs your approval', 'needs'], finished: ['Finished', 'done'],
-  failed: ['Failed', 'failed'], stopped: ['Stopped', ''], idle: ['Not running', ''], unreachable: ['Can’t reach T3 Code', ''],
-}
-function span(from: string, to: number) {
-  const minutes = Math.max(1, Math.round((to - Date.parse(from)) / 60_000)), hours = Math.floor(minutes / 60)
-  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
-}
-function when(t: CodingThread) {
-  if (!t.since) return ''
-  if (t.state === 'working') return 'for ' + span(t.since, Date.now())
-  if (t.state === 'finished' && t.until) return 'after ' + span(t.since, Date.parse(t.until))
-  return ''
-}
-/** A card keeps up with its thread for as long as the server knows it. */
-export const current = (t: CodingThread) => list(store.ws?.codingThreads).find((c) => c.account === t.account && c.id === t.id) ?? t
-
 function source(t: CodingThread) {
   return el('small', 'thread-source', t.title + ' · ' + t.project)
-}
-
-export function threadCard(shown: CodingThread) {
-  const t = current(shown), card = el('section', 'card thread')
-  card.setAttribute('aria-label', 'Coding thread ' + t.title)
-  const head = div('card-head'), words = div('')
-  words.append(el('strong', '', t.title), el('small', '', [t.project, t.model].filter(Boolean).join(' · ')))
-  head.append(words)
-  card.append(head)
-  const state = states[t.state]
-  if (state) {
-    const line = el('p', 'thread-state ' + state[1], state[0])
-    line.append(' ', el('span', '', when(t)))
-    card.append(line)
-  }
-  if (t.said) card.append(el('p', 'thread-said', t.said))
-  const pull = t.pullRequest
-  if (pull && URL.canParse(pull.url) && new URL(pull.url).protocol === 'https:') {
-    const a = el('a', 'thread-pull', `PR #${pull.number}` + (pull.state ? ' · ' + pull.state[0]!.toUpperCase() + pull.state.slice(1) : ''))
-    Object.assign(a, { href: pull.url, target: '_blank', rel: 'noopener noreferrer' })
-    card.append(a)
-  }
-  card.append(threadLink(t, t.state === 'approval' ? 'Approve' : t.state === 'question' ? 'Answer' : 'Open'))
-  return card
 }
 
 const outcomes: Record<string, string> = { resolved: 'Answered in T3 Code', expired: 'Expired in T3 Code', cancelled: 'No longer waiting' }

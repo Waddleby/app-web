@@ -352,8 +352,7 @@ div.compose-text[aria-disabled='true'] {
   min-height: 42px;
   padding-inline: 20px;
 }
-.answer-card,
-.inline-panel {
+.answer-card {
   display: grid;
   gap: 7px;
   max-width: 100%;
@@ -2530,15 +2529,6 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
 .card.thread {gap:10px}
 .card.thread .card-head small {color:var(--muted);font-size:14px}
 .thread p {margin:0;color:var(--ink)}
-.thread-state {display:flex;align-items:center;gap:7px;font-weight:600;font-size:15px}
-.thread-state::before {content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.thread-state.busy::before {background:var(--blue)}
-.thread-state.needs::before {background:var(--orange)}
-.thread-state.done::before {background:var(--green)}
-.thread-state.failed::before {background:var(--danger)}
-.thread-state span {font-weight:430;color:var(--muted)}
-.thread-said {font-size:15px;line-height:1.45;overflow-wrap:anywhere}
-.thread-pull {justify-self:start;color:var(--blue);font-size:14px;font-weight:560;text-decoration:none}
 .thread-open {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .thread-open small {color:var(--muted)}
 .thread-open small a {color:var(--blue)}

@@ -5,8 +5,6 @@ import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
-import { journeysCard, placesCard, routeCard, weatherCard } from './cards'
-import { browserCard, picturesCard, resultsCard } from './found'
 import { face, showChips } from './chips'
 import { codeCard } from './code'
 import { composer } from './composer'
@@ -22,11 +20,12 @@ import { loaded, ordered, spoken } from './spoken'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
 import { briefAction } from './today'
-import { threadCard, watchQuestions } from './threads'
+import { watchQuestions } from './threads'
 import { draft, goto, topicName } from './topics'
 import { messageMenu, messageTrace } from './trace'
 import { callEntry, transcript, unsavedEntry } from './transcript'
 import { saveCall, sendVoice } from './voice'
+import { widgetCard } from './widgets'
 import { cards, workItem, workView } from './work'
 
 /** The topics and scheduled work that came out of a message. Work that has a card is not listed again. */
@@ -110,31 +109,7 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   for (const r of list(m.requests)) if (!placed.some((w) => w.id === r.id || w.requestId === r.id)) box.append(ask(r))
   const code = m.loginCode && codeCard(m.loginCode)
   if (code) box.append(code)
-  if (m.panel?.weather) box.append(weatherCard(m.panel.weather))
-  else if (m.panel?.route) box.append(routeCard(m.panel.route))
-  else if (m.panel?.thread) box.append(threadCard(m.panel.thread))
-  else if (m.panel?.journeys) box.append(journeysCard(m.panel.journeys))
-  else if (m.panel?.results) box.append(resultsCard(m.panel.title, m.panel.results))
-  else if (m.panel?.pictures) box.append(picturesCard(m.panel.title, m.panel.pictures))
-  else if (m.panel?.browser) box.append(browserCard(m.panel.title, m.panel.browser))
-  else if (m.panel?.kind === 'map') box.append(placesCard(m.panel.title, m.panel.rows))
-  else if (m.panel) {
-    const table = div('inline-panel')
-    table.append(el('strong', '', m.panel.title))
-    for (const v of m.panel.rows)
-      item(
-        table,
-        v.label,
-        [
-          v.detail,
-          v.value == null ? '' : v.value + ' ' + (m.panel.unit || ''),
-          v.latitude != null ? [v.latitude, v.longitude].join(', ') : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      )
-    box.append(table)
-  }
+  if (m.widget) box.append(widgetCard(m.widget))
   for (const { label, note, open, kind } of outcomes(m, placed)) box.append(act((kind ? label + ' · ' + note : label) + ' ›', open, 'inline-link'))
   if (m.memoriesSaved || m.memoriesSuggested)
     box.append(

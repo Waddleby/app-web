@@ -1,6 +1,6 @@
-// Weather, route, place and timetable cards. The server fills them with the provider's answer.
+// The weather and the timetable have a card of their own. Maps are drawn here too.
 import { div } from './parts'
-import type { Forecast, Journeys, MapAccess, Panel, Route, RoutePoint } from '../api/contract'
+import type { MapAccess, WidgetForecast, WidgetPoint, WidgetRoute, WidgetTrips } from '../api/contract'
 import { call } from '../api/access'
 import { button, el } from '../ui/dom'
 import { list } from '../ui/format'
@@ -57,7 +57,7 @@ export function outside(text: string, url: string, cls = '') {
 }
 const isApple = (url?: string) => URL.canParse(url ?? '') && new URL(url!).protocol === 'https:' && /(^|\.)apple\.com$/.test(new URL(url!).hostname)
 
-export function weatherCard(f: Forecast) {
+export function weatherCard(f: WidgetForecast) {
   const day = (at: string) => new Date(at).toLocaleDateString('sv', { timeZone: f.zone })
   const first = f.now ?? f.hours?.[0], shown = f.days?.find((d) => first && d.date === day(first.at)) ?? f.days?.[0]
   const sky = first?.sky ?? shown?.sky
@@ -117,17 +117,16 @@ export function weatherCard(f: Forecast) {
   return card
 }
 
-const modes: Record<string, string> = { walking: 'on foot', cycling: 'by bike', driving: 'by car', transit: 'by public transport' }
-function travelTime(seconds: number) {
+export function travelTime(seconds: number) {
   const minutes = Math.max(1, Math.round(seconds / 60)), hours = Math.floor(minutes / 60)
   return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')
 }
-function distance(meters: number) {
+export function distance(meters: number) {
   return meters < 950 ? `${Math.max(50, Math.round(meters / 50) * 50)} m` : `${(meters / 1000).toLocaleString([], { maximumFractionDigits: meters < 10_000 ? 1 : 0 })} km`
 }
 
 /** Shows Apple's map in a frame that can reach neither this page nor its session. */
-async function appleMap(box: Element, title: string, shown: { route: Route } | { places: RoutePoint[] }) {
+export async function appleMap(box: Element, title: string, shown: { route: WidgetRoute } | { places: WidgetPoint[] }) {
   const access = await call('/map').catch(() => null) as MapAccess | null
   if (!access || !box.isConnected) return
   const frame = el('iframe')
@@ -152,8 +151,8 @@ async function appleMap(box: Element, title: string, shown: { route: Route } | {
 }
 
 /** The shape of the way, for a server without Apple's map. North stays up. */
-function sketch(route: Route) {
-  const path = route.path!, scale = Math.cos((path[0]![0]! * Math.PI) / 180), [width, height, edge] = [400, 112, 14]
+export function sketch(path: number[][]) {
+  const scale = Math.cos((path[0]![0]! * Math.PI) / 180), [width, height, edge] = [400, 112, 14]
   const points = path.map(([lat, lon]) => [lon! * scale, -lat!] as const)
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), [left, top] = [Math.min(...xs), Math.min(...ys)]
   const [across, down] = [Math.max(...xs) - left, Math.max(...ys) - top]
@@ -173,48 +172,8 @@ function sketch(route: Route) {
   return svg
 }
 
-const point = (p: RoutePoint) => `${p.latitude},${p.longitude}`
-export function routeCard(route: Route) {
-  const card = el('section', 'card route')
-  card.setAttribute('aria-label', 'Route to ' + route.to.name)
-  if (route.path && route.path.length > 1) {
-    const map = div('map drawn'), ends = div('ends')
-    ends.append(el('span', '', route.from.name), el('span', '', route.to.name))
-    map.append(sketch(route), ends)
-    card.append(map)
-    // The card has to be on the page before its frame can load.
-    if (route.provider === 'apple') setTimeout(() => appleMap(map, `Map from ${route.from.name} to ${route.to.name}`, { route }))
-  }
-  const head = div('card-head'), words = div('')
-  words.append(el('strong', 'figure', travelTime(route.seconds)), el('span', '', `${distance(route.meters)} ${modes[route.mode] ?? route.mode}`), el('small', '', `${route.from.name} to ${route.to.name}`))
-  const query = new URLSearchParams({ source: point(route.from), destination: point(route.to), mode: route.mode })
-  head.append(words, outside('Open in Apple Maps', 'https://maps.apple.com/directions?' + query, 'open'))
-  card.append(head)
-  if (route.provider === 'openrouteservice') card.append(outside('openrouteservice, OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright', 'credit'))
-  return card
-}
-
-export function placesCard(title: string, rows: Panel['rows']) {
-  const card = el('section', 'card places')
-  card.setAttribute('aria-label', title)
-  const places = rows.flatMap((r) => r.latitude == null || r.longitude == null ? [] : [{ name: r.label, detail: r.detail, latitude: r.latitude, longitude: r.longitude }])
-  const map = div('map empty'), found = el('ol', 'found')
-  for (const p of places) {
-    const row = el('li'), words = div('')
-    words.append(el('strong', '', p.name))
-    if (p.detail) words.append(el('small', '', p.detail))
-    const go = outside('Directions', 'https://maps.apple.com/directions?' + new URLSearchParams({ destination: point(p) }), 'open')
-    go.setAttribute('aria-label', 'Directions to ' + p.name)
-    row.append(words, go)
-    found.append(row)
-  }
-  card.append(map, el('strong', 'card-title', title), found)
-  setTimeout(() => appleMap(map, 'Map of ' + title, { places }))
-  return card
-}
-
-type Trip = Journeys['trips'][number]
-export function journeysCard(j: Journeys) {
+type Trip = WidgetTrips['trips'][number]
+export function journeysCard(j: WidgetTrips) {
   const card = el('section', 'card timetable')
   card.setAttribute('aria-label', `${j.from} to ${j.to}`)
   const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: j.zone })

@@ -23,10 +23,6 @@ export class Server {
       case 'plan.today': case 'GET /v1/chat/today': return data.plan
       case 'document.get': return data.documentPage
       case 'work.get': return data.workPage(Object.values(data.items).find((w) => w.id === body.id)!)
-      case 'file.get': {
-        const { id, topicId, part, thumbnail } = body, bytes = Buffer.from(data.drawings[id]!, 'base64').subarray(part * 65536, (part + 1) * 65536)
-        return { ...data.history, messages: [], part: { id, topicId, part, thumbnail, chatId: data.chatId, data: bytes.toString('base64') } }
-      }
       case 'activity.list': case 'GET /v1/chat/activity': return data.activity
       case 'chat.send': case 'work.change': case 'memory.change': return { ...data.history, messages: [] }
       case 'GET /v1/settings/login': return data.enrollment
