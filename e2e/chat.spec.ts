@@ -575,7 +575,9 @@ test('images the owner sent before show large, and a failed one can be tried aga
   await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
   await card.getByRole('button', { name: 'Picture 2 of 2, Sent 2 May 2031, 18:30' }).click()
   await expect(card.getByRole('button', { name: 'Enlarge Sent 2 May 2031, 18:30' })).toBeVisible()
-  await card.scrollIntoViewIfNeeded()
+  // Its height is final once the picture has loaded.
+  await expect.poll(() => card.locator('.lead img').evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBeTruthy()
+  await card.evaluate((e) => e.scrollIntoView({ block: 'center' }))
   await look('pictures')
   await card.locator('.lead').click()
   await expect(page.locator('.large-picture')).toBeVisible()
