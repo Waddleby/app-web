@@ -2,6 +2,7 @@ import { download, retrieve } from '../api/files'
 import type { ChatFile } from '../api/contract'
 import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
+import { face } from './chips'
 import { act, div, item } from './parts'
 import { present } from './stage'
 import { images, store } from './store'
@@ -10,9 +11,8 @@ import { topicName } from './topics'
 async function getFile(f: ChatFile) {
   download(await retrieve(store.api, store.page.chatId, f), f.name)
 }
-function thumbnail(f: ChatFile) {
-  const img = el('img', 'thumb')
-  img.alt = f.name
+function thumbnail(f: ChatFile, img = el('img', 'thumb'), name = f.name) {
+  img.alt = name
   if (!images.has(f.id))
     images.set(
       f.id,
@@ -34,6 +34,14 @@ function enlarge(f: ChatFile, src: string) {
   big.alt = f.name
   sheet.body.append(big)
   sheet.foot.append(act('Download', () => getFile(f), 'secondary'))
+}
+/** Stands in the text where the owner placed the image. */
+export function imageChip(files: ChatFile[], number: number) {
+  const f = files[number - 1]!, [img, name] = face(number)
+  const chip = act('', () => (img.src ? enlarge(f, img.src) : getFile(f)), 'image-chip')
+  chip.setAttribute('aria-label', `Open image ${number}, ${f.name}`)
+  chip.append(thumbnail(f, img, ''), name)
+  return chip
 }
 /** The images of one message, side by side. A missing preview leaves the name as the button. */
 export function pictures(parent: Element, files: ChatFile[]) {

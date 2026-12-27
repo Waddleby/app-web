@@ -243,6 +243,61 @@ body.in-workspace > :is(main, header) {
   outline: none;
   box-shadow: none;
 }
+div.compose-text {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 40px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  cursor: text;
+}
+div.compose-text[data-blank]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset-inline: 0;
+  overflow: hidden;
+  color: var(--muted);
+  opacity: 0.87;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+div.compose-text[aria-disabled='true'] {
+  opacity: 0.6;
+}
+/* Stands in a line of text without making it taller. */
+#workspace .image-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  min-height: 0;
+  margin: 0 1px;
+  padding: 0 6px 0 2px;
+  vertical-align: -4px;
+  border-radius: 6px;
+  background: var(--fill);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 20px;
+  white-space: nowrap;
+}
+#workspace .image-chip img {
+  width: 16px;
+  height: 16px;
+  max-width: none;
+  max-height: none;
+  border-radius: 4px;
+  object-fit: cover;
+}
+#workspace .image-chip img:not([src]) {
+  background: var(--line);
+}
+#workspace .mine .image-chip {
+  color: inherit;
+  background: rgb(255 255 255 / 0.22);
+}
 .send-chat {
   display: grid;
   place-items: center;
@@ -562,7 +617,7 @@ button.task-check {
     max-width: 92%;
   }
   #workspace :is(.pane-body, .side) input,
-  .compose textarea {
+  .compose .compose-text {
     font-size: 16px;
   }
 }

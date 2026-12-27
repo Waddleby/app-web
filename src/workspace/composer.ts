@@ -1,10 +1,11 @@
 import type { SocketSend } from '../api/contract'
 import { isImage, upload } from '../api/files'
-import { chatComposer } from '../ui/chat'
+import { sendButton } from '../ui/chat'
 import { notice } from '../ui/dialog'
-import { $, el, reason } from '../ui/dom'
+import { el, reason } from '../ui/dom'
 import { uuid } from '../ui/format'
 import { icon } from '../ui/icons'
+import { chipField, withMarkers, withoutMarkers } from './chips'
 import { foot, phone, root, scroller } from './layout'
 import { act, div, symbol } from './parts'
 import { askAside, sideQuestion } from './side'
@@ -37,6 +38,8 @@ function clearFiles(d: Draft) {
   for (const { url } of d.files.splice(0)) URL.revokeObjectURL(url)
 }
 
+const markup = (data: DataTransfer) => new DOMParser().parseFromString(data.getData('text/html'), 'text/html').body
+
 // Copied files bring their names as text, and a copied image its address. A copied message has
 // its text and images in the HTML. Spreadsheets and documents add a picture of their own text.
 function pasted(data: DataTransfer): 'text' | 'files' | 'both' {
@@ -44,10 +47,14 @@ function pasted(data: DataTransfer): 'text' | 'files' | 'both' {
   if (!data.files.length) return 'text'
   const names = [...data.files].map((f) => f.name)
   if (!text || text.split(/\r?\n/).every((line) => names.includes(line))) return 'files'
-  const { body } = new DOMParser().parseFromString(data.getData('text/html'), 'text/html')
+  const body = markup(data)
   if (body.querySelector('img')) return body.textContent.trim() ? 'both' : 'files'
   return /^(https?|data|blob):\S*$/i.test(text) ? 'files' : 'text'
 }
+
+let shown: ReturnType<typeof chipField> | undefined
+/** What the field on screen says, or nothing without one. */
+export const composerText = () => (shown?.input.isConnected ? shown.value : undefined)
 
 export function composer() {
   const key = store.topic,
@@ -61,72 +68,85 @@ export function composer() {
   }
   const form = el('form', 'compose')
   const tray = div('attachment-tray')
-  if (d.quote)
-    tray.append(
-      act('↩ ' + d.quote.body.slice(0, 100) + ' ×', () => {
-        delete d.quote
-        composer()
-      }),
-    )
-  d.files.forEach((entry, i) => {
-    const { file, url } = entry
-    const remove = () => {
-      if (d.sending) return
-      URL.revokeObjectURL(url)
-      d.files = d.files.filter((f) => f !== entry)
-      composer()
-      $('#compose-text').focus()
-    }
-    if (!file.type.startsWith('image/')) return tray.append(act(file.name + ' ×', remove))
-    const box = div('attached-image'), img = el('img')
-    img.src = url
-    img.alt = file.name
-    box.append(img, symbol('close', d.files.length > 1 ? `Remove image ${i + 1}, ${file.name}` : 'Remove ' + file.name, remove))
-    tray.append(box)
+  const quote = d.quote && act('↩ ' + d.quote.body.slice(0, 100) + ' ×', () => {
+    delete d.quote
+    composer()
   })
-  const { input, send } = chatComposer(el, form, 'Message ' + store.ws.identity.name + (thread && !phone.matches ? ' about ' + thread.title : ''))
-  input.value = d.text
+  const send = sendButton(el)
+  const showFiles = () => {
+    tray.replaceChildren(...(quote ? [quote] : []))
+    d.files.forEach((entry, i) => {
+      const { file, url } = entry
+      const remove = () => {
+        if (d.sending) return
+        URL.revokeObjectURL(url)
+        d.files = d.files.filter((f) => f !== entry)
+        showFiles()
+        field.tidy()
+        sync()
+        input.focus()
+      }
+      if (!file.type.startsWith('image/')) return tray.append(act(file.name + ' ×', remove))
+      const box = div('attached-image'), img = el('img')
+      img.src = url
+      img.alt = file.name
+      box.append(img, symbol('close', d.files.length > 1 ? `Remove image ${i + 1}, ${file.name}` : 'Remove ' + file.name, remove))
+      tray.append(box)
+    })
+  }
+  const field = chipField(
+    'Message ' + store.ws.identity.name + (thread && !phone.matches ? ' about ' + thread.title : ''),
+    () => d.files.filter((f) => isImage(f.file.name)).map((f) => f.url),
+    () => form.requestSubmit(),
+  )
+  const { input } = field
+  shown = field
+  field.value = d.text
   input.id = 'compose-text'
   const pick = el('input')
   pick.type = 'file'
   pick.hidden = true
   pick.accept = 'image/*,.pdf,.txt,.csv,.md,.docx,.json,.log,.tsv,.ics,.xml,.eml'
   pick.multiple = several()
-  const attach = (files?: ArrayLike<File> | null) => {
-    if (!files?.length || d.sending || !choose(d, Array.from(files))) return
-    composer()
-    $('#compose-text').focus()
+  /** Returns the numbers of the added images. */
+  const attach = (added?: ArrayLike<File> | null) => {
+    const before = new Set(d.files)
+    if (!added?.length || d.sending || !choose(d, Array.from(added))) return []
+    showFiles()
+    field.tidy()
+    sync()
+    input.focus()
+    return d.files.flatMap((f, i) => (before.has(f) || !isImage(f.file.name) ? [] : i + 1))
   }
   pick.onchange = () => {
-    attach(pick.files)
+    field.insertImages(attach(pick.files))
     pick.value = ''
   }
   input.onpaste = (e) => {
-    const data = e.clipboardData, kind = data ? pasted(data) : 'text'
-    if (!data || kind === 'text') return
+    const data = e.clipboardData
+    if (!data) return
     e.preventDefault()
-    if (kind === 'files') return attach(data.files)
-    input.setRangeText(data.getData('text/plain'), input.selectionStart, input.selectionEnd, 'end')
-    sync()
-    const caret = input.selectionEnd
-    attach([...data.files].filter((f) => f.type.startsWith('image/')))
-    $<HTMLTextAreaElement>('#compose-text').setSelectionRange(caret, caret)
+    const kind = pasted(data), text = data.getData('text/plain').replaceAll('\r\n', '\n')
+    if (kind === 'files') return field.insertImages(attach(data.files))
+    const images = kind === 'both' ? attach([...data.files].filter((f) => f.type.startsWith('image/'))) : []
+    field.insert(images.length ? withMarkers(text, markup(data), images[0]!, images.length) : text)
   }
   input.ondragover = (e) => e.preventDefault()
   input.ondrop = (e) => {
     if (e.dataTransfer?.files.length) {
       e.preventDefault()
-      attach(e.dataTransfer.files)
+      field.insertImages(attach(e.dataTransfer.files))
     }
   }
   const sync = () => {
-    d.text = input.value
+    d.text = field.value
     const nothing = !d.text.trim() && !d.files.length
     send.hidden = nothing
     send.disabled = !!d.sending || nothing
-    input.disabled = !!d.sending
+    field.disabled = !!d.sending
   }
-  input.oninput = sync
+  input.addEventListener('input', sync)
+  showFiles()
   sync()
   const box = div('compose-field')
   box.append(input, send)
@@ -150,29 +170,29 @@ export function composer() {
     const snapshot: Omit<SocketSend, 'commandId'> = {
       chatId: store.page.chatId,
       mode: store.page.mode,
-      body: d.text.trim() || (d.files.length > 1 ? 'What’s in these images?' : 'What’s in this file?'),
+      body: (withoutMarkers(d.text, d.files.length).trim() && d.text.trim()) || (d.files.length > 1 ? 'What’s in these images?' : 'What’s in this file?'),
       topicId: key || undefined,
       quoteId: d.quote?.id,
       correctionFor: d.quote?.correction,
     }
     const signature = JSON.stringify(snapshot)
-    const files = d.files.map((f) => f.file)
-    if (!d.attempt || d.attempt.signature !== signature || d.attempt.files.length !== files.length || d.attempt.files.some((f, i) => f !== files[i]))
-      d.attempt = { signature, id: uuid(), files, more: files.slice(1).map(() => uuid()) }
+    const chosen = d.files.map((f) => f.file)
+    if (!d.attempt || d.attempt.signature !== signature || d.attempt.files.length !== chosen.length || d.attempt.files.some((f, i) => f !== chosen[i]))
+      d.attempt = { signature, id: uuid(), files: chosen, more: chosen.slice(1).map(() => uuid()) }
     const { id: commandId, more } = d.attempt
     d.sending = true
     sync()
     draw()
     scroller.scrollTop = scroller.scrollHeight
     try {
-      for (const [i, file] of files.entries()) {
+      for (const [i, file] of chosen.entries()) {
         const id = i ? more[i - 1]! : commandId
         const sent = await upload(
           store.api,
           file,
           { chatId: snapshot.chatId, id, topicId: key || snapshot.chatId },
           (pct) => {
-            send.textContent = Math.floor((i * 100 + pct) / files.length) + '%'
+            send.textContent = Math.floor((i * 100 + pct) / chosen.length) + '%'
           },
         )
         if (i) (snapshot.moreImages ??= []).push({ ...sent, id, kind: 'image' })

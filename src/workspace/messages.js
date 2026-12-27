@@ -7,10 +7,11 @@ import { list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
 import { journeysCard, placesCard, routeCard, weatherCard } from './cards'
 import { browserCard, picturesCard, resultsCard } from './found'
+import { face, showChips } from './chips'
 import { codeCard } from './code'
 import { composer } from './composer'
 import { documentView } from './documents'
-import { fileRow, pictures } from './files'
+import { fileRow, imageChip, pictures } from './files'
 import { content, scroller } from './layout'
 import { notes } from './memory'
 import { act, div, item, show, words } from './parts'
@@ -96,7 +97,11 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
         briefAction(bubble, m.brief, v, task, promise)
       }
     }
-  } else if (!m.requests?.some((r) => r.presentation?.prompt === m.body)) words(bubble, m.body)
+  } else if (!m.requests?.some((r) => r.presentation?.prompt === m.body)) {
+    words(bubble, m.body)
+    const sent = mine && m.file?.kind === 'image' ? [m.file, ...list(m.moreImages)] : []
+    showChips(bubble, sent.length, (number) => imageChip(sent, number))
+  }
   if (bubble.childNodes.length) box.append(bubble)
   if (m.file && m.moreImages?.length) pictures(box, [m.file, ...m.moreImages])
   else if (m.file) fileRow(box, m.file)
@@ -292,8 +297,13 @@ export function timeline() {
   const pending = drafts.get(store.topic)
   if (pending?.sending && !seen.has(pending.attempt.id)) {
     const sent = div('message mine')
+    const chip = (number) => {
+      const box = el('span', 'image-chip')
+      box.append(...face(number, pending.files[number - 1].url))
+      return box
+    }
     sent.append(
-      div('bubble', pending.text || pending.files.map((f) => f.file.name).join(', ')),
+      showChips(div('bubble', pending.text || pending.files.map((f) => f.file.name).join(', ')), pending.files.length, chip),
       el('span', 'delivery-status', 'Sending…'),
     )
     content.append(sent)

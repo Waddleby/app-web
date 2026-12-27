@@ -36,7 +36,7 @@ test('settings stand beside the chat and lead back to the list @phone', async ({
   await settings.getByLabel('Back to chats').click()
   await expect(settings).toBeHidden()
   await expect(page.locator('.side')).toBeVisible()
-  await expect(field).toHaveValue(phone ? 'Half a thought' : 'Still writing')
+  await expect(field).toHaveText(phone ? 'Half a thought' : 'Still writing')
   expect(server.sent('chat.send')).toEqual([])
 })
 

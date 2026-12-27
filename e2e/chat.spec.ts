@@ -21,10 +21,10 @@ test('a reply that fails keeps the draft and retries the same command', async ({
   await input.fill('Book the garden room')
   await input.press('Enter')
   await expect(page.locator('#notice')).toHaveText('Still busy. Try again in a moment.')
-  await expect(input).toHaveValue('Book the garden room')
+  await expect(input).toHaveText('Book the garden room')
   server.replies.delete('chat.send')
   await input.press('Enter')
-  await expect(input).toHaveValue('')
+  await expect(input).toHaveText('')
   const [first, second] = server.sent('chat.send')
   expect(first).toEqual({ chatId, mode: 'codex', body: 'Book the garden room', commandId: expect.any(String) })
   expect(second).toEqual(first)
@@ -37,7 +37,7 @@ test('a dropped socket falls back to HTTP and keeps the message', async ({ page,
   await expect(page.locator('.sync')).toHaveText('Reconnecting…')
   await page.getByLabel('Send message').click()
   await expect.poll(() => server.sent('POST /v1/chat')).toEqual([{ body: 'Still there?', commandId: expect.any(String) }])
-  await expect(page.getByLabel(composer)).toHaveValue('')
+  await expect(page.getByLabel(composer)).toHaveText('')
 })
 
 test('drafts stay with their conversation', async ({ page, open }) => {
@@ -47,10 +47,10 @@ test('drafts stay with their conversation', async ({ page, open }) => {
   await page.getByRole('link', { name: 'Rail trip' }).click()
   await expect(page.locator('.side')).toBeHidden()
   await expect(page.getByText('With its own tasks')).toBeVisible()
-  await expect(page.getByLabel(composer)).toHaveValue('')
+  await expect(page.getByLabel(composer)).toHaveText('')
   await page.getByLabel(composer).fill('Rail draft')
   await page.getByRole('button', { name: 'Back to Pip' }).click()
-  await expect(page.getByLabel(composer)).toHaveValue('Main draft')
+  await expect(page.getByLabel(composer)).toHaveText('Main draft')
 })
 
 test('an update keeps the answer being written', async ({ page, server, open }) => {
@@ -103,7 +103,7 @@ test('an approval stays beside the chat and closing it decides nothing @phone', 
   expect(server.sent('POST /v1/settings/gateway')).toEqual([])
   await pane.getByRole('button', { name: /Send email/ }).click()
   await expect(message).toHaveValue('Is the garden room free on Friday and Saturday?')
-  await expect(page.getByLabel(composer)).toHaveValue('Thanks')
+  await expect(page.getByLabel(composer)).toHaveText('Thanks')
   if (!phone) await expect(page.getByText('leaves platform 7')).toBeVisible()
   await stage.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.locator('#notice')).toHaveText('Completed')

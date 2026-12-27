@@ -20,7 +20,7 @@ test('a list opens beside the conversation and keeps its draft @phone', async ({
   const pane = page.locator('.pane')
   await expect(pane.getByText('Book the early train')).toBeVisible()
   await expect(page).toHaveURL(/#today$/)
-  await expect(input).toHaveValue('Half a thought')
+  await expect(input).toHaveText('Half a thought')
   await expect(page.getByText('leaves platform 7')).toBeVisible()
   await expect(page.locator('.room-scroll[inert]')).toHaveCount(phone ? 1 : 0) // Covered on a phone.
   await pane.getByRole('button', { name: 'Close list' }).click()
