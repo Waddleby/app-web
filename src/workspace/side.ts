@@ -3,7 +3,7 @@ import { forget, http } from '../api/wire'
 import { chatBubble, chatComposer } from '../ui/chat'
 import { notice } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
-import { list, uuid } from '../ui/format'
+import { uuid } from '../ui/format'
 import { root } from './layout'
 import { act, div, symbol, words } from './parts'
 import { store } from './store'
@@ -14,7 +14,6 @@ interface Open { id: string; topic: string; questions: Question[]; text: string;
 let open: Open | null = null
 
 const pending = (q?: Question) => q?.state === 'queued' || q?.state === 'running'
-export const sideSupported = () => list(store.page?.capabilities?.features).includes('sideQuestions')
 /** The question after /btw, empty for the command alone, or null for an ordinary message. */
 export const sideQuestion = (text: string) => /^\s*\/btw(?:\s+([\s\S]*))?$/i.exec(text)?.[1]?.trim() ?? (/^\s*\/btw\s*$/i.test(text) ? '' : null)
 
