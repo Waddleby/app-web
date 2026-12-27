@@ -1,12 +1,11 @@
 // Coding threads from T3 Code. The server fills them in.
-import type { CodingQuestion, CodingThread, Request } from '../api/contract'
+import type { CodingQuestion, CodingThread, Prompt } from '../api/contract'
 import { el } from '../ui/dom'
 import { list } from '../ui/format'
 import { scroller } from './layout'
 import { act, div } from './parts'
-import { pending, requestView } from './requests'
+import { decidable, decide, openPrompt, outcome, waiting as open } from './prompts'
 import { store } from './store'
-import { work } from './sync'
 import { links } from './thread-links'
 
 const key = 'waddleby:t3-code'
@@ -59,53 +58,11 @@ export function threadLink(t: Pick<CodingThread, 'environment' | 'id'>, verb = '
   return box
 }
 
-const states: Record<string, [text: string, tone: string]> = {
-  working: ['Working', 'busy'], question: ['Has a question for you', 'needs'], approval: ['Needs your approval', 'needs'], finished: ['Finished', 'done'],
-  failed: ['Failed', 'failed'], stopped: ['Stopped', ''], idle: ['Not running', ''], unreachable: ['Can’t reach T3 Code', ''],
-}
-function span(from: string, to: number) {
-  const minutes = Math.max(1, Math.round((to - Date.parse(from)) / 60_000)), hours = Math.floor(minutes / 60)
-  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
-}
-function when(t: CodingThread) {
-  if (!t.since) return ''
-  if (t.state === 'working') return 'for ' + span(t.since, Date.now())
-  if (t.state === 'finished' && t.until) return 'after ' + span(t.since, Date.parse(t.until))
-  return ''
-}
-/** A card keeps up with its thread for as long as the server knows it. */
-export const current = (t: CodingThread) => list(store.ws?.codingThreads).find((c) => c.account === t.account && c.id === t.id) ?? t
-
 function source(t: CodingThread) {
   return el('small', 'thread-source', t.title + ' · ' + t.project)
 }
 
-export function threadCard(shown: CodingThread) {
-  const t = current(shown), card = el('section', 'card thread')
-  card.setAttribute('aria-label', 'Coding thread ' + t.title)
-  const head = div('card-head'), words = div('')
-  words.append(el('strong', '', t.title), el('small', '', [t.project, t.model].filter(Boolean).join(' · ')))
-  head.append(words)
-  card.append(head)
-  const state = states[t.state]
-  if (state) {
-    const line = el('p', 'thread-state ' + state[1], state[0])
-    line.append(' ', el('span', '', when(t)))
-    card.append(line)
-  }
-  if (t.said) card.append(el('p', 'thread-said', t.said))
-  const pull = t.pullRequest
-  if (pull && URL.canParse(pull.url) && new URL(pull.url).protocol === 'https:') {
-    const a = el('a', 'thread-pull', `PR #${pull.number}` + (pull.state ? ' · ' + pull.state[0]!.toUpperCase() + pull.state.slice(1) : ''))
-    Object.assign(a, { href: pull.url, target: '_blank', rel: 'noopener noreferrer' })
-    card.append(a)
-  }
-  card.append(threadLink(t, t.state === 'approval' ? 'Approve' : t.state === 'question' ? 'Answer' : 'Open'))
-  return card
-}
-
-const outcomes: Record<string, string> = { resolved: 'Answered in T3 Code', expired: 'Expired in T3 Code', cancelled: 'No longer waiting' }
-function asked(q: CodingQuestion) {
+function part(q: CodingQuestion) {
   const box = div('thread-question')
   box.append(el('strong', '', q.prompt))
   if (q.options?.length) {
@@ -121,18 +78,18 @@ function asked(q: CodingQuestion) {
 }
 
 /** What an agent waits for. Only T3 Code takes the answer. */
-export function threadRequest(r: Request) {
-  const card = div('answer-card thread-request'), p = r.presentation
-  card.dataset.request = r.id
+export function threadPrompt(p: Prompt) {
+  const card = div('thread-request')
+  card.dataset.prompt = p.id
   if (p.thread) card.append(source(p.thread))
-  for (const q of list(p.questions)) card.append(asked(q))
+  for (const q of list(p.questions)) card.append(part(q))
   if (!p.questions?.length) card.append(el('strong', '', 'Permission to continue'), el('small', '', 'T3 Code shows what the agent wants to do.'))
-  if (r.state !== 'pending') {
-    card.append(el('p', 'thread-outcome', r.state === 'declined' ? 'Dismissed here' : outcomes[p.outcome ?? ''] ?? 'No longer waiting'))
+  if (!decidable(p)) {
+    card.append(el('p', 'thread-outcome', p.state === 'declined' ? 'Dismissed here' : outcome(p)))
     return card
   }
   const actions = div('row-actions')
-  actions.append(act('Dismiss', () => work('decline', { target: r.id })))
+  actions.append(act('Dismiss', () => decide([{ id: p.id, action: 'dismiss' }])))
   if (p.thread) {
     if (p.thread.state === 'unreachable') card.append(el('small', '', 'Can’t reach T3 Code right now. The computer may be asleep.'))
     actions.append(threadLink(p.thread, p.questions?.length ? 'Answer' : 'Approve', 'primary'))
@@ -147,23 +104,23 @@ waiting.hidden = true
 let watcher: IntersectionObserver | undefined
 export function watchQuestions() {
   watcher?.disconnect()
-  const open = pending().filter((r) => r.presentation?.kind === 'coding_question' && r.topicId === (store.topic || store.page.chatId))
+  const agents = open().filter((p) => p.kind === 'elsewhere' && p.topicId === (store.topic || store.page.chatId))
   const cards = [...scroller.querySelectorAll<HTMLElement>('.thread-request')]
   const seen = new Set<string>()
   const draw = () => {
-    const hidden = open.filter((r) => !seen.has(r.id)), first = hidden[0]
+    const hidden = agents.filter((p) => !seen.has(p.id)), first = hidden[0]
     waiting.hidden = !first
     if (!first) return
-    const text = hidden.length > 1 ? hidden.length + ' agents wait for you' : first.presentation.questions?.[0]?.prompt || first.proposal.detail || ''
+    const text = hidden.length > 1 ? hidden.length + ' agents wait for you' : first.questions?.[0]?.prompt || first.title
     waiting.replaceChildren(el('span', '', text), act('Show', () => {
-      const card = cards.find((c) => c.dataset.request === first.id)
+      const card = cards.find((c) => c.dataset.prompt === first.id)
       if (card) card.scrollIntoView({ block: 'center' })
-      else requestView(first)
+      else openPrompt(first)
     }, 'inline-link'))
   }
   watcher = new IntersectionObserver((entries) => {
     for (const e of entries) {
-      const id = (e.target as HTMLElement).dataset.request!
+      const id = (e.target as HTMLElement).dataset.prompt!
       if (e.isIntersecting) seen.add(id)
       else seen.delete(id)
     }

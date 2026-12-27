@@ -13,33 +13,37 @@ const attention = { quietStart: '22:00', quietEnd: '07:00', loginCodes: 'hide', 
   areas: { work: { mode: 'work' }, open_source: { mode: 'personal', digest: 'Evening' } },
   learned: [{ id: id(60), text: 'Prepare client meetings 20 minutes ahead', kind: 'meeting' }],
 }
-const question = {
-  id: id(5), topicId: chatId, messageId: id(23), state: 'pending', targetRev: 0,
-  presentation: {
-    kind: 'ask_feedback', version: 1, mode: 'multiple', prompt: 'Which rooms work?',
-    options: [{ id: '1', label: 'Garden' }, { id: '2', label: 'Studio' }, { id: '3', label: 'Loft' }],
-  },
-  proposal: { tool: 'ask_feedback', detail: 'Which rooms work?' },
+export const question = {
+  id: id(5), version: 1, kind: 'question', state: 'pending', topicId: chatId, messageId: id(23), title: 'Which rooms work?',
+  question: { mode: 'multiple', options: [{ id: '1', label: 'Garden' }, { id: '2', label: 'Studio' }, { id: '3', label: 'Loft' }] },
 }
+/** In the list, without the content of the email. */
 export const approval = {
-  id: id(6), topicId: chatId, label: 'Studio', service: 'gmail', title: 'Send email', state: 'pending',
-  expires: '2031-05-03T10:00:00Z',
+  id: id(6), version: 1, kind: 'approval', state: 'pending', topicId: chatId, groupId: id(22), expiresAt: '2031-05-03T10:00:00Z',
+  symbol: 'mail', title: 'Send email', line: 'To lake.hotel@example.org', account: 'Gmail · Studio',
+}
+const cancelled = { ...approval, id: id(7), expiresAt: '2031-05-03T09:50:00Z', symbol: 'calendar', title: 'Delete event', line: 'Paint samples, today 15:00', account: 'Google Calendar · Studio' }
+/** What prompt.get adds while a prompt waits. */
+export const details: Record<string, object> = {
+  [approval.id]: {
+    fields: [{ label: 'From', value: 'lea@studio.example' }, { label: 'To', value: 'lake.hotel@example.org' }, { label: 'Subject', value: 'Garden room on Friday' }],
+    edit: { label: 'Message', value: 'Is the garden room free on Friday from 14:00? We are six people.' }, effect: 'Sends one message.',
+    exact: { account: 'google_0123456789abcdef.gmail', tool: 'send_message', arguments: '{"to":"lake.hotel@example.org","subject":"Garden room on Friday","body":"Is the garden room free on Friday from 14:00? We are six people."}' },
+    approve: { label: 'Send' }, decline: { label: 'Don’t send' },
+  },
+  [cancelled.id]: {
+    fields: [{ label: 'Event', value: 'Paint samples' }, { label: 'When', value: 'Sat, 3 May, 15:00 to 15:30' }, { label: 'Guests', value: 'mara@lake.example\nanja@studio.example' }],
+    effect: 'Deletes this event and sends a cancellation to both guests.',
+    exact: { account: 'google_0123456789abcdef.calendar', tool: 'delete_event', arguments: '{"eventId":"paint-samples","sendUpdates":"all"}' },
+    approve: { label: 'Delete event', destructive: true }, decline: { label: 'Keep event' },
+  },
 }
 const document = { id: id(30), topicId: chatId, title: 'Packing list', rev: 2, current: 2, following: false }
 
-const email = {
-  id: id(7), topicId: chatId, messageId: id(21), state: 'pending', targetRev: 0, account: 'nora@example.org', delivery: 'pending', digest: hex('e', 64),
-  expiresAt: '2031-05-04T09:00:00Z', presentation: { kind: 'connector_write', version: 1 },
-  proposal: {
-    tool: 'connector_write', integration: 'google', operation: 'create_email', destination: 'desk@lakehotel.example', title: 'Garden room on Friday',
-    detail: 'Hello, is the garden room free on Friday for two people?\nThanks, Nora', goal: 'Lake Hotel confirms the garden room', followUp: 'Hello, could you confirm the room?',
-  },
-}
 const command = (action: string, target: string, rev: number) => ({ action, target, rev })
 /** What the server derives from the records below, in its order. */
 export const items = {
-  email: { id: email.id, kind: 'request', topicId: chatId, title: 'Lake Hotel confirms the garden room', group: 'needs', phase: 'decide', line: 'Email ready to review', requestId: email.id, messageId: id(21) },
-  question: { id: question.id, kind: 'request', topicId: chatId, title: 'Which rooms work?', group: 'needs', phase: 'decide', line: 'Has a question for you', requestId: question.id, messageId: id(23) },
+  question: { id: question.id, kind: 'prompt', topicId: chatId, title: 'Which rooms work?', group: 'needs', phase: 'decide', line: 'Has a question for you', promptId: question.id, messageId: id(23) },
   ready: {
     id: id(12), kind: 'task', topicId: chatId, title: 'Collect the travel receipts', group: 'needs', phase: 'ready', line: '11 ready, 1 missing',
     actions: { done: command('accept_task', id(12), 2), reopen: command('reopen', id(12), 2) },
@@ -69,7 +73,6 @@ export const workspace = {
     { id: id(12), topicId: chatId, title: 'Collect the travel receipts', status: '11 ready, 1 missing', state: 'done', rev: 2 },
     { id: id(13), topicId: chatId, title: 'Order bird seed', status: '', state: 'done', rev: 2 },
   ],
-  requests: [question, email],
   work: Object.values(items),
   commitments: [{
     id: id(40), topicId: chatId, origin: id(20), title: 'Studio Nord sends the plans', dueAt: '2031-05-06T07:00:00Z',
@@ -97,26 +100,26 @@ const memory = {
 }
 const base = { chatId, mode: 'codex', more: false }
 const capabilities = {
-  contract: '1.5.0', features: ['callRequests', 'sideQuestions'], presentations: { ask_feedback: 1 }, feedbackModes: ['text'], decisionActions: ['answer'],
+  contract: '1.5.0', features: ['callRequests', 'sideQuestions'], prompts: { question: 1, approval: 1, elsewhere: 1 },
 }
 export const history = {
-  ...base, memory, workspace, capabilities, approvals: [approval],
+  ...base, memory, workspace, capabilities, prompts: { items: [question, approval] },
   messages: [{
     id: id(20), seq: 40, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:00:00Z',
     body: 'Can you check the trains to Bern on Friday?',
   }, {
     id: id(21), seq: 41, rev: 1, author: 'assistant', replyTo: id(20), createdAt: '2031-05-03T08:01:00Z',
     body: 'The **08:02** leaves platform 7 and arrives at 08:58. Details at https://example.org/trains and `IC 61`.',
-    documents: [document], requests: [email],
+    documents: [document],
   }, {
     id: id(22), seq: 42, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:20:00Z', body: 'Great. Find a room too.',
   }, {
     id: id(23), seq: 43, rev: 1, author: 'assistant', replyTo: id(22), createdAt: '2031-05-03T08:21:00Z', body: 'Which rooms work?',
-    requests: [question],
+    prompts: [question],
   }],
 }
 export const topicHistory = {
-  ...base, workspace, capabilities, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
+  ...base, workspace, capabilities, prompts: history.prompts, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
 }
 export const plan = {
   ...base, messages: [],
@@ -130,8 +133,7 @@ export const plan = {
   },
 }
 const step = (at: string, kind: string, line: string) => ({ at, kind, line })
-const details: Record<string, object> = {
-  [items.email.id]: { doneWhen: 'Lake Hotel confirms the garden room', log: [step('2031-05-03T08:01:00Z', 'started', 'Drafted the email')] },
+const progress: Record<string, object> = {
   [items.ready.id]: {
     doneWhen: 'Every receipt on the list has a source', detail: 'It isn’t confirmed that this is complete.', unconfirmed: true, documentIds: [document.id],
     result: 'I found **11 receipts** in two mailboxes. The March train ticket is missing.',
@@ -142,7 +144,7 @@ const details: Record<string, object> = {
     log: [step('2031-05-02T14:22:00Z', 'sent', 'Sent it'), step('2031-05-02T14:21:00Z', 'answered', 'You approved it'), step('2031-05-02T14:18:00Z', 'started', 'Drafted the email')],
   },
 }
-export const workPage = (item: { id: string }) => ({ ...base, messages: [], work: { item, log: [], ...details[item.id] } })
+export const workPage = (item: { id: string }) => ({ ...base, messages: [], work: { item, log: [], ...progress[item.id] } })
 export const documentPage = {
   ...base, messages: [],
   document: {
@@ -248,18 +250,10 @@ export const gatewaySettings = {
     tools: [tool('get_forecast', 'allow'), tool('get_warnings', 'ask')],
     pollStatus: { reason: 'catch_up', failures: 2, nextCheck: '2031-05-03T09:15:00Z', lastSuccess: '2031-05-03T08:30:00Z' },
   }],
-  reviews: [{
-    id: approval.id, card: {
-      version: 1, kind: 'email', title: 'Send email', effect: 'Sends one message from Studio', confirm: 'Send', reject: 'Don’t send',
-      fields: [{ label: 'To', value: 'lake.hotel@example.org' }, { label: 'Message', value: 'Is the garden room free on Friday?' }],
-    },
-    provider: 'Gmail', label: 'Studio', service: 'gmail', expires: approval.expires, state: 'pending',
-    query: { action: 'call_mcp_tool', tool: 'send_message', account: 'studio.gmail', arguments: '{"to":"lake.hotel@example.org"}' },
-  }],
 }
 const linkedAccount = (accountId: string, name: string, service: string) => ({ ...gatewaySettings.accounts[0]!, id: accountId, name, service, pollStatus: undefined })
 export const linkedAccounts = {
-  accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')], reviews: [],
+  accounts: [linkedAccount('studio.calendar', 'Studio', 'calendar'), linkedAccount('studio.gmail', 'Studio', 'gmail'), linkedAccount('garden.gmail', 'Garden', 'gmail')],
 }
 /** A GitHub account whose repositories belong to several areas. */
 export const codeSettings = {
@@ -268,7 +262,7 @@ export const codeSettings = {
     repositories: [{ name: 'kim/ferry-times', area: 'open_source' }, { name: 'lake-club/*', area: 'personal' }],
   }] },
 }
-export const codeAccounts = { accounts: [linkedAccount('github_0123456789abcdef', 'Kim', 'github')], reviews: [] }
+export const codeAccounts = { accounts: [linkedAccount('github_0123456789abcdef', 'Kim', 'github')] }
 /** An SBB profile and two mailboxes. Only Studio may be read. */
 export const ticketSettings = {
   ...settings, groups: {
@@ -288,7 +282,7 @@ export const ticketAccounts = {
   accounts: [
     { ...linkedAccount('studio.gmail', 'Studio', 'gmail'), tools: mailTools('allow') },
     { ...linkedAccount('garden.gmail', 'Garden', 'gmail'), tools: mailTools('ask') },
-  ], reviews: [],
+  ],
 }
 export const homeAccount = { ...gatewaySettings.accounts[0]!, id: 'homeassistant_0123456789abcdef', name: 'Flat', service: 'homeassistant', poll: false, pollStatus: undefined, fixed: true, devices: 0, tools: [tool('read_device_history', 'allow'), tool('control_device', 'ask', false)] }
 export const homeDevices = {
@@ -334,12 +328,12 @@ export const codeReply = { ...history, messages: [{ ...history.messages[1]!, bod
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount], reviews: [] }], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount] }], ['GatewaySettings', { accounts: [homeAccount] }],
   ...Object.values(items).map((item): [string, unknown] => ['WorkDetailPage', workPage(item)]),
   ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
 ]
-const reply = (panel: object, body: string) => ({ ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body, documents: undefined, panel }] })
+const reply = (widget: object, body: string) => ({ ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body, documents: undefined, widget }] })
 // Drawn for these tests. The server sends its own copy of a picture in parts, like any other file.
 export const drawings: Record<string, string> = {
   [id(100)]: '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',
@@ -351,116 +345,164 @@ export const bookingPage = drawing(101, 'page.jpg', 10017, 'e50d1fb9b1e8b0030513
 const hourly = ['cloudy', 'rain', 'rain', 'drizzle', 'partly_cloudy', 'clear', 'clear', 'clear', 'clear', 'partly_cloudy', 'cloudy', 'snow']
 /** Filled by the server, so the numbers here never pass through a model. */
 export const weatherReply = reply({
-  kind: 'weather', title: 'Weather in Lucerne', rows: [{ label: '2031-05-03', detail: '4–12 °C, rain 80%' }],
-  weather: {
+  key: 'weather_0123456789abcdef/weather:Lucerne', symbol: 'weather', title: 'Weather in Lucerne', summary: '8° in Lucerne', zone: 'Europe/Zurich',
+  blocks: [{
+    type: 'forecast',
     place: 'Lucerne', latitude: 47.05, longitude: 8.31, zone: 'Europe/Zurich', provider: 'apple',
     now: { at: '2031-05-03T10:30:00+02:00', celsius: 7.6, sky: 'cloudy', rainPercent: 20, windKmh: 18 },
     hours: hourly.map((sky, i) => ({ at: `2031-05-03T${String(10 + i).padStart(2, '0')}:00:00+02:00`, celsius: 7 + Math.round(4 * Math.sin(i / 3)), sky, rainPercent: [20, 80, 70, 30][i] ?? 0, windKmh: 18, night: i > 9 })),
     days: [['rain', 4, 12, 80], ['rain', 6, 11, 90], ['partly_cloudy', 5, 15, 10], ['clear', 7, 19, 0], ['thunderstorm', 9, 18, 60], ['clear', 6, 17, 0], ['snow', -1, 5, 70]]
       .map(([sky, low, high, rainPercent], i) => ({ date: `2031-05-0${3 + i}`, sky, low, high, rainPercent })),
     alerts: [{ title: 'Strong wind', until: '2031-05-03T22:00:00+02:00', link: 'https://weatherkit.apple.com/alertDetails/example' }, { title: 'Copied alert', link: 'https://apple.com.example.org/' }],
-  },
+  }],
 }, 'Take an umbrella until about two.')
+const places = { home: { name: 'Home', latitude: 47.05, longitude: 8.3 }, hotel: { name: 'Lake Hotel', latitude: 47.056, longitude: 8.318 } }
 export const routeReply = reply({
-  kind: 'route', title: 'Route to Lake Hotel', rows: [{ label: 'Home to Lake Hotel', detail: '1.6 km, about 21 min walking' }],
-  route: {
-    mode: 'walking', provider: 'apple', meters: 1640, seconds: 1240,
-    from: { name: 'Home', latitude: 47.05, longitude: 8.3 }, to: { name: 'Lake Hotel', latitude: 47.056, longitude: 8.318 },
+  key: 'maps_0123456789abcdef/route', symbol: 'route', title: 'Home to Lake Hotel', detail: '1.6 km on foot', summary: '21 min on foot to Lake Hotel', lead: { kind: 'duration', seconds: 1240 },
+  blocks: [{ type: 'map', route: {
+    mode: 'walking', provider: 'apple', meters: 1640, seconds: 1240, from: places.home, to: places.hotel,
     path: [[47.05, 8.3], [47.0512, 8.3021], [47.0509, 8.3055], [47.0535, 8.3094], [47.0541, 8.3142], [47.056, 8.318]],
-  },
+  } }],
+  links: [{ kind: 'maps', label: 'Open in Maps', from: places.home, to: places.hotel, mode: 'walking' }], source: { name: 'Apple Maps' },
 }, 'About 20 minutes along the lake.')
 
 const thread = {
   account: codingAccount.id, environment: 'studio', id: 'mcp:1', title: 'Speed up booking search', project: 'north-app', state: 'question', model: 'Claude Opus 5.6',
   said: 'Added a covering index. The two test runs need a build.', since: '2031-05-03T08:40:00Z', pullRequest: { number: 214, state: 'open', url: 'https://github.com/north/north-app/pull/214' },
 }
-const codingRequest = {
-  id: id(777), topicId: chatId, messageId: history.messages[1]!.id, state: 'pending', targetRev: 0,
-  proposal: { tool: 'coding_question', integration: codingAccount.id, title: thread.title, detail: 'Answer “Speed up booking search” in T3 Code' },
-  presentation: { kind: 'coding_question', version: 1, thread, questions: [{ prompt: 'Which build should the two test runs use?', options: [
-    { label: 'Atlas', detail: 'The current release branch. Both runs can start now.' }, { label: 'Birch', detail: 'Has the new index, but needs a fresh build first.' }] }] },
+export const codingPrompt = {
+  id: id(777), version: 1, kind: 'elsewhere', state: 'pending', topicId: chatId, messageId: history.messages[1]!.id, symbol: 'terminal', title: thread.title, line: thread.project, thread,
+  questions: [{ prompt: 'Which build should the two test runs use?', options: [
+    { label: 'Atlas', detail: 'The current release branch. Both runs can start now.' }, { label: 'Birch', detail: 'Has the new index, but needs a fresh build first.' }] }],
 }
 /** The card is older than the workspace, which knows the thread's newest state. */
+const threadWidget = {
+  key: thread.account + '/' + thread.id, symbol: 'terminal', title: thread.title, detail: 'north-app · Claude Opus 5.6', summary: thread.title + ': Needs your answer', status: { text: 'Needs your answer', tone: 'attention' },
+  blocks: [{ type: 'text', text: thread.said }],
+  links: [{ kind: 't3code', label: 'Answer', environment: thread.environment, thread: thread.id }, { kind: 'web', label: 'PR #214 · Open', url: thread.pullRequest.url, own: true }],
+}
 export const threadReply = {
-  ...reply({ kind: 'thread', title: thread.title, rows: [{ label: 'T3 Code', detail: 'Working' }], thread: { ...thread, state: 'working', said: undefined } }, 'The index is in and there’s a draft PR.'),
-  workspace: { ...history.workspace, codingThreads: [thread] },
+  ...reply({ ...threadWidget, status: { text: 'Working', tone: 'info', since: '2031-05-03T08:40:00Z' }, blocks: [] }, 'The index is in and there’s a draft PR.'),
+  workspace: { ...history.workspace, widgets: [threadWidget] },
 }
 export const codingItem = {
-  id: codingRequest.id, kind: 'request', topicId: chatId, title: thread.title, group: 'needs', phase: 'decide', line: 'Has a question for you in T3 Code',
-  requestId: codingRequest.id, messageId: codingRequest.messageId,
+  id: codingPrompt.id, kind: 'prompt', topicId: chatId, title: thread.title, group: 'needs', phase: 'decide', line: 'Has a question for you in T3 Code',
+  promptId: codingPrompt.id, messageId: codingPrompt.messageId,
 }
 export const questionReply = {
-  ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: '“Speed up booking search” in north-app has a question for you.', documents: undefined, requests: [codingRequest] }],
-  workspace: { ...history.workspace, requests: [codingRequest], codingThreads: [thread], work: [codingItem] },
+  ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: '“Speed up booking search” in north-app has a question for you.', documents: undefined, prompts: [codingPrompt] }],
+  prompts: { items: [codingPrompt] }, workspace: { ...history.workspace, work: [codingItem] },
 }
 checked.push(['WorkDetailPage', workPage(codingItem)], ['HistoryPage', threadReply], ['HistoryPage', questionReply])
 
 const at = (time: string) => `2031-05-03T${time}:00+02:00`
-export const journeysReply = reply({
-  kind: 'journeys', title: 'Lucerne to Bern', rows: [{ label: '11:00', detail: 'arrives 12:00, IC 61' }],
-  journeys: {
-    from: 'Lucerne', to: 'Bern', zone: 'Europe/Zurich', provider: 'transport.opendata.ch',
+export const tripsReply = reply({
+  key: 'sbb_0123456789abcdef/trips', symbol: 'train', title: 'Lucerne to Bern', summary: 'Lucerne to Bern', zone: 'Europe/Zurich',
+  blocks: [{
+    type: 'trips', from: 'Lucerne', to: 'Bern', zone: 'Europe/Zurich', provider: 'transport.opendata.ch',
     trips: [
       { departure: at('10:30'), arrival: at('11:36'), line: 'IR 15', platform: '5', transfers: 0 },
       { departure: at('11:06'), arrival: at('12:12'), expected: at('12:16'), line: 'IC 21 → IC 8', platform: '7', transfers: 1, delayMinutes: 4 },
       { departure: at('11:30'), arrival: at('12:36'), line: 'IR 15', platform: '5', transfers: 0, cancelled: true },
       { departure: at('12:00'), arrival: at('13:00'), line: 'IC 61', platform: '3', transfers: 0 },
     ],
-  },
+  }],
 }, 'The next one has one change and is running a little late.')
+const spots = [
+  { name: 'Lido', detail: 'Lidostrasse 6a, Lucerne', latitude: 47.0525, longitude: 8.3372 },
+  { name: 'Ufschötti', detail: 'Alpenquai, Lucerne', latitude: 47.0421, longitude: 8.3186 },
+  { name: 'Seebad', detail: 'Nationalquai, Lucerne', latitude: 47.0545, longitude: 8.3163 },
+]
 export const placesReply = reply({
-  kind: 'map', title: 'Swimming spots', rows: [
-    { label: 'Lido', detail: 'Lidostrasse 6a, Lucerne', latitude: 47.0525, longitude: 8.3372 },
-    { label: 'Ufschötti', detail: 'Alpenquai, Lucerne', latitude: 47.0421, longitude: 8.3186 },
-    { label: 'Seebad', detail: 'Nationalquai, Lucerne', latitude: 47.0545, longitude: 8.3163 },
-  ],
+  key: 'maps_0123456789abcdef/map', symbol: 'map', title: 'Swimming spots', summary: 'Swimming spots',
+  blocks: [{ type: 'map', places: spots.map(({ name, latitude, longitude }) => ({ name, latitude, longitude })) },
+    { type: 'list', style: 'numbered', items: spots.map(({ detail, ...to }) => ({ title: to.name, detail, link: { kind: 'maps', to } })) }],
 }, 'Three are close by. Ufschötti is free.')
-const checkedAt = at('10:52')
-export const offersReply = reply({
-  kind: 'results', title: 'Lumen A5, 55 inches', rows: [{ label: 'Fernblick', detail: 'CHF 649 with delivery' }],
-  results: {
-    style: 'offers', checked: checkedAt, picture: television, items: [
-      { name: 'Fernblick', detail: 'In stock, arrives Tuesday', link: 'https://www.fernblick.example/lumen-a5-55', currency: 'CHF', price: '649', delivery: '0', total: '649', cheapest: true },
-      { name: 'Bildhaus', detail: 'In stock, two-year warranty', link: 'https://bildhaus.example/tv/lumen-a5', currency: 'CHF', price: '639', delivery: '29', total: '668' },
-      { name: 'Nordlicht', detail: 'Pick up in Lucerne today', link: 'https://nordlicht.example/p/3381', currency: 'CHF', price: '699', delivery: '0', total: '699' },
-    ],
-  },
-}, 'The cheapest I found is Fernblick, CHF 649 with delivery.')
-export const optionsReply = reply({
-  kind: 'results', title: 'Dinner by the lake', rows: [{ label: 'Trattoria Lago', detail: 'Terrace on the water' }],
-  results: {
-    style: 'options', checked: checkedAt, items: [
-      { name: 'Trattoria Lago', detail: 'Terrace on the water, mains from CHF 24', link: 'https://lago.example', picture: bookingPage, pick: true },
-      { name: 'Seehaus', detail: 'The best view, but a short menu', link: 'https://seehaus.example', picture: television },
-      { name: 'Osteria Ponte', detail: 'The cheapest, 10 minutes further to walk', link: 'https://ponte.example' },
-    ],
-  },
-}, 'I’d go for Lago. It’s the only one with tables outside on Friday.')
-export const sourcesReply = reply({
-  kind: 'results', title: 'Sources', rows: [{ label: 'City archive' }],
-  results: {
-    style: 'sources', checked: checkedAt, items: [
-      { name: 'The Chapel Bridge and its fire', link: 'https://archive.example/chapel-bridge' },
-      { name: 'Bridges of Lucerne', link: 'https://www.bridges.example/lucerne' },
-    ],
-  },
-}, 'It was built around 1365 and rebuilt after the fire of 1993.')
-export const picturesReply = reply({
-  kind: 'pictures', title: 'Lumen A5', rows: [{ label: 'Lumen A5' }],
-  pictures: { items: [
-    { file: television, caption: 'Lumen A5 from the front', link: 'https://www.lumen.example/a5' },
-    { file: bookingPage, caption: 'The product page', link: 'https://bildhaus.example/tv/lumen-a5' },
-  ] },
-}, 'Here it is.')
-/** Images the owner sent before have no page of their own. */
-export const savedPanel = {
-  kind: 'pictures', title: 'Images from Rail trip', rows: [{ label: 'Image 1', detail: '3 May 2031, 10:00' }, { label: 'Image 2', detail: '2 May 2031, 18:30' }],
-  pictures: { items: [{ file: television, caption: 'Sent 3 May 2031, 10:00' }, { file: bookingPage, caption: 'Sent 2 May 2031, 18:30' }] },
+
+const checkedAt = at('10:59'), own = (url: string) => ({ kind: 'web', url, own: true })
+export const agendaWidget = {
+  key: 'calendar_0123456789abcdef/today', symbol: 'calendar', title: 'Today', detail: 'Saturday, 3 May', zone: 'Europe/Zurich', summary: '4 events. Next: Site visit at 14:00',
+  blocks: [{ type: 'list', style: 'agenda', items: [
+    { title: 'Planning', detail: 'Studio 2', start: at('09:30'), end: at('10:15'), link: own('https://calendar.google.com/a') },
+    { title: 'Call with Lake Hotel', detail: 'Google Meet', start: at('10:45'), end: at('11:15'), link: own('https://calendar.google.com/b') },
+    { title: 'Site visit', detail: 'Pier 1, Lucerne', start: at('14:00'), end: at('15:30'), badge: { text: 'Overlaps', tone: 'warning' } },
+    { title: 'Paint samples', detail: 'Studio Nord', start: at('15:00'), end: at('15:30'), badge: { text: 'Overlaps', tone: 'warning' } },
+  ] }],
+  source: { name: 'Google Calendar', account: 'Studio', checkedAt },
 }
-checked.push(['HistoryPage', reply(savedPanel, 'On your screen.')])
-export const browserWork = (state: string, step: string) => ({
-  kind: 'browser', title: 'Reserve a table at Trattoria Lago', rows: [{ label: step }],
-  browser: { id: id(110), state, step, link: 'https://lago.example/reserve', picture: bookingPage, updated: checkedAt },
+const tasksWidget = {
+  key: 'tasks_0123456789abcdef/tasks', symbol: 'tasks', title: 'Tasks', detail: '9 open', summary: '9 open tasks, 1 overdue',
+  blocks: [{ type: 'list', omitted: 2, items: [
+    { title: 'Send the revised quote', detail: 'Studio orders', value: { kind: 'date', date: '2031-05-02' }, badge: { text: 'Overdue', tone: 'warning' } },
+    { title: 'Buy tram tickets', detail: 'Lucerne day trip', value: { kind: 'date', date: '2031-05-03' } },
+    { title: 'Order hellebores', detail: 'Winter garden', value: { kind: 'date', date: '2031-05-06' } },
+    ...['Renew the library card', 'Call the framer', 'Water the ferns', 'Return the drill'].map((title) => ({ title })),
+  ] }],
+  links: [{ kind: 'web', label: 'Open Tasks', url: 'https://tasks.google.com/', own: true }], source: { name: 'Google Tasks', account: 'Personal', checkedAt },
+}
+const hoursAgo = (h: number) => new Date(Date.parse(at('11:00')) - h * 3_600_000).toISOString()
+const readings = [21.2, 22.4, 23.1, 22.6, 21.4, 20.2, null, null, 17.9, 17.6, 18.8, 20.6, 21.4]
+const climateWidget = {
+  key: 'homeassistant/sensor.studio', symbol: 'thermometer', title: 'Studio temperature', detail: 'Last 24 hours', zone: 'Europe/Zurich', summary: '21.4 °C now', lead: { kind: 'number', number: 21.4, unit: '°C', digits: 1 },
+  blocks: [{ type: 'chart', style: 'line', unit: '°C', digits: 1, points: readings.map((value, i) => ({ at: hoursAgo(24 - 2 * i), ...(value == null ? {} : { value }) })) }],
+  source: { name: 'Home Assistant', checkedAt },
+}
+const doorWidget = {
+  key: 'homeassistant/binary_sensor.terrace', symbol: 'door', title: 'Terrace door', detail: 'Opened 2 times today', zone: 'Europe/Zurich', summary: 'Open since 10:35', status: { text: 'Open', tone: 'warning', since: at('10:35') },
+  blocks: [{ type: 'chart', style: 'spans', from: at('06:00'), to: at('11:00'), rest: 'Closed', spans: [
+    { from: at('07:10'), to: at('07:35'), label: 'Open', tone: 'warning' }, { from: at('10:35'), to: at('11:00'), label: 'Open', tone: 'warning' }] }],
+  source: { name: 'Home Assistant', checkedAt },
+}
+const budgetWidget = {
+  key: 'pip/budget:Trip', symbol: 'chart', title: 'Lucerne day trip', summary: 'Lucerne day trip, CHF 612.50', lead: { kind: 'money', amount: '612.50', currency: 'CHF' },
+  blocks: [{ type: 'chart', style: 'bars', bars: [['Lunch', '312.50'], ['Ferry', '204'], ['Tram', '54'], ['Coffee', '42']].map(([label, amount]) => ({ label, value: { kind: 'money', amount, currency: 'CHF' } })) }],
+}
+const newsWidget = {
+  key: 'feeds_0123456789abcdef/news', symbol: 'news', title: 'From your feeds', summary: '1 article', zone: 'Europe/Zurich',
+  blocks: [{ type: 'list', items: [{ title: 'Swimming area opens two weeks early', detail: 'Stadtnotizen', value: { kind: 'time', at: '2031-05-02T17:20:00+02:00' }, link: { kind: 'web', url: 'https://stadtnotizen.example/swim' } }] }],
+  source: { name: 'News feeds', checkedAt },
+}
+/** Images the owner sent before. */
+export const savedWidget = {
+  key: 'pictures:Rail trip', symbol: 'image', title: 'Images from Rail trip', summary: '2 images from Rail trip',
+  blocks: [{ type: 'pictures', items: [{ file: television, caption: 'Sent 3 May 2031, 10:00' }, { file: bookingPage, caption: 'Sent 2 May 2031, 18:30' }] }],
+  text: ['Image 1: Sent 3 May 2031, 10:00', 'Image 2: Sent 2 May 2031, 18:30'],
+}
+export const picturesReply = reply(savedWidget, 'Here they are.')
+checked.push(['HistoryPage', picturesReply])
+const several = (widgets: object[], body: string) => ({
+  ...history, messages: [history.messages[0]!, ...widgets.map((widget, i) => ({ ...history.messages[1]!, id: id(600 + i), seq: history.messages[1]!.seq + i, body: i ? 'And this.' : body, documents: undefined, widget }))],
 })
-export const browserReply = reply(browserWork('waiting', 'Friday at 19:00 for two is free. Check the details before I reserve it.'), 'The table is free.')
-checked.push(...[journeysReply, placesReply, offersReply, optionsReply, sourcesReply, picturesReply, browserReply].map((v): [string, unknown] => ['HistoryPage', v]))
+export const agendaReply = several([tasksWidget, agendaWidget], 'Two things overlap this afternoon.')
+export const homeReply = several([climateWidget, doorWidget], 'It’s warming up again.')
+export const viewsReply = several([newsWidget, budgetWidget], 'About CHF 100 for each of you.')
+/** From a server that knows more than this client. */
+export const newerReply = reply({
+  key: 'x/air', symbol: 'air', title: 'Air quality', summary: 'The index is 31, which is good for being outside.', status: { text: 'Good', tone: 'splendid' }, lead: { kind: 'rating', number: 4 },
+  blocks: [{ type: 'gauge', value: 31 }], links: [{ kind: 'web', label: 'Open the station', url: 'https://air.example/' }, { kind: 'command', label: 'Run' }],
+}, 'It’s good.')
+checked.push(...[tripsReply, placesReply, agendaReply, homeReply, viewsReply].map((v): [string, unknown] => ['HistoryPage', v]))
+
+const answerTo = history.messages[3]!
+const which = { ...question, title: 'Which rooms work for you?' }
+/** Two actions from one message, and a question with one answer. */
+export const promptsReply = {
+  ...history, prompts: { items: [which, { ...approval }, cancelled, { ...cancelled, id: id(8), groupId: id(20), title: 'Turn off heating', symbol: 'home', line: 'Studio, until Monday 07:00', account: 'Home Assistant · Flat' },
+    { ...question, id: id(9), messageId: id(24), title: 'Which day is better?', question: { mode: 'single', options: [{ id: '1', label: 'Friday' }, { id: '2', label: 'Saturday' }] } }] },
+  messages: [...history.messages.slice(0, 3), { ...answerTo, body: which.title, prompts: [which] }, { ...answerTo, id: id(24), seq: 44, body: 'Which day is better?', prompts: undefined }],
+  workspace: { ...workspace, work: [] },
+}
+const { expiresAt: _, ...settled } = approval, { expiresAt: __, ...event } = cancelled
+/** What became of six approvals, and a kind that this page does not know. */
+export const settledReply = {
+  ...history, workspace: { ...workspace, work: [] }, messages: history.messages.slice(0, 3),
+  prompts: { items: [
+    { ...settled, id: id(101), state: 'running', result: 'Sending…' }, { ...settled, id: id(102), state: 'done', line: 'To mara@lake.example', result: 'Sent at 10:31' },
+    { ...settled, id: id(103), state: 'declined', result: 'Not sent' },
+    { ...event, id: id(104), state: 'unknown', title: 'Add event', line: 'Ferry to Weggis, Fri 09:10', result: 'It may be in the calendar already. Check before you ask again.', links: [{ kind: 'web', label: 'Open calendar', url: 'https://calendar.google.com/', own: true }] },
+    { ...event, id: id(105), state: 'changed', line: 'Paint samples', result: 'The event changed. Ask again to review the new version.' }, { ...settled, id: id(106), state: 'expired', result: 'Expired at 10:20. Nothing was sent.' },
+    { id: id(107), version: 2, kind: 'signature', state: 'pending', topicId: chatId, title: 'Sign the rental contract', line: 'Lake Hotel, 4 pages' },
+  ] },
+}
+checked.push(['HistoryPage', promptsReply], ['HistoryPage', settledReply], ...history.prompts.items.map((prompt): [string, unknown] => ['PromptPage', { ...base, messages: [], prompt: { ...prompt, details: details[prompt.id] } }]),
+  ['PromptPage', { ...base, messages: [], prompt: { ...cancelled, details: details[cancelled.id] } }])

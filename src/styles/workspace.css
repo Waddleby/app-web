@@ -352,59 +352,9 @@ div.compose-text[aria-disabled='true'] {
   min-height: 42px;
   padding-inline: 20px;
 }
-.answer-card,
-.inline-panel {
-  display: grid;
-  gap: 7px;
-  max-width: 100%;
-  width: 400px;
-  overflow-wrap: anywhere;
-}
-.message .answer-card {width:min(680px,82%);grid-template-columns:minmax(0,1fr)}
-@media(max-width:600px){.message .answer-card{width:100%}}
-.answer-card strong {
-  margin: 4px;
-}
-#workspace .poll-choice,
-.web-detail .poll-choice {
-  display:flex;align-items:center;gap:12px;justify-content:space-between;
-  border-radius: 22px;
-  padding: 10px 15px;
-  text-align: left;
-  color: var(--ink);
-  background: var(--fill);
-  min-height: 40px;
-  overflow-wrap: anywhere;
-}
-#workspace .poll-choice[aria-pressed='true'],
-.web-detail .poll-choice[aria-pressed='true'] {
-  color: var(--panel);
-  background: var(--pine);
-}
-.poll-choice:before {
-  content: '○';
-  order:1;
-  margin-left:auto;
-  flex:none;
-}
-.poll-choice[aria-pressed='true']:before {
-  content: '✓';
-}
-.answer-card input {
-  border-radius: 19px;
-}
 .row-actions {
   flex-wrap: wrap;
   justify-content: space-between;
-}
-.review-item {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 14px;
-  margin-bottom: 12px;
-}
-.review-item .answer-card {
-  width: 100%;
 }
 .day-title {
   color: var(--blue);
@@ -789,26 +739,12 @@ button.task-check {
 .call-question {
   max-height: clamp(220px, 100dvh - 410px, 560px);
 }
-#workspace .call-question .answer-card {
-  width: 100%;
-  max-width: none;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
 .call-question small {
   color: var(--muted);
   font-size: 15px;
 }
 .call-question small {
   margin-left: 4px;
-}
-.call-question .answer-card > small {
-  margin-block: -4px 2px;
-}
-.answer-card input::placeholder {
-  color: var(--muted);
-  opacity: 1;
 }
 .call-choices {
   display: grid;
@@ -822,25 +758,27 @@ button.task-check {
   padding: 3px 5px;
   overflow-y: auto;
 }
-.call-question .answer-card > :not(.call-choices) {
-  flex: none;
-}
 .call-choices.has-more {
   mask: linear-gradient(#000 calc(100% - 34px), transparent);
-}
-#workspace .call-question .poll-choice {
-  min-height: 44px;
-}
-.is-multiple .poll-choice:not([aria-pressed='true']):before {
-  content: '';
-  width: 13px;
-  height: 13px;
-  border: 2px solid;
-  border-radius: 4px;
 }
 .call-question {
   display: flex;
   flex-direction: column;
+}
+.call-question > .question {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.call-question > .question > :not(.call-choices) {
+  flex: none;
 }
 .call-question[hidden] {
   display: none;
@@ -1079,7 +1017,7 @@ button.task-check {
   margin: 0;
 }
 /* The other pictures below stay in view. */
-#workspace .call-bar .card.pictures .lead img {
+#workspace .call-bar .card .lead img {
   max-height: 240px;
 }
 .call-pager {
@@ -1171,24 +1109,6 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
 .artifact-table th[aria-sort=descending] button::after { content:' ↓'; }
 .artifact-table tfoot { font-weight:600; font-variant-numeric:tabular-nums; }
 .web-detail .sheet-window + .actions { align-items:center; justify-content:space-between; gap:10px; }
-
-dialog:has(.program-view) { width:min(94vw,860px); max-width:94vw }
-.program-view { display:grid; gap:12px; min-width:0; margin-block:18px; grid-template-columns:minmax(0,1fr) }
-.program-view code { font-size:12px; overflow-wrap:anywhere }
-.program-status { display:flex; align-items:center; justify-content:space-between }
-.program-frame { width:100%; height:min(54vh,560px); border:1px solid var(--line); border-radius:12px; box-sizing:border-box }
-.program-view[aria-busy=true] { opacity:.7; pointer-events:none }
-
-#workspace .chat .tool-review {
-  display:flex; align-items:center; gap:12px; text-align:left; align-self:flex-start;
-  width:min(100%,430px); padding:13px 15px; margin:7px 0 0;
-  border:1px solid var(--line); border-radius:16px; background:var(--panel);
-}
-#workspace .chat .tool-review:hover { background:var(--hover); }
-#workspace .tool-review .grow { min-width:0; flex:1; overflow-wrap:anywhere; }
-#workspace .tool-review small { display:block; color:var(--muted); margin-top:4px; }
-#workspace .tool-review .good { color:var(--blue); font-weight:600; }
-#workspace .review-receipt { font-size:12px;color:var(--muted);margin:6px 10px; }
 #workspace .daily-suggestion {
   padding: 14px 4px;
   display: grid;
@@ -1208,20 +1128,6 @@ dialog:has(.program-view) { width:min(94vw,860px); max-width:94vw }
 
 .workflow-steps .workflow-complete:not([hidden]) { display:flex; align-items:center; gap:8px; font-size:13px; }
 .workflow-steps .workflow-complete input { width:auto; flex:none; }
-
-dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
-.app-studio {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));
-  gap:16px; margin-block:12px;
-}
-.app-studio > div { min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr); gap:8px }
-.app-studio strong { font-size:14px }
-.app-studio textarea, .app-preview { min-height:min(52dvh,520px) }
-.app-studio textarea { font:13px/1.55 ui-monospace,monospace; tab-size:2; height:100%; resize:none }
-.app-preview { display:grid; place-items:center; color:var(--muted); font-size:14px; min-width:0 }
-.app-preview .program-frame { height:100% }
-.app-preview[aria-busy=true] { opacity:.6 }
-.app-studio + .row-actions small { flex:1; min-width:min(230px,100%); margin-right:auto }
 
 /* One surface for every floating button: 44 px, icon first, its name on hover. */
 #workspace :is(.tool, .who.is-topic, .list-tools, .compose > .round) {
@@ -1668,15 +1574,6 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   font-size: 17px;
   font-weight: 650;
 }
-#workspace .tool-review .good {
-  flex: none;
-  padding: 7px 16px;
-  border-radius: 18px;
-  background: var(--yellow);
-  color: var(--on-yellow);
-  font-size: 16px;
-  font-weight: 650;
-}
 .pane .art-bar {
   flex-wrap: wrap;
 }
@@ -1738,7 +1635,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   margin: auto;
   overflow-wrap: anywhere;
 }
-.stage-paper:has(.sheet-window, .program-view) {
+.stage-paper:has(.sheet-window) {
   max-width: none;
 }
 .stage h1 {
@@ -1785,7 +1682,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   color: var(--muted);
   font-size: 16px;
 }
-.stage-paper > :is(input, .fold, .program-view, .sheet-window) {
+.stage-paper > :is(input, .fold, .sheet-window) {
   width: 100%;
   margin: 0;
 }
@@ -1851,9 +1748,6 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   border-radius: 24px;
   background: color-mix(in srgb, var(--orange) 14%, var(--panel));
 }
-.stage .program-frame {
-  height: 56dvh;
-}
 /* The header and a running call stay in reach. */
 #workspace.whole-stage:not(.inspecting) :is(.room, .stage) {
   grid-column: 2 / 4;
@@ -1865,71 +1759,11 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   max-width: none;
   margin: calc(var(--room-head) + 4px) 16px 16px;
 }
-
-/* An approval reads like the letter it sends. */
-.stage .review-heading {
-  grid-template-columns: auto minmax(0, 1fr);
-  width: 100%;
-  padding: 0;
-}
-.stage .review-account span {
+.stage :is(.stage-note, .stage-foot small) {
   font-size: 16px;
-}
-.stage .action-review {
-  width: 100%;
-  padding: 0;
-  overflow: visible;
-}
-.stage .review-fields {
-  padding: 0;
-  border-block: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  font-size: 18px;
-}
-.stage .review-fields dt,
-.stage :is(.review-effect, .review-details summary, .stage-note, .stage-foot small) {
-  font-size: 16px;
-}
-.stage .review-fields > div:has(textarea) {
-  align-items: start;
-}
-.stage .review-fields > div:has(textarea) dt {
-  padding-top: 11px;
-}
-.stage .review-fields textarea {
-  padding: 10px 14px;
-  font-size: 18px;
-  line-height: 1.5;
-  field-sizing: content;
-  background: var(--panel);
-}
-.stage-foot .review-expiry {
-  flex: 1 1 100%;
-  padding: 0;
-}
-.stage-foot .review-actions {
-  flex: 1;
-  padding: 0;
-  border: 0;
-}
-#workspace .stage .review-actions .primary {
-  flex: 1;
-  max-width: 380px;
 }
 #workspace .stage .inline-link {
   font-size: 16px;
-}
-.review-actions .primary:not(.review-danger, :disabled) {
-  background: var(--yellow);
-  color: var(--on-yellow);
-}
-#workspace .review-actions .primary:not(.review-danger, :disabled):hover {
-  background: color-mix(in srgb, var(--yellow) 88%, var(--ink));
-}
-#workspace .review-actions .review-danger:not(:disabled) {
-  background: #b52630;
-  color: white;
 }
 
 /* Too narrow for both, so the settings cover the chat. The header and a running call stay in reach. */
@@ -2297,7 +2131,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-#workspace .call-question .primary:not(:disabled) {
+#workspace .call-question .go:not(:disabled) {
   background: #fff;
   color: #07261e;
 }
@@ -2546,21 +2380,14 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .work-now p {max-width:58ch;margin-top:3px;color:var(--muted);text-wrap:pretty}
 #workspace .work-card .row-main:has(.work-review) strong {grid-column:2}
 .work-actions {display:flex;flex-wrap:wrap;gap:8px}
-#workspace .stage .work-now .secondary.secondary.secondary {min-height:40px;margin-top:14px;background:var(--panel)}
+#workspace .stage .work-now:not(.is-prompt) .secondary.secondary {min-height:40px;margin-top:14px;background:var(--panel)}
+.work-now.is-prompt {display:block;background:none;border:2px solid var(--yellow)}
+.work-now.is-prompt > * {width:100%;margin:0;padding:0;border:0;border-radius:0;background:none}
 .work-parts {justify-self:stretch !important;margin:12px 0 0;padding:0;list-style:none}
 .work-parts li {display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .work-parts svg {width:17px;color:var(--muted)}
 .work-parts span {flex:1;font-weight:560}
 .work-parts small {color:var(--muted);font-size:15px}
-.work-now.is-letter {display:block;background:none;border:2px solid var(--yellow)}
-.letter-card dl {display:grid;gap:4px;margin:12px 0 0}
-.letter-card dl > div {display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px}
-.letter-card dt {color:var(--muted)}
-.letter-card dd {margin:0;overflow-wrap:anywhere}
-.letter-card .letter {margin-top:14px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink);font-size:18px;line-height:1.55}
-.letter-card .row-actions {display:flex;flex-wrap:wrap;width:100%;justify-content:flex-start;gap:8px;margin-top:18px}
-#workspace .stage .stage-paper .letter-card .row-actions button.secondary.secondary,#workspace .stage .stage-paper .letter-card .row-actions button.primary {align-self:center;min-height:44px;margin:0;border-radius:22px;padding-inline:18px;background:var(--fill)}
-#workspace .stage .stage-paper .letter-card .row-actions button.primary.primary {margin-left:auto;padding-inline:34px;background:var(--yellow);color:var(--on-yellow)}
 .stage .work-done {margin-top:-4px;color:var(--muted);font-size:15px;text-wrap:pretty}
 .stage h2.work-head {margin-top:16px;font:700 21px/1.2 var(--condensed)}
 .work-log {display:grid;gap:15px;width:100%;margin:0;padding:0;list-style:none}
@@ -2592,18 +2419,9 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   .work-now {padding:16px}
   .work-log li {grid-template-columns:24px minmax(0,1fr)}
   .work-log time {grid-column:2}
-  .letter-card dl {gap:8px}
-  .letter-card dl > div {grid-template-columns:1fr;gap:0}
-  .letter-card dt {font-size:15px}
 }
-.letter-note {margin-top:12px;color:var(--muted);font-size:15px}
-.work-now.is-letter > * {width:100%}
 .day-title + .work-yours {margin-top:14px}
 .work-page > .inline-link {margin-left:-6px}
-.letter-card h2 {margin:0;font:680 19px/1.35 'Sofia Sans',sans-serif}
-.letter-card .letter {overflow-wrap:anywhere;white-space:pre-wrap}
-.letter-card details {margin-top:12px}
-.work-now.is-letter > .answer-card {display:grid;width:100%;margin:0;padding:0;border:0;background:none}
 .work-page {display:grid;justify-items:start;gap:16px;width:100%;outline:0}
 .work-page .work-result {margin-top:12px;color:var(--ink)}
 .stage-foot:has(.work-form) {flex-wrap:wrap}
@@ -2615,20 +2433,14 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .card.thread {gap:10px}
 .card.thread .card-head small {color:var(--muted);font-size:14px}
 .thread p {margin:0;color:var(--ink)}
-.thread-state {display:flex;align-items:center;gap:7px;font-weight:600;font-size:15px}
-.thread-state::before {content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.thread-state.busy::before {background:var(--blue)}
-.thread-state.needs::before {background:var(--orange)}
-.thread-state.done::before {background:var(--green)}
-.thread-state.failed::before {background:var(--danger)}
-.thread-state span {font-weight:430;color:var(--muted)}
-.thread-said {font-size:15px;line-height:1.45;overflow-wrap:anywhere}
-.thread-pull {justify-self:start;color:var(--blue);font-size:14px;font-weight:560;text-decoration:none}
 .thread-open {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .thread-open small {color:var(--muted)}
 .thread-open small a {color:var(--blue)}
 #workspace .thread-open a.primary, .web-detail .thread-open a.primary {display:inline-flex;align-items:center;font-weight:560;font-size:16px;text-decoration:none}
-.thread-request {margin-top:4px}
+.thread-request {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:400px;max-width:100%;margin-top:4px;overflow-wrap:anywhere}
+.message .thread-request {width:min(680px,82%)}
+@media(max-width:600px) {.message .thread-request {width:100%}}
+.thread-request strong {margin:4px}
 .thread-request > small {margin-inline:4px;color:var(--muted)}
 .thread-source {font-weight:560}
 /* The message above already names the thread. */

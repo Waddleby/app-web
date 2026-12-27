@@ -17,11 +17,20 @@ const labels: Record<string, string> = {
   voice_unavailable: 'The voice provider is unavailable.',
   work_busy: 'Still busy. Try again in a moment.',
   work_changed: 'This changed on another device. Refresh and try again.',
+  invalid_prompt: 'This answer doesn’t fit anymore. Check it and try again.',
+  prompt_changed: 'This was settled or changed in the meantime. Nothing new was sent.',
+  prompt_gone: 'This has expired or was already settled.',
+  command_conflict: 'This was already sent with other content. Refresh to see it.',
   memory_changed: 'Memory changed on another device. Refresh and try again.',
 }
-function failure(code: string) {
-  return Error(labels[code] || 'That didn’t work. Refresh and try again.')
+/** The server refused, or failed while answering. The socket has no status, and only refuses. */
+export class Failure extends Error {
+  constructor(readonly code: string, readonly status = 400) {
+    super(labels[code] || 'That didn’t work. Refresh and try again.')
+  }
 }
+/** An approved action may take the server 45 seconds. */
+const slow: Record<string, number> = { '/voice/settings': 100000, '/prompts': 60000 }
 type Verb<B> = undefined extends B ? 'GET' : 'POST'
 type Result<K> = K extends keyof Routes ? Routes[K]['result'] : any
 /** Calls the chat API. A body makes it a POST. */
@@ -40,14 +49,14 @@ export async function http<P extends string, B extends object | undefined = unde
     },
     keepalive: path === '/calls' && new Blob([JSON.stringify(body)]).size < 60000,
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(path === '/voice/settings' ? 100000 : 25000),
+    signal: AbortSignal.timeout(slow[path] ?? 25000),
   })
   if (response.status === 401) {
     location.replace('/')
     throw Error('Please sign in again.')
   }
   const result = await response.json()
-  if (!response.ok) throw failure(result.error)
+  if (!response.ok) throw new Failure(result.error, response.status)
   return result
 }
 
@@ -100,7 +109,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       if (item) {
         clearTimeout(item.timer)
         pending.delete(message.id)
-        if (message.error) item.reject(failure(message.error))
+        if (message.error) item.reject(new Failure(message.error))
         else item.resolve(message.result)
       }
     }

@@ -1,12 +1,9 @@
-import { tools } from '../settings/services'
 import { companion } from '../ui/bird'
 import { chatBubble } from '../ui/chat'
 import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
-import { journeysCard, placesCard, routeCard, weatherCard } from './cards'
-import { browserCard, picturesCard, resultsCard } from './found'
 import { face, showChips } from './chips'
 import { codeCard } from './code'
 import { composer } from './composer'
@@ -16,17 +13,18 @@ import { content, scroller } from './layout'
 import { notes } from './memory'
 import { act, div, item, show, words } from './parts'
 import { birdState, showActivity } from './presence'
-import { ask, requestView } from './requests'
+import { asked, find, openPrompt, promptRow, promptView, rows as promptRows } from './prompts'
 import { scheduleView } from './schedules'
 import { loaded, ordered, spoken } from './spoken'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
 import { briefAction } from './today'
-import { threadCard, watchQuestions } from './threads'
+import { watchQuestions } from './threads'
 import { draft, goto, topicName } from './topics'
 import { messageMenu, messageTrace } from './trace'
 import { callEntry, transcript, unsavedEntry } from './transcript'
 import { saveCall, sendVoice } from './voice'
+import { widgetCard } from './widgets'
 import { cards, workItem, workView } from './work'
 
 /** The topics and scheduled work that came out of a message. Work that has a card is not listed again. */
@@ -63,32 +61,6 @@ function callResults(box, messages, place) {
     box.append(row)
   }
 }
-/** What Pip shows with an answer, in the chat and during a call. */
-export function panelCard(panel) {
-  if (panel.weather) return weatherCard(panel.weather)
-  if (panel.route) return routeCard(panel.route)
-  if (panel.thread) return threadCard(panel.thread)
-  if (panel.journeys) return journeysCard(panel.journeys)
-  if (panel.results) return resultsCard(panel.title, panel.results)
-  if (panel.pictures) return picturesCard(panel.title, panel.pictures)
-  if (panel.browser) return browserCard(panel.title, panel.browser)
-  if (panel.kind === 'map') return placesCard(panel.title, panel.rows)
-  const table = div('inline-panel')
-  table.append(el('strong', '', panel.title))
-  for (const v of panel.rows)
-    item(
-      table,
-      v.label,
-      [
-        v.detail,
-        v.value == null ? '' : v.value + ' ' + (panel.unit || ''),
-        v.latitude != null ? [v.latitude, v.longitude].join(', ') : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    )
-  return table
-}
 export function message(m, receipt, place = () => [], spokenHere = []) {
   const mine = m.author === 'owner'
   const { box, bubble } = chatBubble(el, mine)
@@ -101,6 +73,7 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
     box.append(group)
     return box
   }
+  const prompts = asked(m)
   if (m.quote)
     bubble.append(act(m.quote.text || 'Earlier message', () => scrollMessage(m.quote.id), 'quote'))
   if (m.brief) {
@@ -109,13 +82,13 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
       bubble.append(el('h3', '', group.title))
       for (const v of group.items) {
         const task = store.ws.tasks.find((x) => x.id === v.id),
-          request = store.ws.requests.find((x) => x.id === v.id)
+          prompt = find(v.id)
         const promise = list(store.ws.commitments).find(c => c.id === v.id)
-        if (promise || task || request || v.topicId)
+        if (promise || task || prompt || v.topicId)
           bubble.append(
             act(
               v.text,
-              () => (workItem(v.id) ? workView(v.id) : request ? requestView(request) : goto(v.topicId || (task ?? promise).topicId)),
+              () => (workItem(v.id) ? workView(v.id) : prompt ? openPrompt(prompt) : goto(v.topicId || (task ?? promise).topicId)),
               'inline-link',
             ),
           )
@@ -123,7 +96,7 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
         briefAction(bubble, m.brief, v, task, promise)
       }
     }
-  } else if (!m.requests?.some((r) => r.presentation?.prompt === m.body)) {
+  } else if (!prompts.some((p) => p.title === m.body)) {
     words(bubble, m.body)
     const sent = mine && m.file?.kind === 'image' ? [m.file, ...list(m.moreImages)] : []
     showChips(bubble, sent.length, (number) => imageChip(sent, number))
@@ -133,10 +106,10 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   else if (m.file) fileRow(box, m.file)
   for (const d of list(m.documents)) item(box, d.title, 'Open document', () => documentView(d))
   const placed = place(box, m)
-  for (const r of list(m.requests)) if (!placed.some((w) => w.id === r.id || w.requestId === r.id)) box.append(ask(r))
+  for (const p of prompts) box.append(promptView(p))
   const code = m.loginCode && codeCard(m.loginCode)
   if (code) box.append(code)
-  if (m.panel) box.append(panelCard(m.panel))
+  if (m.widget) box.append(widgetCard(m.widget))
   for (const { label, note, open, kind } of outcomes(m, placed)) box.append(act((kind ? label + ' · ' + note : label) + ' ›', open, 'inline-link'))
   if (m.memoriesSaved || m.memoriesSuggested)
     box.append(
@@ -235,18 +208,13 @@ export function timeline() {
   const seen = new Set()
   const all = loaded(), calls = spoken(all), inCalls = new Set([...calls.values()].flat())
   const rows = ordered(all.filter((m) => !inCalls.has(m)), calls)
-  const approvals = list(store.page.approvals).filter(a => a.topicId === (store.topic || store.page.chatId))
+  // With the reply to the message that led to it, or at the end until there is one.
+  const approvals = promptRows(store.prompts.filter((p) => p.topicId === (store.topic || store.page.chatId)))
   const attached = new Set()
-  const showApproval = item => {
-    const key = item.state === "pending" && item.originId || item.id
-    if (attached.has(key)) return
-    attached.add(key)
-    if (item.state === 'pending') {
-      content.append(tools.reviewRow(item))
-    } else {
-      const statuses = {running:'In progress', completed:'Completed', denied:'Not approved', changed:'Event changed', unconfirmed:'Check outcome'}
-      content.append(div('review-receipt',item.title + ' · ' + (statuses[item.state] || 'No longer available')))
-    }
+  const showApproval = (group) => {
+    if (attached.has(group)) return
+    attached.add(group)
+    content.append(promptRow(group))
   }
   // The cards of a spoken request are with its call.
   const place = cards(all)
@@ -278,10 +246,10 @@ export function timeline() {
               : ''
     content.append(message(m, receipt, place, calls.get(m.id)))
     if (m.author === 'assistant' && m.replyTo) {
-      for (const item of approvals) if (item.originId === m.replyTo) showApproval(item)
+      for (const group of approvals) if (group[0].groupId === m.replyTo) showApproval(group)
     }
   }
-  for (const item of approvals) if (item.state === 'pending') showApproval(item)
+  for (const group of approvals) showApproval(group)
   for (const request of voiceRetries.values()) {
     if (request.chatId !== store.page.chatId || (request.topicId || '') !== store.topic) continue
     const box = div('message mine')

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { chatId, documentPage, history, id, railTopic, savedPanel, settings, topicHistory, weatherReply, workspace } from './fixtures'
+import { approval, chatId, history, id, railTopic, savedWidget, settings, topicHistory, weatherReply, workspace } from './fixtures'
 import { type Server, expect, test } from './server'
 
 // A call without a microphone, a network or OpenAI. `hear` plays an event from the voice service.
@@ -152,7 +152,7 @@ test('the server sends the requests of a managed call and returns every result @
   const link = { id: id(710), kind: 'research', cadence: 'once', delivery: false, detail: 'Quiet hotels in Bern', outcome: 'scheduled', topicId: chatId, when: '2031-05-03T08:30:00Z' }
   const search = { ...workspace.schedules[0]!, id: link.id, kind: 'research', cadence: 'once', detail: link.detail, topicId: chatId, running: true, dueAt: undefined }
   const asked = { ...history.messages[0]!, id: id(720), callId, body: 'Research quiet hotels in Bern', seq: 50, state: 'running' }
-  const reply = { ...history.messages[1]!, documents: undefined, requests: undefined, id: id(721), seq: 51, replyTo: asked.id, body: 'I started looking.', scheduleLinks: [link] }
+  const reply = { ...history.messages[1]!, documents: undefined, id: id(721), seq: 51, replyTo: asked.id, body: 'I started looking.', scheduleLinks: [link] }
   const show = async (messages: object[], schedules: object[] = []) => {
     server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], workspace: { ...workspace, schedules: [...workspace.schedules, ...schedules] } })
     await server.changed()
@@ -219,14 +219,14 @@ test('a call shows the images and cards of its answers @phone', async ({ page, s
   await expect(call).toContainText('Listening')
   await hear({ type: 'session.started' })
   const { callId } = server.sent('POST /v1/chat/voice')[0]!
-  const turn = (n: number, body: string, answer: string, panel: object, extra = {}) => [
+  const turn = (n: number, body: string, answer: string, widget: object, extra = {}) => [
     { ...history.messages[0]!, id: id(730 + n), callId, body, seq: 50 + n * 2 },
-    { ...history.messages[1]!, documents: undefined, requests: undefined, id: id(740 + n), seq: 51 + n * 2, replyTo: id(730 + n), body: answer, panel, ...extra }]
-  const show = async (messages: object[], requests: object[] = []) => {
-    server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], workspace: { ...workspace, requests: [...workspace.requests, ...requests] } })
+    { ...history.messages[1]!, documents: undefined, id: id(740 + n), seq: 51 + n * 2, replyTo: id(730 + n), body: answer, widget, ...extra }]
+  const show = async (messages: object[], prompts: object[] = []) => {
+    server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], prompts: { items: [...history.prompts.items, ...prompts] } })
     await server.changed()
   }
-  const images = turn(1, 'Show me the pictures from the trip', 'They are on your screen.', savedPanel)
+  const images = turn(1, 'Show me the pictures from the trip', 'They are on your screen.', savedWidget)
   await show(images)
   const card = call.getByRole('region', { name: 'Images from Rail trip' })
   await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
@@ -238,9 +238,9 @@ test('a call shows the images and cards of its answers @phone', async ({ page, s
   // The voice knows once what is on the screen.
   const about = async (text: string) => (await toPip(page)).filter((v: string | undefined) => v?.includes(text))
   await server.changed()
-  expect(await about('Now on the caller’s screen')).toEqual([expect.stringContaining('"rows":["Image 1: 3 May 2031, 10:00"')])
+  expect(await about('Now on the caller’s screen')).toEqual([expect.stringContaining('"text":["Image 1: Sent 3 May 2031, 10:00"')])
   // The next card takes its place, and the first one stays in reach.
-  const weather = (weatherReply.messages[1] as { panel: object }).panel
+  const weather = (weatherReply.messages[1] as { widget: object }).widget
   await show([...images, ...turn(2, 'And the weather?', 'Rain until two.', weather)])
   await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
   await expect(call.getByText('2 of 2')).toBeVisible()
@@ -251,12 +251,10 @@ test('a call shows the images and cards of its answers @phone', async ({ page, s
   await expect(card).toBeHidden()
   await server.changed()
   await expect(card).toBeHidden()
-  await call.getByRole('button', { name: 'Weather in Lucerne Show' }).click()
+  await call.getByRole('button', { name: '8° in Lucerne Show' }).click()
   await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
   // A question goes first.
-  const question = { id: id(800), topicId: chatId, messageId: id(743), state: 'pending', targetRev: 0,
-    presentation: { kind: 'ask_feedback', version: 1, mode: 'single', prompt: 'What time suits you?', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] },
-    proposal: { tool: 'ask_feedback', detail: 'What time suits you?' } }
+  const question = { ...time(), messageId: id(741) }
   await show(images, [question])
   await expect(call.getByText('What time suits you?').filter({ visible: true })).toBeVisible()
   await expect(card).toBeHidden()
@@ -280,7 +278,7 @@ test('spoken questions stay with their call @phone', async ({ page, server, open
     return { ...history.messages[0]!, id: commandId, callId, body, seq: 50 + n * 2 }
   }
   const answer = (to: { id: string; seq: number }, n: number, extra: object) =>
-    ({ ...history.messages[1]!, documents: undefined, requests: undefined, id: id(900 + n), seq: to.seq + 1, replyTo: to.id, ...extra })
+    ({ ...history.messages[1]!, documents: undefined, id: id(900 + n), seq: to.seq + 1, replyTo: to.id, ...extra })
   const show = async (...messages: object[]) => {
     server.replies.set('chat.history', { ...history, messages: [...history.messages, ...messages], workspace: { ...workspace, work: [...workspace.work, prices] } })
     await server.changed()
@@ -289,7 +287,7 @@ test('spoken questions stay with their call @phone', async ({ page, server, open
   const prices = { id: id(700), kind: 'task', topicId: chatId, title: 'Compare TV prices', group: 'progress', phase: 'working', line: 'Reading reviews', messageId: id(902) }
   await hear({ type: 'session.started' })
   const weather = await ask(1, 'How is the weather?')
-  const forecast = answer(weather, 1, { body: 'Take an umbrella until two.', panel: (weatherReply.messages[1] as { panel: object }).panel })
+  const forecast = answer(weather, 1, { body: 'Take an umbrella until two.', widget: (weatherReply.messages[1] as { widget: object }).widget })
   await show(weather, forecast)
   await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('Take an umbrella'))
   const chat = page.locator('.room-content')
@@ -328,6 +326,8 @@ test('spoken questions stay with their call @phone', async ({ page, server, open
   await look('call-transcript')
 })
 
+const time = (after: object = {}) => ({ id: id(800), version: 1, kind: 'question', state: 'pending', topicId: chatId, messageId: id(801), title: 'What time suits you?',
+  question: { mode: 'single', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] }, ...after })
 test('a question from a call is answered in the call @phone', async ({ page, server, open, look }) => {
   const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
@@ -338,12 +338,10 @@ test('a question from a call is answered in the call @phone', async ({ page, ser
     { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   const { commandId, callId, body } = server.sent('chat.send')[0]!
-  const question = { id: id(800), topicId: chatId, messageId: id(801), state: 'pending', targetRev: 0,
-    presentation: { kind: 'ask_feedback', version: 1, mode: 'single', prompt: 'What time suits you?', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] },
-    proposal: { tool: 'ask_feedback', detail: 'What time suits you?' } }
+  const question = time()
   const messages = [...history.messages, { ...history.messages[0]!, id: commandId, callId, body, seq: 50 },
-    { ...history.messages[1]!, documents: undefined, id: id(801), seq: 51, replyTo: commandId, body: 'What time suits you?', requests: [question] }]
-  server.replies.set('chat.history', { ...history, messages, workspace: { ...workspace, requests: [...workspace.requests, question] } })
+    { ...history.messages[1]!, documents: undefined, id: id(801), seq: 51, replyTo: commandId, body: 'What time suits you?', prompts: [question] }]
+  server.replies.set('chat.history', { ...history, messages, prompts: { items: [...history.prompts.items, question] } })
   await server.changed()
   const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
   if (!phone) {
@@ -363,14 +361,14 @@ test('a question from a call is answered in the call @phone', async ({ page, ser
   await expect(call.getByLabel('Write an answer')).toBeFocused()
   await still(page, () => look('call-question'))
   await call.getByRole('button', { name: 'Send answer' }).click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'answer', target: question.id, answer: 'Half past seven' }])
-  // Without an answer, the question waits in the chat after hanging up.
+  await expect.poll(() => server.sent('POST /v1/chat/prompts')).toMatchObject([{ decisions: [{ id: question.id, action: 'answer', text: 'Half past seven' }] }])
+  // Its answer is in the chat after hanging up.
   await call.getByRole('button', { name: 'End', exact: true }).click()
   await server.changed()
   await expect(chat.getByText('What time suits you?')).toBeVisible()
 })
 
-test('an email from a call is reviewed next to its text @phone', async ({ page, server, open }) => {
+test('an approval from a call only leads to the chat @phone', async ({ page, server, open }) => {
   const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
   await open()
@@ -380,15 +378,14 @@ test('an email from a call is reviewed next to its text @phone', async ({ page, 
     { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   const { commandId, callId, body } = server.sent('chat.send')[0]!
-  const letter = { ...workspace.requests.find((r) => r.proposal.tool === 'connector_write')!, id: id(810), messageId: id(811) }
-  const item = { id: letter.id, kind: 'request', topicId: chatId, title: 'The studio knows', group: 'needs', phase: 'decide', line: 'Email ready to review', requestId: letter.id, messageId: id(811) }
+  const email = { ...approval, id: id(810), groupId: commandId }
   server.replies.set('chat.history', { ...history, messages: [...history.messages, { ...history.messages[0]!, id: commandId, callId, body, seq: 50 },
-    { ...history.messages[1]!, documents: undefined, id: id(811), seq: 51, replyTo: commandId, body: 'I drafted the email.', requests: [letter] }],
-  workspace: { ...workspace, requests: [...workspace.requests, letter], work: [...workspace.work, item] } })
+    { ...history.messages[1]!, documents: undefined, id: id(811), seq: 51, replyTo: commandId, body: 'I drafted the email.' }], prompts: { items: [...history.prompts.items, email] } })
   await server.changed()
   if (!phone) await page.getByRole('button', { name: 'Show transcript' }).click()
-  await page.getByRole('button', { name: 'Review “Garden room on Friday” in the chat' }).click()
-  await expect(page.locator('#message-' + id(811)).getByRole('button', { name: /The studio knows/ })).toBeInViewport()
+  await page.getByRole('button', { name: 'Review “Send email” in the chat' }).click()
+  await expect(page.locator(`[data-prompt="${email.id}"]`).getByRole('button', { name: 'Review Send email' })).toBeInViewport()
+  expect(server.sent('POST /v1/chat/prompts')).toEqual([])
   expect(server.sent('work.change')).toEqual([])
 })
 
@@ -404,13 +401,11 @@ test('a question from a call is answered by voice', async ({ page, server, open 
   }
   await hear({ type: 'session.started' })
   const first = await ask(1, 'Book a table')
-  const question = { id: id(800), topicId: chatId, messageId: id(801), state: 'pending', targetRev: 0, answer: undefined as string | undefined,
-    presentation: { kind: 'ask_feedback', version: 1, mode: 'single', prompt: 'What time suits you?', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] },
-    proposal: { tool: 'ask_feedback', detail: 'What time suits you?' } }
-  const reply = (to: string, n: number, extra: object) => ({ ...history.messages[1]!, documents: undefined, requests: undefined, id: id(800 + n), seq: 50 + n, replyTo: to, ...extra })
-  const messages: object[] = [...history.messages, { ...history.messages[0]!, id: first.commandId, callId: first.callId, body: first.body, seq: 50 }, reply(first.commandId, 1, { body: 'What time suits you?', requests: [question] })]
+  let question = time()
+  const reply = (to: string, n: number, extra: object) => ({ ...history.messages[1]!, documents: undefined, id: id(800 + n), seq: 50 + n, replyTo: to, ...extra })
+  const messages: object[] = [...history.messages, { ...history.messages[0]!, id: first.commandId, callId: first.callId, body: first.body, seq: 50 }, reply(first.commandId, 1, { body: 'What time suits you?' })]
   const show = async () => {
-    server.replies.set('chat.history', { ...history, messages, workspace: { ...workspace, requests: [...workspace.requests, question] } })
+    server.replies.set('chat.history', { ...history, messages, prompts: { items: [...history.prompts.items, question] } })
     await server.changed()
   }
   await show()
@@ -426,8 +421,7 @@ test('a question from a call is answered by voice', async ({ page, server, open 
   await call.getByRole('button', { name: 'Unmute' }).click()
   const second = await ask(2, 'Seven')
   expect(second).toMatchObject({ body: 'Seven', voiceRequest: true, callId: first.callId })
-  question.state = 'answered'
-  question.answer = 'Seven'
+  question = time({ state: 'done', result: 'Seven' })
   messages.push({ ...history.messages[0]!, id: second.commandId, callId: second.callId, body: 'Seven', seq: 60 }, reply(second.commandId, 11, { body: 'Seven it is.' }))
   await show()
   await expect(call.locator('.call-question')).toBeHidden()
@@ -458,7 +452,7 @@ test('what was said stays with the call while its transcript is not saved', asyn
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   const { commandId, callId, body } = server.sent('chat.send')[0]!
   const asked = { ...history.messages[0]!, id: commandId, callId, body, seq: 50 }
-  const made = { ...history.messages[1]!, documents: undefined, requests: undefined, id: id(901), seq: 51, replyTo: commandId, body: 'I created the topic.', topicLinks: [railTopic] }
+  const made = { ...history.messages[1]!, documents: undefined, id: id(901), seq: 51, replyTo: commandId, body: 'I created the topic.', topicLinks: [railTopic] }
   server.replies.set('chat.history', { ...history, messages: [...history.messages, asked, made] })
   await server.changed()
   await page.getByRole('button', { name: 'End', exact: true }).filter({ visible: true }).click()
@@ -477,7 +471,7 @@ test('what was said stays with the call while its transcript is not saved', asyn
 
 test('a call transcript is saved again before the owner has to', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
-  server.replies.set('chat.history', { ...history, messages: history.messages.slice(0, 1), approvals: [] })
+  server.replies.set('chat.history', { ...history, messages: history.messages.slice(0, 1), prompts: { items: [] } })
   await open()
   let tries = 0
   await page.route('**/v1/chat/calls', (route) => ++tries < 5 ? route.fulfill({ status: 503, json: { error: 'chat_unavailable' } }) : route.fallback())
@@ -543,28 +537,6 @@ test('a finished call opens its transcript @phone', async ({ page, server, open,
   await page.keyboard.press('Escape')
   await expect(stage).toBeHidden()
   await expect(entry).toHaveAttribute('aria-expanded', 'false')
-})
-
-test('an app keeps typed inputs in its frame and runs an action', async ({ page, server, open }) => {
-  const program = { status: 'ready', access: [], digest: 'e'.repeat(64), id: chatId, language: 'javascript', html: '<input name="city"><button data-action="go">Go</button>' }
-  const app = { ...documentPage.document, title: 'Trip planner', interactive: true, pinnedApp: true, body: 'app', tables: undefined }
-  server.replies.set('chat.history', { ...history, workspace: { ...workspace, documents: [app] } })
-  server.replies.set('GET /v1/chat', { ...history, workspace: { ...workspace, documents: [app] } })
-  server.replies.set('document.get', { ...documentPage, document: { ...app, program } })
-  await open()
-  await page.getByRole('button', { name: 'Chats' }).click()
-  await page.locator('.side').getByRole('button', { name: 'Trip planner' }).click()
-  const frame = page.frameLocator('.program-frame')
-  await frame.locator('input').fill('Bern')
-  await frame.getByRole('button', { name: 'Go' }).click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'run_program', status: 'interact', title: 'go', answer: '{"city":"Bern"}' }])
-  expect(await page.locator('.program-frame').getAttribute('sandbox')).toBe('allow-same-origin')
-  await page.locator('.stage').getByRole('button', { name: 'Ask Pip to revise' }).click()
-  await expect(page.getByLabel('Message Pip')).toHaveText(/^Update the app "Trip planner" \(version 2\)/)
-  await expect(frame.locator('input')).toBeVisible()
-  await page.getByRole('button', { name: 'Edit & preview' }).click()
-  await page.getByLabel('App source').fill('changed')
-  await expect(page.getByText('Unsaved changes from version 2')).toBeVisible()
 })
 
 test('a file is uploaded in parts before the message', async ({ page, server, open }) => {

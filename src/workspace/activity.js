@@ -4,7 +4,6 @@ import { drawPace } from '../settings/pace'
 import { editor } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
-import { documentView } from './documents'
 import { insights } from './insights'
 import { act, disclosure, div, item, show } from './parts'
 import { store } from './store'
@@ -101,12 +100,15 @@ function activityView(content, toolbar, activity, usage) {
     }
   })
   const runs = activity.items || []
+  // Older runs keep the names that these had before they became prompts.
+  const kinds = { connector_write: 'Approval', ask_permission: 'Permission', booking_draft: 'Booking draft', approval: 'Approval', ask_feedback: 'Question' }
+  const name = a => kinds[a.kind] ?? pretty(a.kind)
   const progress = runs.filter(a => a.state === 'running' && !['task','research','morning','meeting'].includes(a.kind))
   function runRow(parent,a) {
     const fields = a.details || {}
     const detail = [topicName(a.topicId),when(a.startedAt),fields.reason && pretty(fields.reason),...list(fields.actions).map(pretty)].filter(Boolean)
-    item(parent, pretty(a.kind) + ' · ' + pretty(a.state),detail.join(' · '),() => {
-      show(pretty(a.kind),detail.join(' · '))
+    item(parent, name(a) + ' · ' + pretty(a.state),detail.join(' · '),() => {
+      show(name(a),detail.join(' · '))
       editor.append(disclosure('Run details',fields))
     })
   }
@@ -115,13 +117,6 @@ function activityView(content, toolbar, activity, usage) {
     if (!count) rows.append(el('small','','Nothing running'))
     for (const b of briefs) item(rows, b.kind === 'morning' ? 'Morning brief' : 'Meeting preparation',topicName(b.topicId))
     for (const a of progress) runRow(rows,a)
-  })
-  const programs = list(store.ws.programs)
-  if (programs.length) group('Background tools',programs.length, rows=>{
-    for (const doc of programs) {
-      const p=doc.program
-      item(rows,doc.title,[topicName(doc.topicId),pretty(p.status),p.next && when(p.next)].filter(Boolean).join(' · '),()=>documentView(doc))
-    }
   })
   if (plans.length) group('Briefs',plans.length,rows=>{
     for (const plan of plans) {

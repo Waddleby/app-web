@@ -54,7 +54,7 @@ export function commitmentView(c) {
     controls.append(selector,link)
     editor.append(controls)
   }
-  for (const [label, text] of [['Outcome', c.goal], ['Blocked by', c.blocker], ['Next step', c.nextStep], ['Evidence', c.evidence], ['Unsent draft', c.followUp?.draft]])
+  for (const [label, text] of [['Outcome', c.goal], ['Blocked by', c.blocker], ['Next step', c.nextStep], ['Evidence', c.evidence]])
     if (text && text !== c.title) item(editor, label, text)
   if (['waiting', 'due'].includes(c.state)) {
     const change = async (action, at) => {

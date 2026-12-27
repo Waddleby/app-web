@@ -12,6 +12,8 @@ import { content, foot, pane, root, scroller, sidebar, syncStatus } from './layo
 import { timeline } from './messages'
 import { renderPane } from './panes'
 import { act, empty } from './parts'
+import { receive } from './prompts'
+import { syncReview } from './review'
 import { renderSidebar } from './sidebar'
 import { type OpenWorkspace, store } from './store'
 import { syncWork } from './work'
@@ -30,7 +32,8 @@ export async function work<A extends Action>(action: A, fields = {} as Fields<A>
 }
 export function draw() {
   if (!store.page || !store.ws) return
-  const y = scroller.scrollTop
+  const y = scroller.scrollTop, active = document.activeElement as HTMLInputElement | null, at = active?.selectionStart ?? null
+  const place = [content, pane].find((part) => part.contains(active)), writing = place && active!.closest<HTMLElement>('.question')?.dataset.prompt
   content.replaceChildren()
   renderHeader()
   timeline()
@@ -38,8 +41,14 @@ export function draw() {
   renderPane()
   syncDocument()
   syncWork()
+  syncReview()
   store.voice?.redraw()
   scroller.scrollTop = y
+  // The answer being written keeps the cursor.
+  const field = writing && !dialog.open && [...place!.querySelectorAll<HTMLElement>('.question')].find((n) => n.dataset.prompt === writing)?.querySelector('input')
+  if (!field) return
+  field.focus({ preventScroll: true })
+  if (field.type === 'text') field.setSelectionRange(at, at)
 }
 export function historyPage(before?: number, topic = store.topic) {
   const params: HistoryQuery = { workspace: 1, limit: 60, scope: topic || store.owner.chatId }
@@ -79,15 +88,13 @@ export async function reload(bottom = false) {
     const stick =
       bottom || first || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 64
     const active = document.activeElement as HTMLInputElement | null
-    const keep = active?.closest<HTMLElement>('.answer-card')?.dataset.request
-    const place = active && pane.contains(active) ? pane : content
     const pos = active?.selectionStart ?? null
     store.page = { ...snapshot, today: plan?.today }
     store.todayProblem = plan?.problem ?? ''
-    tools.syncReviews(snapshot.approvals)
     // After a failure the next check is due at once.
     if (plan) store.lastDayCheck = plan.problem ? 0 : Date.now()
     store.ws = store.page.workspace as OpenWorkspace
+    receive(snapshot)
     callUpdate()
     if (store.preference) preferences(store.preference)
     if (!store.older.length) store.more = store.page.more
@@ -103,15 +110,6 @@ export async function reload(bottom = false) {
       const field = document.querySelector<HTMLInputElement>('.artifact-filter')
       field?.focus({ preventScroll: true })
       field?.setSelectionRange(pos, pos)
-    }
-    if (keep && !dialog.open) {
-      const field = [...place.querySelectorAll<HTMLElement>('.answer-card')]
-        .find((n) => n.dataset.request === keep)
-        ?.querySelector('input')
-      if (field) {
-        field.focus({ preventScroll: true })
-        if (field.type === 'text') field.setSelectionRange(pos, pos)
-      }
     }
     syncStatus.textContent = store.online ? '' : 'Reconnecting…'
   } catch (err) {

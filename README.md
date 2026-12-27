@@ -25,8 +25,8 @@ go work init . ../app-web   # go.work is ignored by Git
 | --- | --- |
 | `src/api` | Requests, the chat socket, file transfer and types generated from the server contract |
 | `src/ui` | Elements, dialogs, icons and chat layout shared by every view |
-| `src/workspace` | Chat, For You, tasks, artifacts, activity and voice. `store.ts` holds the open workspace and `sync.ts` refreshes it |
-| `src/settings` | Settings pages, connector forms, permissions and approvals |
+| `src/workspace` | Chat, For You, tasks, artifacts, activity and voice. `prompts.ts` holds everything that waits for the owner, `review.ts` opens an approval, `store.ts` holds the open workspace and `sync.ts` refreshes it |
+| `src/settings` | Settings pages, connector forms and permissions |
 | `src/setup` | First run and the hatching egg |
 | `contract` | The API schemas from a pinned backend commit |
 | `dist` | The released bundle. Only a release changes it |

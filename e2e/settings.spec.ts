@@ -1,4 +1,4 @@
-import { chatId, codeAccounts, codeSettings, codingAccount, codingProjects, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
+import { activity, chatId, codeAccounts, codeSettings, codingAccount, codingProjects, gatewaySettings, history, homeAccount, homeDevices, id, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -40,19 +40,25 @@ test('settings stand beside the chat and lead back to the list @phone', async ({
   expect(server.sent('chat.send')).toEqual([])
 })
 
-test('a review opened in settings leaves them where they are @phone', async ({ page, server, open, look }) => {
+test('settings hold permissions, and what waits is in the chat', async ({ page, open }) => {
   await open('#settings/connectors')
-  await page.locator('#settings').getByRole('button', { name: /Send email/ }).click()
-  const stage = page.locator('.stage')
-  await expect(stage.getByText('lake.hotel@example.org').first()).toBeVisible()
-  await look('settings-review')
+  const settings = page.locator('#settings')
+  await expect(settings.getByText('Weather').first()).toBeVisible()
+  await expect(settings.getByText('Send email')).toHaveCount(0)
+  await page.locator('.room').getByRole('button', { name: 'Review Send email' }).click()
+  await expect(page.locator('.stage').getByText('lake.hotel@example.org', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(stage).toBeHidden()
-  await expect(page.locator('#settings')).toBeVisible()
-  expect(server.sent('POST /v1/settings/gateway')).toEqual([])
-  await page.keyboard.press('Escape')
-  await expect(page.locator('#settings')).toBeHidden()
-  await expect(page.getByText('leaves platform 7')).toBeVisible()
+  await expect(page.locator('.stage')).toBeHidden()
+  await expect(settings).toBeVisible()
+})
+
+test('activity names what was asked before there were prompts', async ({ page, server, open }) => {
+  const items = ['connector_write', 'ask_permission', 'booking_draft', 'approval'].map((kind, i) => ({ ...activity.activity.items[0]!, id: id(91 + i), kind }))
+  server.replies.set('activity.list', { ...activity, activity: { ...activity.activity, items } })
+  await open('#settings/activity')
+  await page.getByText('Recent activity · 4').click()
+  const rows = page.locator('.activity-section', { hasText: 'Recent activity' }).locator('.workspace-row strong')
+  await expect(rows).toHaveText(['Approval · Completed', 'Permission · Completed', 'Booking draft · Completed', 'Approval · Completed'])
 })
 
 test('unsaved settings are not lost by opening something else', async ({ page, open }) => {
@@ -400,7 +406,7 @@ test('the ticket mailbox is chosen beside the tickets', async ({ page, server, o
   await expect(page.getByRole('button', { name: 'Gmail permissions' })).toHaveCount(0)
 })
 
-for (const [name, accounts, kept] of [['keeps', ticketAccounts, { gmail: 'garden.gmail' }], ['drops a disconnected', { accounts: [], reviews: [] }, {}]] as const)
+for (const [name, accounts, kept] of [['keeps', ticketAccounts, { gmail: 'garden.gmail' }], ['drops a disconnected', { accounts: [] }, {}]] as const)
   test(`the SBB form ${name} ticket mailbox without asking for it`, async ({ page, server, open }) => {
     server.replies.set('GET /v1/settings', ticketSettings)
     server.replies.set('GET /v1/settings/gateway', accounts)
@@ -419,7 +425,6 @@ for (const [service, tool, offered] of [['linear', 'ListIssues', true], ['github
     const account = gatewaySettings.accounts[0]!
     server.replies.set('GET /v1/settings/gateway', {
       accounts: [{ ...account, service, poll: false, pollStatus: undefined, tools: [{ ...account.tools[0]!, name: tool }] }],
-      reviews: [],
     })
     await open('#settings/connectors/weather/home')
     await page.getByRole('button', { name: /permissions/ }).click()
@@ -431,7 +436,7 @@ for (const [service, tool, offered] of [['linear', 'ListIssues', true], ['github
 
 test('home devices are shared only after the owner picks them', async ({ page, server, open, look }) => {
   server.replies.set('GET /v1/settings', { ...settings, groups: { homeassistant: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'Home Assistant' }, entries: [{ id: homeAccount.id, name: 'Flat' }] } } })
-  server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount], reviews: [] })
+  server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount] })
   server.replies.set('POST /v1/settings/home', homeDevices)
   await open('#settings/connectors')
   await page.getByRole('button', { name: /^Home Assistant.*Choose devices/ }).click()
@@ -450,7 +455,7 @@ test('home devices are shared only after the owner picks them', async ({ page, s
 
 test('coding projects are shared only after the owner picks them', async ({ page, server, open, look }) => {
   server.replies.set('GET /v1/settings', { ...settings, groups: { t3code: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'T3 Code', authorization: 'oauth' }, entries: [{ id: codingAccount.id, name: 'Studio Mac', url: 'https://studio.example' }] } } })
-  server.replies.set('GET /v1/settings/gateway', { accounts: [codingAccount], reviews: [] })
+  server.replies.set('GET /v1/settings/gateway', { accounts: [codingAccount] })
   server.replies.set('POST /v1/settings/coding', codingProjects)
   await open('#settings/connectors')
   await page.getByRole('button', { name: /^T3 Code.*Choose projects/ }).click()

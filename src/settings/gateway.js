@@ -40,7 +40,7 @@ export const human = name => name.replaceAll(/([a-z])([A-Z])/g, (_, a, b) => a +
 const accountName = a => providerTitle(a.service) + ' · ' + a.name
 
 export function gateway({ el, button, row, icon, modal, editor, dialog, notice, check, refresh, grant }) {
-  let accounts = [], reviews = []
+  let accounts = []
   const forItem = id => accounts.filter(a => a.id === id || a.id.startsWith(id + '.'))
   const people = book => peopleEditor(providerTitle,book)
   const devices = a => homeEditor(a, async () => { await refresh(); notice('Devices saved for ' + a.name) })
@@ -404,185 +404,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     constrain()
     if (discover && !a.fixed) submit(true)
   }
-  const safe = s => String(s).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ch => '\\u' + ch.charCodeAt(0).toString(16))
-  // Every open review. Another one can replace it before it is decided.
-  const shown = new Set()
-  // Text the owner changed but has not sent. Closing or losing a review keeps it.
-  const edits = new Map()
-  // The workspace shows a review beside the chat. Without it, a review is a dialog.
-  let place = inDialog
-  function inDialog({ title, closed }) {
-    const heading = modal(title)
-    const dismiss = button('×', () => dialog.close(), 'review-close')
-    dismiss.setAttribute('aria-label', 'Close without deciding')
-    dialog.addEventListener('close', closed, { once: true })
-    return {
-      heading, dismiss, live: () => dialog.open && heading.isConnected, close: () => dialog.close(),
-      fill(...parts) {
-        editor.replaceChildren(...parts)
-        dismiss.focus({ preventScroll: true })
-      },
-    }
-  }
-  async function openReview(id) {
-    try {
-      const info = await call('/gateway')
-      reviews = info.reviews || []
-      const item = reviews.find(entry => entry.id === id)
-      if (!item) return notice('Already handled or expired.')
-      review(item)
-    } catch (err) { notice(err.message) }
-  }
-  function review(item) {
-    const batch = item.originId ? reviews.filter(r => r.originId === item.originId) : [item]
-    const multiple = batch.length > 1
-    const card = item.card?.version === 1 ? item.card : null
-    const same = batch.every(row => row.service === item.service && row.label === item.label)
-    let timer
-    const entry = {ids:batch.map(r=>r.id),disable}
-    const surface = place({
-      key: 'review:' + item.id, label: 'Review', close: 'Close without deciding',
-      title: multiple ? 'Review ' + batch.length + ' actions' : safe(card?.title || human(item.query.tool)),
-      closed() {
-        clearTimeout(timer)
-        shown.delete(entry)
-      },
-    })
-    if (!surface) return
-    const header = el('div', 'review-heading')
-    const identity = el('div', 'review-account')
-    identity.append(surface.heading, el('span', '', same ? safe((item.provider || providerTitle(item.service)) + ' · ' + item.label) : 'Check each destination before approving.'))
-    header.append(icon(same ? item.service : 'plugins'), identity)
-    if (surface.dismiss) header.append(surface.dismiss)
-    const panel = el('div','action-review')
-    const expiry = new Date(Math.min(...batch.map(r=>Date.parse(r.expires))))
-    const note = el('small', 'review-expiry', (item.workflow ? 'Workflow step' : 'One-time approval') + ' · Expires at ' + expiry.toLocaleTimeString())
-    note.setAttribute('role','status')
-    const footer = el('div','actions review-actions')
-    const choices = batch.map(row => {
-      const info = row.card?.version === 1 ? row.card : null
-      const box = multiple ? el('div','review-choice') : panel
-      const check = el('input')
-      check.type = 'checkbox'
-      check.checked = true
-      if (multiple) {
-        const label = el('label','choice review-select')
-        label.append(check,el('strong','',safe(info?.title || human(row.query.tool))))
-        check.onchange = update
-        box.append(label)
-        if (!same) box.append(el('small','',safe([row.provider,row.label].join(' · '))))
-        panel.append(box)
-      }
-      const choice = {row, check, info}
-      if (info?.fields?.length) {
-        const fields = el('dl','review-fields')
-        for (const field of info.fields) {
-          const line = el('div')
-          const value = el('dd','',safe(field.value))
-          if (field.label === 'Message' && row.editField && field.value === safe(field.value)) {
-            const input = el('textarea')
-            input.rows = 4
-            input.value = edits.get(row.id) ?? field.value
-            input.setAttribute('aria-label','Message for ' + safe(row.label))
-            input.oninput = () => {
-              if (input.value === field.value) edits.delete(row.id)
-              else edits.set(row.id, input.value)
-              update()
-            }
-            value.replaceChildren(input)
-            Object.assign(choice,{input, original:field.value})
-          }
-          line.append(el('dt','',field.label),value)
-          fields.append(line)
-        }
-        box.append(fields)
-      }
-      if (info?.effect) box.append(el('p','review-effect',safe(info.effect)))
-      const details = el('details','review-details')
-      details.open = !info || info.kind === 'tool'
-      details.append(el('summary','',row.editField ? 'Original request' : 'Technical details'),el('pre','review-args',
-        safe(row.query.account + '\n' + row.query.tool + '\n\n' + row.query.arguments)))
-      box.append(details)
-      return choice
-    })
-    const close = button('Close',()=>surface.close(),'secondary')
-    let submitting = false, stale = false
-    function disable(text) {
-      if (!panel.isConnected || submitting) return
-      stale = true
-      note.textContent = text
-      footer.replaceChildren(close)
-    }
-    timer = setTimeout(()=>disable('This request has expired.'),Math.max(0,expiry.getTime()-Date.now()))
-    shown.add(entry)
-    async function decide(action) {
-      if (stale || submitting || !panel.isConnected || !surface.live()) return
-      if (expiry <= new Date()) return disable('This request has expired.')
-      const decisions = choices.map(({row,check,input,original})=>{
-        const approve = action === 'approve' && check.checked
-        return {id:row.id,action:approve?'approve':'deny',...(approve && input && input.value !== original ? {text:input.value} : {})}
-      })
-      const body = multiple || decisions[0].text !== undefined ? {action:'decide',id:item.id,decisions} : {action,id:item.id}
-      submitting = true
-      clearTimeout(timer)
-      panel.inert = footer.inert = true
-      note.textContent = 'Submitting your decision…'
-      let result
-      try { result = await post(body) }
-      catch {
-        submitting = false
-        footer.inert = false
-        const text = 'This may have worked. Check the app before you retry.'
-        if (panel.isConnected) disable(text)
-        else notice(text)
-        return
-      }
-      for (const {row} of choices) edits.delete(row.id)
-      if (panel.isConnected) surface.close()
-      const receipt = {completed:'Completed', denied:'Not approved', changed:'The item changed. Ask for a new review.'}
-      if (multiple && result.outcomes) {
-        const count = state => result.outcomes.filter(r=>r.state===state).length
-        notice(count('completed')+' completed · '+count('denied')+' skipped · '+(batch.length-count('completed')-count('denied'))+' to check')
-      } else notice(receipt[result.outcomes?.[0]?.state || result.state] || 'This may have worked. Check the app before you retry.')
-      await refresh().catch(()=>notice('Sent. Refresh to see the result.'))
-    }
-    const approve = button(card?.confirm || 'Approve once',()=>decide('approve'),'primary')
-    function update() {
-      const selected = choices.filter(c=>c.check.checked)
-      if (multiple) approve.textContent = 'Approve ' + selected.length + (selected.length < choices.length ? ' · Skip ' + (choices.length-selected.length) : '')
-      approve.disabled = !selected.length || selected.some(c=>c.input && (!c.input.value.trim() || safe(c.input.value)!==c.input.value))
-      approve.className = selected.some(c=>c.info?.destructive) ? 'primary review-danger' : 'primary'
-    }
-    update()
-    footer.append(button(multiple?'Skip all':card?.reject || 'Deny request',()=>decide('deny'),'secondary'),approve)
-    if (surface.fill) surface.fill(header, panel, note, footer)
-    else {
-      surface.body.replaceChildren(header, panel)
-      surface.foot.replaceChildren(note, footer)
-    }
-  }
-
-  function syncReviews(items) {
-    if (!items) return
-    const current = items.filter(item=>item.state === 'pending')
-    for (const entry of shown) if (entry.ids.some(id=>!current.some(item=>item.id===id))) entry.disable('This request is no longer pending.')
-    reviews = current
-  }
-  function reviewRow(item) {
-    const count = item.originId ? reviews.filter(r=>r.originId===item.originId).length : 1
-    const title = count > 1 ? "Review " + count + " actions" : item.title || item.card?.title || human(item.query.tool)
-    const first = item.card?.fields?.[0]
-    const detail = item.detail || (['Meeting','To','Title','Channel','File'].includes(first?.label) ? first.value : '')
-    const service = item.provider || providerTitle(item.service)
-    const name = [detail,service,item.label].filter(Boolean).join(' · ')
-    const brand = Object.keys(titles).find(id => titles[id] === item.service) || item.service
-    const result = row(brand, safe(title), safe(name),()=>openReview(item.id),'Review')
-    result.classList.add('tool-review')
-    return result
-  }
   return {
-    syncReviews, reviewRow,
-    showIn(present) { place = present },
     async load(groups) {
       if (groups) {
         for (const key of Object.keys(titles)) delete titles[key]
@@ -590,10 +412,6 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       }
       const info = await call('/gateway')
       accounts = info.accounts || []
-      reviews = info.reviews || []
-    },
-    reviews() {
-      return reviews.filter((v,i)=>!v.originId || reviews.findIndex(x=>x.originId===v.originId)===i).map(reviewRow)
     },
     accounts: () => accounts,
     title: service => providerTitle(service),

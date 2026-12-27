@@ -157,8 +157,6 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
     }
 
     if (filter !== 'Skills') {
-      const pending = tools.reviews()
-      if (pending.length) list.append(el('h2', '', 'Needs approval'), ...pending)
       const active = [], available = [], saved = []
       for (const [id, g] of [...groups(), ...Object.entries(state.groups).filter(([id]) => kind(id) === 'MCP servers')]) {
         if (kind(id) === 'Connectors' && !g.entries.length && matches(g.form.name, g.form.description, 'connector')) {

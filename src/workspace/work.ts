@@ -1,6 +1,6 @@
 // Everything the assistant does for the owner: one list, one page per item and one card in the
 // conversation. The server decides state, order and actions. Nothing here guesses them.
-import type { Message, Request, WorkAction, WorkDetail, WorkItem } from '../api/contract'
+import type { Message, Prompt, WorkAction, WorkDetail, WorkItem } from '../api/contract'
 import { dialog, editor, notice } from '../ui/dialog'
 import { el, reason } from '../ui/dom'
 import { list, pretty, uuid } from '../ui/format'
@@ -9,7 +9,7 @@ import { commitmentView } from './commitments'
 import { documentView } from './documents'
 import { stage } from './layout'
 import { act, div, empty, entry, item, prose, show } from './parts'
-import { ask, letter } from './requests'
+import { asked, decidable, deciding, find, promptView } from './prompts'
 import { scheduleView } from './schedules'
 import { type Sheet, closeStage, present } from './stage'
 import { store } from './store'
@@ -18,11 +18,14 @@ import { draft, goto, topicName } from './topics'
 
 const name = () => store.ws.identity.name
 const all = () => list(store.ws.work)
-/** An approved message and the reply it waits for are one item, named after the message. */
-const commitment = (w: WorkItem) => list(store.ws.commitments).find((c) => (c.writeId || c.id) === w.id)
-const asked = (w: WorkItem) => store.ws.requests.find((r) => r.id === w.requestId && r.state === 'pending')
+const commitment = (w: WorkItem) => list(store.ws.commitments).find((c) => c.id === w.id)
+/** What the item waits for, while it can be answered. */
+const open = (w: WorkItem) => {
+  const p = find(w.promptId)
+  return p && decidable(p) ? p : undefined
+}
 const snooze = (w: WorkItem) => {
-  const target = w.requestId ?? commitment(w)?.id
+  const target = w.promptId ?? commitment(w)?.id
   return list(store.ws.snoozes).find((s) => s.target === target && Date.parse(s.until) > Date.now())
 }
 /** What only the owner can move. The badge counts exactly these. */
@@ -135,20 +138,20 @@ interface Open {
   detail?: WorkDetail
   problem?: string
 }
-let open: Open | undefined
+let shownItem: Open | undefined
 /** What the owner typed for a task and has not sent. */
 const unsent = new Map<string, { text: string; attempt?: { signature: string; id: string } }>()
 
 /** Marks the card of the open item. */
 function outline() {
-  for (const card of document.querySelectorAll<HTMLElement>('.work-card')) card.classList.toggle('is-open', card.dataset.work === open?.id)
+  for (const card of document.querySelectorAll<HTMLElement>('.work-card')) card.classList.toggle('is-open', card.dataset.work === shownItem?.id)
 }
 export function workView(id: string) {
   const w = workItem(id)
   if (!w) return notice('This is no longer in your tasks.')
   const clear = () => {
     stage.querySelectorAll('.work-menu, .work-back').forEach((n) => n.remove())
-    open = undefined
+    shownItem = undefined
     outline()
   }
   const listed = store.pane === 'tasks'
@@ -162,18 +165,18 @@ export function workView(id: string) {
   const area = div('work-page')
   area.tabIndex = -1
   sheet.body.append(area)
-  open = { id: w.id, item: w, sheet, area, page: null, shown: '' }
-  tell(open)
+  shownItem = { id: w.id, item: w, sheet, area, page: null, shown: '' }
+  tell(shownItem)
   outline()
   syncWork()
 }
 /** Called after each refresh. The page changes only when its own item did. */
 export function syncWork() {
-  const here = open
+  const here = shownItem
   if (!here || !store.ws) return
   const latest = workItem(here.id)
   // An answered question or a finished one-time check leaves the list. Say so instead of closing the page.
-  here.item = latest ?? { ...here.item, group: 'closed', phase: 'done', line: 'Finished', nextAt: undefined, requestId: undefined, actions: {} }
+  here.item = latest ?? { ...here.item, group: 'closed', phase: 'done', line: 'Finished', nextAt: undefined, promptId: undefined, actions: {} }
   paint(here)
   outline()
   if (here.page === store.page) return
@@ -184,29 +187,29 @@ async function load(here: Open) {
   const from = here.page
   try {
     const { work: detail } = await store.api.request('work.get', { id: here.id }, '/work/' + here.id)
-    if (open !== here || here.page !== from) return
+    if (shownItem !== here || here.page !== from) return
     here.detail = detail
     here.problem = undefined
   } catch (err) {
-    if (open !== here || here.page !== from) return
+    if (shownItem !== here || here.page !== from) return
     here.problem = reason(err)
   }
   paint(here)
 }
 function paint(here: Open) {
-  const { item: w, area, detail, problem } = here, request = asked(w)
-  const shown = JSON.stringify([w, detail, problem, request, snooze(w), commitment(w), store.ws.schedules.find((s) => s.id === w.id)])
+  const { item: w, area, detail, problem } = here, prompt = open(w)
+  const shown = JSON.stringify([w, detail, problem, prompt, !!prompt && deciding(prompt.id), snooze(w), commitment(w), store.ws.schedules.find((s) => s.id === w.id)])
   if (shown === here.shown) return
   here.shown = shown
   const active = document.activeElement as HTMLInputElement | null, held = area.contains(active), at = active?.selectionStart ?? null
-  const typing = held && active?.matches('.answer-card input')
-  area.replaceChildren(act('In ' + topicName(w.topicId) + ' ›', () => goto(w.topicId), 'inline-link'), now(w, detail, request))
+  const typing = held && active?.matches('.question input')
+  area.replaceChildren(act('In ' + topicName(w.topicId) + ' ›', () => goto(w.topicId), 'inline-link'), now(w, detail, prompt))
   if (detail?.doneWhen && w.group !== 'closed') area.append(el('p', 'work-done', 'Done when: ' + detail.doneWhen))
   if (problem && !detail) area.append(el('p', 'work-done', 'Couldn’t load the progress.'), act('Try again', () => load(here), 'secondary'))
   if (detail?.log.length) area.append(el('h2', 'work-head', 'Progress'), history(detail.log))
   // Focus stays on the page when the control that had it is gone.
   if (typing) {
-    const field = area.querySelector<HTMLInputElement>('.answer-card input')
+    const field = area.querySelector<HTMLInputElement>('.question input')
     field?.focus({ preventScroll: true })
     if (field?.type === 'text') field.setSelectionRange(at, at)
   } else if (held) area.focus({ preventScroll: true })
@@ -227,12 +230,13 @@ function stop(w: WorkItem) {
   return run(w.actions!.stop!)
 }
 /** One block says where things stand, and holds what the owner can do about it. */
-function now(w: WorkItem, detail?: WorkDetail, request?: Request) {
+function now(w: WorkItem, detail?: WorkDetail, prompt?: Prompt) {
   const block = el('section', 'work-now')
-  if (request) {
-    block.classList.add('is-letter')
-    const card = request.proposal.tool === 'connector_write' ? letter(request) : ask(request), prompt = card.querySelector(':scope > strong')
-    if (prompt?.textContent === w.title) prompt.remove()
+  if (prompt) {
+    block.classList.add('is-prompt')
+    const card = promptView(prompt), title = card.querySelector('.prompt-head strong')
+    // The page already has it as its heading.
+    if (title?.textContent === w.title) title.remove()
     block.append(card)
     return block
   }
@@ -256,7 +260,6 @@ function now(w: WorkItem, detail?: WorkDetail, request?: Request) {
     const title = list(store.ws.documents).find((d) => d.id === id)?.title
     bar.append(act(title ? 'Open ' + title : 'Open document', () => documentView({ id }), 'secondary'))
   }
-  if (w.phase === 'failed' && w.kind === 'request') bar.append(act('I’ve checked', () => work('checked_write', { target: w.id }), 'secondary'))
   if (start) bar.append(act(w.phase === 'failed' ? 'Try again' : 'Start', () => run(start), 'secondary'))
   if (check) bar.append(act({ reopen_commitment: 'Keep waiting', resume_monitor: 'Resume' }[check.action as string] ?? 'Check now', () => run(check), 'secondary'))
   if (done && w.group !== 'progress') bar.append(act('Mark as done', () => run(done), 'secondary'))
@@ -291,14 +294,14 @@ function options(w: WorkItem) {
     return handler()
   }, cls))
   const promise = commitment(w), schedule = store.ws.schedules.find((s) => s.id === w.id), task = store.ws.tasks.find((t) => t.id === w.id)
-  const { done, stop: end } = w.actions ?? {}, later = snooze(w), request = asked(w)
+  const { done, stop: end } = w.actions ?? {}, later = snooze(w), prompt = open(w)
   if (promise && w.group !== 'closed') add('Change time', () => commitmentView(promise))
   if (schedule?.dueAt && !schedule.running && !schedule.recordId) add('Change time', () => changeTime(schedule.id, schedule.rev, schedule.dueAt!))
   if (schedule && (schedule.searchQueries?.length || schedule.sourceLinks?.length || schedule.visitedSites?.length)) add('Show searches', () => scheduleView(schedule))
   if (task && ['open', 'failed'].includes(task.state))
     add('Rename', () => entry('Rename task', task.title, (title) => work('update_task', { target: task.id, rev: task.rev, title, status: task.status })))
   if (later) add('Ask me now', () => work('unsnooze', { status: later.kind as 'decision', target: later.target, rev: store.ws.version }))
-  else if (request) add('Ask me in an hour', () => work('snooze', { target: request.id, status: 'decision', rev: store.ws.version, at: new Date(Date.now() + 3600000).toISOString() }))
+  else if (prompt) add('Ask me in an hour', () => work('snooze', { target: prompt.id, status: 'decision', rev: store.ws.version, at: new Date(Date.now() + 3600000).toISOString() }))
   if (done && w.group === 'progress') add('Mark as done', () => run(done))
   if (end) {
     if (choices.childElementCount) choices.append(el('hr'))
@@ -384,19 +387,19 @@ function tell(here: Open) {
 export function cards(messages: Message[]) {
   const placed = new Set<string>(), answered = new Set(messages.map((m) => m.author === 'assistant' && m.replyTo))
   return (box: Element, m: Message) => {
-    const requests = list(m.requests)
+    const prompts = asked(m)
     const here = all().filter((w) => {
       if (placed.has(w.id)) return false
-      // A question is answered where it is asked.
-      if (requests.some((r) => r.id === w.requestId && ['ask_feedback', 'coding_question'].includes(r.proposal.tool))) return void placed.add(w.id)
+      // A question is answered where it is asked, and an approval has its own row.
+      if (prompts.some((p) => p.id === w.promptId || p.id === w.id) || find(w.promptId)?.kind === 'approval') return void placed.add(w.id)
       const own = w.messageId === m.id && !(m.author === 'owner' && answered.has(m.id))
-      return own || (m.author === 'assistant' && !!m.replyTo && w.messageId === m.replyTo) || requests.some((r) => r.id === w.requestId || r.id === w.id) || commitment(w)?.notice === m.id
+      return own || (m.author === 'assistant' && !!m.replyTo && w.messageId === m.replyTo) || commitment(w)?.notice === m.id
     })
     for (const w of here) {
       placed.add(w.id)
       const card = workRow(box, w)
       card.classList.add('work-card')
-      card.classList.toggle('is-open', w.id === open?.id)
+      card.classList.toggle('is-open', w.id === shownItem?.id)
       // The whole card is one button. Review only shows what it opens.
       if (w.phase === 'decide' && !snooze(w)) card.firstElementChild!.append(el('span', 'work-review', 'Review'))
     }

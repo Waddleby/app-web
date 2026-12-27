@@ -3,7 +3,7 @@ import { el } from '../ui/dom'
 import { list } from '../ui/format'
 import { content, root, scroller, title } from './layout'
 import { div } from './parts'
-import { pending } from './requests'
+import { waiting } from './prompts'
 import { drafts, phases, store } from './store'
 import { topicName } from './topics'
 
@@ -12,9 +12,9 @@ function activeTurns(): { id: string; state?: string; callId?: string }[] {
   return [
     ...(!store.topic && store.ws.setupTurn ? [{ id: store.ws.setupTurn, state: 'running' }] : []),
     ...store.page.messages.filter((m) => m.author === 'owner'),
-    ...store.ws.requests
-      .filter((r) => r.topicId === id && !r.taskId)
-      .map((r) => ({ id: r.messageId, state: r.continuation })),
+    ...store.prompts
+      .filter((p) => p.topicId === id && !p.taskId)
+      .map((p) => ({ id: p.messageId ?? p.id, state: p.continuation })),
     ...store.ws.tasks
       .filter((t) => t.topicId === id && t.turnId)
       .map((t) => ({ id: t.turnId!, state: t.state })),
@@ -32,7 +32,7 @@ export function birdState(): Pose {
     store.ws.tasks.some((t) => t.state === 'running')
   )
     return 'working'
-  if (pending().length) return 'needs'
+  if (waiting().length) return 'needs'
   return store.ws.paused ? 'sleeping' : 'idle'
 }
 export function showActivity() {

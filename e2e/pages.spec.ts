@@ -48,13 +48,13 @@ test('the conversation loads when For You cannot', async ({ page, server, open }
 
 const row = (page: Page, title: string) => page.locator('.pane .work-row button', { hasText: title })
 /** The next refresh returns this list. */
-const list = (server: Server, work: object[], requests: object[] = workspace.requests) => server.replies.set('chat.history', { ...history, workspace: { ...workspace, requests, work } })
+const list = (server: Server, work: object[]) => server.replies.set('chat.history', { ...history, workspace: { ...workspace, work } })
 
 test('one list shows whose move it is @phone', async ({ page, open, look }) => {
   await open('#tasks')
   const pane = page.locator('.pane')
-  await expect(pane.locator('.work-yours .work-row')).toHaveCount(3)
-  await expect(page.getByRole('button', { name: 'For You, 4 waiting' })).toBeVisible() // Three rows and one connector approval.
+  await expect(pane.locator('.work-yours .work-row')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'For You, 3 waiting' })).toBeVisible() // Two rows and one approval.
   await expect(row(page, 'Studio Nord')).toHaveText(/No reply yet.*Checks Tue 09:00/)
   await expect(row(page, 'Water the plants')).toHaveText(/Every day 18:00/)
   await expect(row(page, 'Collect the travel').getByRole('img', { name: 'Ready to read' })).toBeVisible()
@@ -64,31 +64,39 @@ test('one list shows whose move it is @phone', async ({ page, open, look }) => {
   await expect(row(page, 'Compare seat reservations')).toBeVisible()
 })
 
-test('an email is approved on its own page, exactly as shown @phone', async ({ page, server, open, look }) => {
-  await open()
-  const card = page.locator('.work-card', { hasText: 'Lake Hotel' }), stage = page.locator('.stage')
-  await card.getByRole('button').click()
-  expect(server.sent('work.change')).toEqual([]) // Review only opens it.
-  for (const text of ['nora@example.org', 'desk@lakehotel.example', 'Garden room on Friday', 'Hello, is the garden room free on Friday for two people?', 'Drafted the email'])
-    await expect(stage.getByText(text, { exact: false }).first()).toBeVisible()
-  await expect(card).toHaveClass(/is-open/)
-  await look('task-email')
-  await stage.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'confirm_write', target: items.email.id, digest: 'e'.repeat(64) }])
-  // The same page and card follow the message on its way.
-  list(server, [{ ...items.email, group: 'progress', phase: 'working', line: 'Sending', requestId: undefined }], [workspace.requests[0]!])
+test('a question is answered on its own page @phone', async ({ page, server, open, look }) => {
+  await open('#tasks')
+  const stage = page.locator('.stage')
+  await row(page, 'Which rooms work?').click()
+  await expect(stage.getByRole('heading', { name: 'Which rooms work?' })).toBeVisible()
+  await expect(stage.getByText('Which rooms work?')).toHaveCount(1)
+  await stage.getByRole('button', { name: 'Loft' }).click()
+  await stage.getByLabel('Add a note (optional)').fill('With a view')
+  // The chat has the same question, and both show one draft.
+  await expect(page.locator('.room').getByLabel('Add a note (optional)')).toHaveValue('With a view')
+  await look('task-question')
+  // A refresh keeps the choice, the words and the cursor.
   await server.changed()
-  await expect(stage.getByRole('heading', { name: 'Sending' })).toBeVisible()
-  await expect(card).toContainText('Sending')
-  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+  await expect(stage.getByLabel('Add a note (optional)')).toBeFocused()
+  await expect(stage.getByRole('button', { name: 'Loft' })).toHaveAttribute('aria-pressed', 'true')
+  await stage.getByRole('button', { name: 'Send answer' }).click()
+  await expect.poll(() => server.sent('POST /v1/chat/prompts')).toMatchObject([{ decisions: [{ id: items.question.promptId, action: 'answer', selections: ['3'], text: 'With a view' }] }])
+  await expect(stage.getByRole('button', { name: 'Send answer' })).toHaveCount(0)
 })
 
-test('a field the page does not know is still shown before approval', async ({ page, server, open }) => {
-  const email = workspace.requests[1]!
-  list(server, [items.email], [{ ...email, proposal: { ...email.proposal, hold: 'Copy to archive@example.org' } }])
-  await open()
-  await page.locator('.work-card', { hasText: 'Lake Hotel' }).getByRole('button').click()
-  await expect(page.locator('.stage').getByText('Copy to archive@example.org')).toBeVisible()
+test('a question can wait, and comes back @phone', async ({ page, server, open }) => {
+  const until = '2031-05-03T10:00:00Z'
+  await open('#tasks')
+  const stage = page.locator('.stage'), menu = stage.getByLabel('Task options')
+  await row(page, 'Which rooms work?').click()
+  await menu.click()
+  await stage.getByRole('button', { name: 'Ask me in an hour' }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'snooze', status: 'decision', target: items.question.promptId }])
+  server.replies.set('chat.history', { ...history, workspace: { ...workspace, snoozes: [{ kind: 'decision', target: items.question.promptId, until }] } })
+  await server.changed()
+  await expect(page.getByRole('button', { name: 'For You, 2 waiting' })).toBeAttached()
+  await page.evaluate(() => { location.hash = 'today' })
+  await expect(page.locator('.pane .workspace-row', { hasText: 'Which rooms work?' }).getByRole('button', { name: 'Restore' })).toBeVisible()
 })
 
 test('stopping is undone with one click, and asks only when it cannot be', async ({ page, server, open, look }) => {

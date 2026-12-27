@@ -14,13 +14,62 @@ export class Server {
 
   #answer(name: string, body: Json): unknown {
     this.calls.push({ via: name, body })
+    const reply = this.#reply(name, body) as Json | undefined
+    return ['chat.history', 'GET /v1/chat'].includes(name) ? this.#listed(reply!) : reply
+  }
+
+  /** Decided prompts by their ID, and what each command got back. */
+  settled = new Map<string, { state: string; result?: string }>()
+  /** The outcome of an approval, unless a test needs another one. */
+  outcomes = new Map<string, { state: string; result?: string }>()
+  #commands = new Map<string, { sent: string; reply: Json }>()
+  #prompts: Json[] = []
+  #listed(page: Json) {
+    if (!page?.prompts) return page
+    this.#prompts = page.prompts.items.map((p: Json) => {
+      const after = this.settled.get(p.id)
+      return after && p.state === 'pending' ? { ...p, expiresAt: undefined, ...after } : p
+    })
+    return { ...page, prompts: { ...page.prompts, items: this.#prompts } }
+  }
+  #open(id: string) {
+    const prompt = this.#prompts.find((p) => p.id === id)
+    if (!prompt || Date.parse(prompt.expiresAt) <= Date.parse(data.now)) return Error('410 prompt_gone')
+    return { ...data.plan, today: undefined, prompt: prompt.state === 'pending' ? { ...prompt, details: data.details[id] } : prompt }
+  }
+  #decide({ commandId, decisions }: Json) {
+    const sent = JSON.stringify(decisions), before = this.#commands.get(commandId)
+    if (before) return before.sent === sent ? before.reply : Error('409 command_conflict')
+    const all = decisions.map((d: Json) => ({ ...d, prompt: this.#prompts.find((p) => p.id === d.id) }))
+    if (all.some((d: Json) => !d.prompt)) return Error('410 prompt_gone')
+    if (all.some((d: Json) => d.prompt.state !== 'pending' || this.settled.has(d.id))) return Error('409 prompt_changed')
+    const offered: Json = { question: ['answer', 'decline'], approval: ['approve', 'decline'], elsewhere: ['dismiss'] }
+    if (all.some((d: Json) => !offered[d.prompt.kind]?.includes(d.action)) || (all.length > 1 && all.some((d: Json) => !d.prompt.groupId || d.prompt.groupId !== all[0].prompt.groupId))) return Error('422 invalid_prompt')
+    const outcomes = all.map((d: Json) => {
+      const options = d.prompt.question?.options ?? [], labels = (d.selections ?? []).map((v: string) => options.find((o: Json) => o.id === v).label).join(', ')
+      const after = d.action === 'answer' ? { state: 'done', result: [labels, d.text].filter(Boolean).join('\n') }
+        : d.action === 'approve' ? this.outcomes.get(d.id) ?? { state: 'done', result: 'Sent at 11:00' } : { state: 'declined', result: d.prompt.kind === 'approval' ? 'Not sent' : 'Declined' }
+      this.settled.set(d.id, after)
+      return { id: d.id, ...after }
+    })
+    this.#commands.set(commandId, { sent, reply: { outcomes } })
+    return { outcomes }
+  }
+  /** The next decision arrives, but its reply is lost on the way back. */
+  loseReply = false
+
+  #reply(name: string, body: Json): unknown {
     const reply = this.replies.get(name)
     if (this.replies.has(name)) return typeof reply === 'function' ? reply(body) : reply
+    const one = /^GET \/v1\/chat\/prompts\/([0-9a-f-]{36})$/.exec(name)
+    if (one) return this.#open(one[1]!)
     const side = /^(\w+) \/v1\/chat\/side\/([0-9a-f-]{36})(\/keep)?$/.exec(name)
     if (side) return this.#side(side[1]!, side[2]!, !!side[3], body)
     switch (name) {
       case 'chat.history': return body.scope === data.railTopic ? data.topicHistory : data.history
       case 'plan.today': case 'GET /v1/chat/today': return data.plan
+      case 'prompt.get': return this.#open(body.id)
+      case 'POST /v1/chat/prompts': return this.#decide(body)
       case 'document.get': return data.documentPage
       case 'work.get': return data.workPage(Object.values(data.items).find((w) => w.id === body.id)!)
       case 'file.get': {
@@ -74,7 +123,14 @@ export class Server {
       const request = route.request(), url = new URL(request.url())
       const reply = this.#answer(`${request.method()} ${url.pathname}`, request.postDataJSON() ?? {})
       if (reply === null) return
-      if (reply instanceof Error) return route.fulfill({ status: Number(reply.message) || 500, json: { error: 'fixture' } })
+      if (this.loseReply && url.pathname === '/v1/chat/prompts') {
+        this.loseReply = false
+        return route.abort('connectionreset')
+      }
+      if (reply instanceof Error) {
+        const [status, code] = reply.message.split(' ')
+        return route.fulfill({ status: Number(status) || 500, json: { error: code ?? 'fixture' } })
+      }
       return reply === undefined ? route.fulfill({ status: 204 }) : route.fulfill({ json: reply })
     })
     await page.route('**/avatar/*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
@@ -88,7 +144,7 @@ export class Server {
         const { id, method, params } = JSON.parse(String(raw))
         const reply = this.#answer(method, params)
         if (reply === null) return
-        socket.send(JSON.stringify(reply instanceof Error ? { id, error: reply.message } : { id, result: reply }))
+        socket.send(JSON.stringify(reply instanceof Error ? { id, error: reply.message.split(' ').at(-1) } : { id, result: reply }))
       })
     })
   }
