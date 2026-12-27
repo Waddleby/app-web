@@ -514,6 +514,121 @@ test('a file is uploaded in parts before the message', async ({ page, server, op
   expect(server.sent('file.put').map((p) => [p.part, p.preview])).toEqual([[0, false], [1, false]])
 })
 
+// Real pixels, because the browser decodes each image to make its preview.
+// Tells whether the composer handled the paste. Otherwise the browser pastes the text.
+async function paste(page: Page, names: string[], from = 0, text = '', html = '') {
+  return page.getByLabel('Message Pip').evaluate(async (input, { names, from, text, html }) => {
+    const clipboard = new DataTransfer()
+    for (const [i, name] of names.entries()) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: i % 2 ? 420 : 220 })
+      const g = canvas.getContext('2d')!
+      g.fillStyle = ['#3f7d6b', '#c98a4b', '#5b7fb5', '#a35d6a', '#7d6bb0', '#8a9a45', '#444'][from + i]!
+      g.fillRect(0, 0, canvas.width, canvas.height)
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done))
+      clipboard.items.add(new File([blob!], name, { type: 'image/png' }))
+    }
+    if (text) clipboard.setData('text/plain', text)
+    if (html) clipboard.setData('text/html', html)
+    return !input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
+  }, { names, from, text, html })
+}
+const manyImages = { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'multipleImages'] } }
+
+test('several pasted images go out as one message @phone', async ({ page, server, open, look }) => {
+  server.replies.set('file.put', {})
+  server.replies.set('chat.history', manyImages)
+  await open()
+  await paste(page, ['image.png', 'image.png', 'image.png'])
+  await paste(page, ['plan.png'], 3)
+  const tray = page.locator('.attached-image')
+  await expect(tray).toHaveCount(4)
+  await look('images-chosen')
+  await page.getByRole('button', { name: 'Remove image 2, image.png' }).click()
+  await expect(tray).toHaveCount(3)
+  // A failed send keeps the images, and the retry repeats every ID.
+  server.replies.set('chat.send', Error('work_busy'))
+  await page.getByLabel('Message Pip').press('Enter')
+  await expect(page.locator('#notice')).toHaveText('Still busy. Try again in a moment.')
+  await expect(tray).toHaveCount(3)
+  server.replies.delete('chat.send')
+  await page.getByLabel('Message Pip').press('Enter')
+  await expect(tray).toHaveCount(0)
+  const [first, second] = server.sent('chat.send')
+  expect(second).toEqual(first)
+  expect(first).toMatchObject({ body: 'What’s in these images?', file: { kind: 'image', name: 'image.png' }, moreImages: [{ kind: 'image', name: 'image.png' }, { kind: 'image', name: 'plan.png' }] })
+  const ids = [first!.commandId, ...first!.moreImages.map((f: { id: string }) => f.id)]
+  expect(new Set(ids).size).toBe(3)
+  expect([...new Set(server.sent('file.put').map((p) => p.id))]).toEqual(ids)
+})
+
+test('text and images from one paste both arrive', async ({ page, server, open }) => {
+  server.replies.set('chat.history', manyImages)
+  await open()
+  const tray = page.locator('.attached-image'), input = page.getByLabel('Message Pip')
+  // A spreadsheet or document adds a picture of its own text.
+  expect(await paste(page, ['image.png'], 0, 'Double\t410', '<table><tr><td>Double</td><td>410</td></tr></table>')).toBe(false)
+  await expect(tray).toHaveCount(0)
+  // Copy Image brings an address, a copied file its name.
+  expect(await paste(page, ['image.png'], 0, 'https://example.com/a.png', '<meta charset="utf-8"><img src="https://example.com/a.png">')).toBe(true)
+  expect(await paste(page, ['image.png'], 1, 'https://example.com/a.png')).toBe(true)
+  expect(await paste(page, ['1.png', '2.png'], 2, '1.png\n2.png')).toBe(true)
+  await expect(tray).toHaveCount(4)
+  await expect(input).toHaveValue('')
+  // A copied message has both, and the text goes to the cursor.
+  await input.fill('Is  free?')
+  await input.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(3, 3))
+  expect(await paste(page, ['image.png'], 4, 'this room', '<p>this room</p><img src="https://example.com/a.png">')).toBe(true)
+  await expect(tray).toHaveCount(5)
+  await expect(input).toHaveValue('Is this room free?')
+  await expect(input).toBeFocused()
+  expect(await input.evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(12)
+})
+
+test('images have a limit and never travel with a document', async ({ page, server, open }) => {
+  server.replies.set('chat.history', manyImages)
+  await open()
+  await paste(page, ['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.png'])
+  await expect(page.locator('#notice')).toHaveText('You can send up to 6 images at once.')
+  await expect(page.locator('.attached-image')).toHaveCount(6)
+  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('a') })
+  await expect(page.locator('#notice')).toHaveText('Only images can be sent together.')
+  await expect(page.locator('.attached-image')).toHaveCount(6)
+})
+
+test('an older server gets one file per message', async ({ page, open }) => {
+  await open()
+  await paste(page, ['1.png', '2.png'])
+  await expect(page.locator('#notice')).toHaveText('This server accepts one file per message.')
+  await expect(page.locator('.attached-image')).toHaveCount(0)
+  await paste(page, ['1.png'])
+  await paste(page, ['2.png'])
+  await expect(page.locator('.attached-image img')).toHaveAttribute('alt', '2.png')
+  await expect(page.locator('.attached-image')).toHaveCount(1)
+})
+
+test('a message shows all of its images @phone', async ({ page, server, open, look }) => {
+  const jpeg = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 60, height: 40 })
+    const g = canvas.getContext('2d')!
+    g.fillStyle = '#5b7fb5'
+    g.fillRect(0, 0, 60, 40)
+    return canvas.toDataURL('image/jpeg').split(',')[1]!
+  }), 'base64')
+  const picture = (n: number) => ({ id: id(n), topicId: chatId, name: `Room ${n - 89}.jpg`, kind: 'image', size: 90000, digest: 'a'.repeat(64), rev: 1, thumbnailSize: jpeg.length })
+  server.replies.set('file.get', (q: Record<string, unknown>) => ({ part: { ...q, data: jpeg.toString('base64') } }))
+  server.replies.set('chat.history', { ...manyImages, messages: [...history.messages, {
+    id: id(90), seq: 44, rev: 1, author: 'owner', state: 'completed', createdAt: '2031-05-03T08:40:00Z', body: 'Which of these is quieter?',
+    file: picture(90), moreImages: [picture(91), picture(92), picture(93)],
+  }] })
+  await open()
+  const images = page.locator('.picture-set img')
+  await expect(images).toHaveCount(4)
+  await expect.poll(() => images.evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth === 60))).toBe(true)
+  await look('images-sent')
+  await page.getByRole('button', { name: 'Open image 2 of 4, Room 2.jpg' }).click()
+  await expect(page.getByRole('img', { name: 'Room 2.jpg' }).last()).toHaveClass('large-picture')
+})
+
 test('a PDF is read in the browser', async ({ page, server, open }) => {
   server.replies.set('file.put', {})
   await open()

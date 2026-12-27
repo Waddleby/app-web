@@ -10,7 +10,7 @@ import { browserCard, picturesCard, resultsCard } from './found'
 import { codeCard } from './code'
 import { composer } from './composer'
 import { documentView } from './documents'
-import { fileRow } from './files'
+import { fileRow, pictures } from './files'
 import { content, scroller } from './layout'
 import { notes } from './memory'
 import { act, div, item, show, words } from './parts'
@@ -98,7 +98,8 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
     }
   } else if (!m.requests?.some((r) => r.presentation?.prompt === m.body)) words(bubble, m.body)
   if (bubble.childNodes.length) box.append(bubble)
-  if (m.file) fileRow(box, m.file)
+  if (m.file && m.moreImages?.length) pictures(box, [m.file, ...m.moreImages])
+  else if (m.file) fileRow(box, m.file)
   for (const d of list(m.documents)) item(box, d.title, 'Open document', () => documentView(d))
   const placed = place(box, m)
   for (const r of list(m.requests)) if (!placed.some((w) => w.id === r.id || w.requestId === r.id)) box.append(ask(r))
@@ -292,7 +293,7 @@ export function timeline() {
   if (pending?.sending && !seen.has(pending.attempt.id)) {
     const sent = div('message mine')
     sent.append(
-      div('bubble', pending.text || pending.file?.name),
+      div('bubble', pending.text || pending.files.map((f) => f.file.name).join(', ')),
       el('span', 'delivery-status', 'Sending…'),
     )
     content.append(sent)

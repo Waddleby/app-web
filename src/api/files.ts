@@ -79,11 +79,12 @@ async function pdfPreview(bytes: Bytes, lines = false): Promise<string | Preview
     await task.destroy()
   }
 }
+export const isImage = (name: string) => /\.(jpe?g|png|gif|webp|heic|heif|tiff?)$/i.test(name)
 export async function upload(
   api: Socket, file: File, meta: Pick<PartUpload, 'id' | 'chatId' | 'topicId'>, progress: (percent: number) => void,
 ): Promise<Attachment> {
   if (!file.size || file.size > 8 * 1024 * 1024) throw Error('Choose a file between 1 byte and 8 MB.')
-  const kind = /\.(jpe?g|png|gif|webp|heic|heif|tiff?)$/i.test(file.name)
+  const kind = isImage(file.name)
     ? 'image'
     : /\.docx$/i.test(file.name)
       ? 'docx'
