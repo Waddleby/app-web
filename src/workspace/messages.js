@@ -63,6 +63,32 @@ function callResults(box, messages, place) {
     box.append(row)
   }
 }
+/** What Pip shows with an answer, in the chat and during a call. */
+export function panelCard(panel) {
+  if (panel.weather) return weatherCard(panel.weather)
+  if (panel.route) return routeCard(panel.route)
+  if (panel.thread) return threadCard(panel.thread)
+  if (panel.journeys) return journeysCard(panel.journeys)
+  if (panel.results) return resultsCard(panel.title, panel.results)
+  if (panel.pictures) return picturesCard(panel.title, panel.pictures)
+  if (panel.browser) return browserCard(panel.title, panel.browser)
+  if (panel.kind === 'map') return placesCard(panel.title, panel.rows)
+  const table = div('inline-panel')
+  table.append(el('strong', '', panel.title))
+  for (const v of panel.rows)
+    item(
+      table,
+      v.label,
+      [
+        v.detail,
+        v.value == null ? '' : v.value + ' ' + (panel.unit || ''),
+        v.latitude != null ? [v.latitude, v.longitude].join(', ') : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
+  return table
+}
 export function message(m, receipt, place = () => [], spokenHere = []) {
   const mine = m.author === 'owner'
   const { box, bubble } = chatBubble(el, mine)
@@ -110,31 +136,7 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   for (const r of list(m.requests)) if (!placed.some((w) => w.id === r.id || w.requestId === r.id)) box.append(ask(r))
   const code = m.loginCode && codeCard(m.loginCode)
   if (code) box.append(code)
-  if (m.panel?.weather) box.append(weatherCard(m.panel.weather))
-  else if (m.panel?.route) box.append(routeCard(m.panel.route))
-  else if (m.panel?.thread) box.append(threadCard(m.panel.thread))
-  else if (m.panel?.journeys) box.append(journeysCard(m.panel.journeys))
-  else if (m.panel?.results) box.append(resultsCard(m.panel.title, m.panel.results))
-  else if (m.panel?.pictures) box.append(picturesCard(m.panel.title, m.panel.pictures))
-  else if (m.panel?.browser) box.append(browserCard(m.panel.title, m.panel.browser))
-  else if (m.panel?.kind === 'map') box.append(placesCard(m.panel.title, m.panel.rows))
-  else if (m.panel) {
-    const table = div('inline-panel')
-    table.append(el('strong', '', m.panel.title))
-    for (const v of m.panel.rows)
-      item(
-        table,
-        v.label,
-        [
-          v.detail,
-          v.value == null ? '' : v.value + ' ' + (m.panel.unit || ''),
-          v.latitude != null ? [v.latitude, v.longitude].join(', ') : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      )
-    box.append(table)
-  }
+  if (m.panel) box.append(panelCard(m.panel))
   for (const { label, note, open, kind } of outcomes(m, placed)) box.append(act((kind ? label + ' · ' + note : label) + ' ›', open, 'inline-link'))
   if (m.memoriesSaved || m.memoriesSuggested)
     box.append(

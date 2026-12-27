@@ -1054,6 +1054,67 @@ button.task-check {
   border-radius: 20px;
   background: #0003;
 }
+/* What Pip shows with an answer. It keeps the dark colors of the call around it. */
+.call-card {
+  --panel: color-mix(in oklab, var(--deep), #fff 14%);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+  color-scheme: dark;
+  --blue: #9bd4ff;
+  --pine: #fff;
+  --pale: #ffffff29;
+}
+.call-card[hidden] {
+  display: none;
+}
+.call-shown {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#workspace .call-shown > * {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+/* The other pictures below stay in view. */
+#workspace .call-bar .card.pictures .lead img {
+  max-height: 240px;
+}
+.call-pager {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#workspace .call-pager > button {
+  min-width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: none;
+  color: var(--ink);
+}
+#workspace .call-pager > button:hover {
+  background: #ffffff24;
+}
+.call-pager .is-later svg {
+  rotate: 180deg;
+}
+#workspace .call-pager > .call-hide {
+  margin-left: auto;
+  padding-inline: 14px;
+}
+.call-bar > .call-card {
+  max-height: clamp(200px, 100dvh - 300px, 460px);
+  margin-top: 5px;
+}
+.call-slot > :is(.call-card, .call-answer) {
+  width: 100%;
+  min-height: 0;
+}
 .call-recap {
   color: var(--muted);
   font-size: 18px;
@@ -2215,7 +2276,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   min-height: 0;
   padding-bottom: 18px;
 }
-.call-slot:not(:has(.call-question:not([hidden]))) {
+.call-slot:not(:has(> :not([hidden]))) {
   display: none;
 }
 .call-slot > .call-question {
@@ -2293,35 +2354,35 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 .call-key.call-end .call-disc {
   background: #d8232f;
 }
-.call-screen.is-asking {
+.call-screen:is(.is-asking, .is-showing) {
   grid-template: 'face who' auto 'said said' minmax(0, 1fr) 'review review' auto 'ask ask' minmax(0, max-content) 'keys keys' auto / auto minmax(0, 1fr);
   column-gap: 12px;
 }
-.call-screen.is-asking .call-who {
+.call-screen:is(.is-asking, .is-showing) .call-who {
   justify-items: start;
   align-content: center;
   width: 100%;
   padding: 0;
 }
-.call-screen.is-asking .call-who strong {
+.call-screen:is(.is-asking, .is-showing) .call-who strong {
   font-size: 26px;
 }
-.call-screen.is-asking .call-who :is(time, small) {
+.call-screen:is(.is-asking, .is-showing) .call-who :is(time, small) {
   font-size: 15px;
 }
-#workspace .call-screen.is-asking canvas.portrait {
+#workspace .call-screen:is(.is-asking, .is-showing) canvas.portrait {
   width: 78px;
   margin-left: 48px;
 }
-.call-screen.is-asking .call-said {
+.call-screen:is(.is-asking, .is-showing) .call-said {
   align-self: end;
   height: auto;
   max-height: 100%;
 }
-.call-screen.is-asking {
+.call-screen:is(.is-asking, .is-showing) {
   background: radial-gradient(90% 30% at 50% 6%, color-mix(in oklab, var(--deep), #fff 24%), transparent), linear-gradient(color-mix(in oklab, var(--deep), #fff 12%), color-mix(in oklab, var(--deep), #000 45%));
 }
-.call-screen.is-asking .call-slot {
+.call-screen:is(.is-asking, .is-showing) .call-slot {
   padding-top: 12px;
 }
 .call-screen.is-typing :is(.call-said, .call-review) {
@@ -2351,7 +2412,7 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   }
 }
 @media (max-height: 640px) {
-  .call-screen.is-asking .call-said {
+  .call-screen:is(.is-asking, .is-showing) .call-said {
     display: none;
   }
   .call-said {
@@ -2372,17 +2433,17 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
 /* A phone on its side: Pip on the left, what to read and touch on the right. */
 @media (orientation: landscape) and (max-height: 480px) {
   .call-screen,
-  .call-screen.is-asking {
+  .call-screen:is(.is-asking, .is-showing) {
     grid-template: 'who said' auto 'face review' auto 'face ask' minmax(0, 1fr) 'face keys' auto / minmax(0, 2fr) minmax(0, 3fr);
     column-gap: 20px;
   }
-  .call-screen.is-asking {
+  .call-screen:is(.is-asking, .is-showing) {
     grid-template: 'who ask' auto 'face ask' minmax(0, 1fr) 'face review' auto 'face keys' auto / minmax(0, 2fr) minmax(0, 3fr);
   }
-  .call-screen.is-asking .call-who {
+  .call-screen:is(.is-asking, .is-showing) .call-who {
     justify-items: center;
   }
-  #workspace .call-screen.is-asking canvas.portrait {
+  #workspace .call-screen:is(.is-asking, .is-showing) canvas.portrait {
     width: auto;
     margin: 0;
   }
@@ -2393,13 +2454,13 @@ dialog:has(.app-studio) { width:min(96vw,1240px); max-width:96vw }
   .call-screen {
     padding-block: 12px;
   }
-  .call-screen.is-asking .call-slot {
+  .call-screen:is(.is-asking, .is-showing) .call-slot {
     padding: 0 0 10px;
   }
-  .call-screen.is-asking .call-disc + span {
+  .call-screen:is(.is-asking, .is-showing) .call-disc + span {
     font-size: 0;
   }
-  .call-screen.is-asking .call-disc {
+  .call-screen:is(.is-asking, .is-showing) .call-disc {
     width: 44px;
     height: 44px;
   }

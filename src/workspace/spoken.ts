@@ -1,7 +1,7 @@
 import type { Message, Request } from '../api/contract'
 import { list } from '../ui/format'
 import { pending } from './requests'
-import { store, unsavedCalls, voiceRetries } from './store'
+import { type ShownCard, store, unsavedCalls, voiceRetries } from './store'
 
 /** What Pip asked since the running call started. The call shows it, so it can be answered there. */
 export const callQuestions = () => {
@@ -21,6 +21,17 @@ export function callReview(): { label: string; message?: string; failed?: boolea
   if ([...voiceRetries.values()].some((r) => r.callId === id)) return { label: 'Check your request in the chat', failed: true }
   const failed = asks.findLast((m) => m.state === 'failed')
   if (failed) return { label: 'See the failed request in the chat', message: failed.id, failed: true }
+}
+/** What Pip showed in the call, oldest first. A new answer about the same thing takes the place of the old one. */
+export function callCards(id: string, rows: Message[]) {
+  const asks = new Set(rows.filter((m) => m.callId === id).map((m) => m.id)), cards = new Map<string, ShownCard>()
+  for (const m of rows) {
+    if (m.author !== 'assistant' || !m.panel || !asks.has(m.replyTo ?? '')) continue
+    const { kind, title } = m.panel
+    cards.delete(kind + title)
+    cards.set(kind + title, { id: m.id, panel: m.panel })
+  }
+  return [...cards.values()]
 }
 /** The text Pip shows for a question. */
 export const promptOf = (r: Request) => r.presentation?.prompt || r.proposal.detail || ''

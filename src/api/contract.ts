@@ -4141,13 +4141,13 @@ export interface ChatFile {
   topicId: string
 }
 /**
- * Pictures from the web. The server keeps a copy, so a client never contacts the website to show one.
+ * Pictures from the web or images the owner sent earlier. The server keeps the files, so a client never contacts a website to show one. Only a picture from the web has a link.
  */
 export interface WebPictures {
   items: {
     file: ChatFile
     caption?: string
-    link: string
+    link?: string
   }[]
 }
 /**

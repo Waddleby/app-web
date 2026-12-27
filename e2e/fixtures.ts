@@ -452,6 +452,12 @@ export const picturesReply = reply({
     { file: bookingPage, caption: 'The product page', link: 'https://bildhaus.example/tv/lumen-a5' },
   ] },
 }, 'Here it is.')
+/** Images the owner sent before have no page of their own. */
+export const savedPanel = {
+  kind: 'pictures', title: 'Images from Rail trip', rows: [{ label: 'Image 1', detail: '3 May 2031, 10:00' }, { label: 'Image 2', detail: '2 May 2031, 18:30' }],
+  pictures: { items: [{ file: television, caption: 'Sent 3 May 2031, 10:00' }, { file: bookingPage, caption: 'Sent 2 May 2031, 18:30' }] },
+}
+checked.push(['HistoryPage', reply(savedPanel, 'On your screen.')])
 export const browserWork = (state: string, step: string) => ({
   kind: 'browser', title: 'Reserve a table at Trattoria Lago', rows: [{ label: step }],
   browser: { id: id(110), state, step, link: 'https://lago.example/reserve', picture: bookingPage, updated: checkedAt },
