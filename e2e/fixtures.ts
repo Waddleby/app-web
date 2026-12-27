@@ -302,6 +302,11 @@ export const homeDevices = {
     { id: 'vacuum.rosie', name: 'Rosie', actions: true },
   ],
 }
+export const codingAccount = { ...gatewaySettings.accounts[0]!, id: 't3code_0123456789abcdef', name: 'Studio Mac', service: 't3code', poll: false, pollStatus: undefined, fixed: true, projects: 0, expires: '2031-06-02T09:00:00Z', tools: [tool('list_threads', 'allow'), tool('read_thread', 'allow')] }
+export const codingProjects = {
+  rev: 'c1', projects: ['mcp:p1'], expires: '2031-06-02T09:00:00Z',
+  choices: [{ id: 'mcp:p2', title: 'club-site' }, { id: 'mcp:p1', title: 'north-app' }, { id: 'mcp:p3', title: 'dotfiles' }],
+}
 const trip = {
   origin: 'Bern', destination: 'Zürich HB', train: 'IC 61', platform: '7', departure: '2031-05-03T10:02:00Z',
   arrival: '2031-05-03T10:58:00Z', transfers: 0, delayMinutes: 0,
@@ -329,7 +334,7 @@ export const codeReply = { ...history, messages: [{ ...history.messages[1]!, bod
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', linkedSettings], ['SettingsPanel', codeSettings], ['GatewaySettings', codeAccounts], ['SettingsPanel', loginSettings], ['HistoryPage', linkedHistory], ['GatewaySettings', linkedAccounts], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount], reviews: [] }], ['GatewaySettings', { accounts: [homeAccount], reviews: [] }],
   ...Object.values(items).map((item): [string, unknown] => ['WorkDetailPage', workPage(item)]),
   ['HistoryPage', codeReply], ['TravelPage', travelProfiles], ['TravelPage', travelResult], ['SkillLibrary', skills], ['DeviceList', devices], ['PasskeyList', passkeys],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
@@ -356,3 +361,28 @@ export const routeReply = reply({
     path: [[47.05, 8.3], [47.0512, 8.3021], [47.0509, 8.3055], [47.0535, 8.3094], [47.0541, 8.3142], [47.056, 8.318]],
   },
 }, 'About 20 minutes along the lake.')
+
+const thread = {
+  account: codingAccount.id, environment: 'studio', id: 'mcp:1', title: 'Speed up booking search', project: 'north-app', state: 'question', model: 'Claude Opus 5.6',
+  said: 'Added a covering index. The two test runs need a build.', since: '2031-05-03T08:40:00Z', pullRequest: { number: 214, state: 'open', url: 'https://github.com/north/north-app/pull/214' },
+}
+const codingRequest = {
+  id: id(777), topicId: chatId, messageId: history.messages[1]!.id, state: 'pending', targetRev: 0,
+  proposal: { tool: 'coding_question', integration: codingAccount.id, title: thread.title, detail: 'Answer “Speed up booking search” in T3 Code' },
+  presentation: { kind: 'coding_question', version: 1, thread, questions: [{ prompt: 'Which build should the two test runs use?', options: [
+    { label: 'Atlas', detail: 'The current release branch. Both runs can start now.' }, { label: 'Birch', detail: 'Has the new index, but needs a fresh build first.' }] }] },
+}
+/** The card is older than the workspace, which knows the thread's newest state. */
+export const threadReply = {
+  ...reply({ kind: 'thread', title: thread.title, rows: [{ label: 'T3 Code', detail: 'Working' }], thread: { ...thread, state: 'working', said: undefined } }, 'The index is in and there’s a draft PR.'),
+  workspace: { ...history.workspace, codingThreads: [thread] },
+}
+export const codingItem = {
+  id: codingRequest.id, kind: 'request', topicId: chatId, title: thread.title, group: 'needs', phase: 'decide', line: 'Has a question for you in T3 Code',
+  requestId: codingRequest.id, messageId: codingRequest.messageId,
+}
+export const questionReply = {
+  ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: '“Speed up booking search” in north-app has a question for you.', documents: undefined, requests: [codingRequest] }],
+  workspace: { ...history.workspace, requests: [codingRequest], codingThreads: [thread], work: [codingItem] },
+}
+checked.push(['WorkDetailPage', workPage(codingItem)], ['HistoryPage', threadReply], ['HistoryPage', questionReply])

@@ -388,7 +388,7 @@ export function cards(messages: Message[]) {
     const here = all().filter((w) => {
       if (placed.has(w.id)) return false
       // A question is answered where it is asked.
-      if (requests.some((r) => r.id === w.requestId && r.proposal.tool === 'ask_feedback')) return void placed.add(w.id)
+      if (requests.some((r) => r.id === w.requestId && ['ask_feedback', 'coding_question'].includes(r.proposal.tool))) return void placed.add(w.id)
       const own = w.messageId === m.id && !(m.author === 'owner' && answered.has(m.id))
       return own || (m.author === 'assistant' && !!m.replyTo && w.messageId === m.replyTo) || requests.some((r) => r.id === w.requestId || r.id === w.id) || commitment(w)?.notice === m.id
     })

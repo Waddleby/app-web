@@ -1,4 +1,4 @@
-import { chatId, codeAccounts, codeSettings, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
+import { chatId, codeAccounts, codeSettings, codingAccount, codingProjects, gatewaySettings, history, homeAccount, homeDevices, linkedAccounts, linkedHistory, linkedSettings, loginSettings, passkeys, settings, ticketAccounts, ticketSettings, workspace } from './fixtures'
 import { expect, test } from './server'
 
 for (const [key, text] of [
@@ -446,4 +446,20 @@ test('home devices are shared only after the owner picks them', async ({ page, s
   expect(server.sent('POST /v1/settings/home')[1]).toEqual({
     action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' },
   })
+})
+
+test('coding projects are shared only after the owner picks them', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', { ...settings, groups: { t3code: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'T3 Code', authorization: 'oauth' }, entries: [{ id: codingAccount.id, name: 'Studio Mac', url: 'https://studio.example' }] } } })
+  server.replies.set('GET /v1/settings/gateway', { accounts: [codingAccount], reviews: [] })
+  server.replies.set('POST /v1/settings/coding', codingProjects)
+  await open('#settings/connectors')
+  await page.getByRole('button', { name: /^T3 Code.*Choose projects/ }).click()
+  await expect(page.getByText('1 shared')).toBeVisible()
+  await expect(page.getByText(/Signed in until 2 June/)).toBeVisible()
+  await look('coding-projects')
+  await page.getByLabel('north-app').uncheck()
+  await page.getByLabel('club-site').check()
+  await page.getByRole('button', { name: 'Save projects' }).click()
+  await expect(page.locator('#notice')).toHaveText('Projects saved for Studio Mac')
+  expect(server.sent('POST /v1/settings/coding')[1]).toEqual({ action: 'save', id: codingAccount.id, rev: 'c1', projects: ['mcp:p2'] })
 })

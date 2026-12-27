@@ -10,6 +10,7 @@ import { act, div, symbol } from './parts'
 import { askAside, sideQuestion } from './side'
 import { drafts, store } from './store'
 import { draw, reload, work } from './sync'
+import { waiting } from './threads'
 import { draft } from './topics'
 
 export function composer() {
@@ -97,7 +98,7 @@ export function composer() {
     symbol('aside', 'Ask on the side', () => askAside()),
     box,
   )
-  foot.append(tray, form)
+  foot.append(waiting, tray, form)
   form.onsubmit = async (e) => {
     e.preventDefault()
     if (send.disabled || d.sending) return

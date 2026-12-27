@@ -32,6 +32,8 @@ if (result) {
         ? 'Close this tab and refresh your settings.'
         : result === 'cancelled'
           ? 'You cancelled sign-in. No settings changed.'
+          : result === 'access'
+            ? 'That sign-in could do more than read, so it was ended. Go back to settings, try again and choose Read only.'
           : 'Go back to settings, check the OAuth client and try again.',
     ),
   )
