@@ -168,7 +168,7 @@ export const loginSettings = {
           { key: 'acknowledge', type: 'toggle', required: true, label: 'I understand the risk to my Discord account' },
           { key: 'name', type: 'text', required: true, label: 'Account label', placeholder: 'Work or personal' },
           { key: 'events', type: 'toggle', defaultOn: true, label: 'Follow Discord notifications', hint: 'Pip gets direct and server messages that match your Discord notification settings and skips muted conversations.' },
-          { key: 'propose', type: 'toggle', defaultOn: true, label: 'Let Pip propose messages', hint: 'Pip can suggest a message in any channel or DM. It sends one only after you approve it.' },
+          { key: 'propose', type: 'toggle', defaultOn: true, label: 'Let Pip propose messages', hint: 'Pip can look up your channels and DMs by name and suggest a message there. It sends one only after you approve it.' },
           { key: 'channels', type: 'list', advanced: true, label: 'Only follow these conversations', placeholder: 'Channel links or DM IDs', hint: 'Separate entries with commas. Leave blank to follow every conversation that would notify you. To include a thread, add its own link.' },
           { key: 'sendTo', type: 'list', advanced: true, label: 'Where Pip can propose messages', placeholder: 'Channel links or DM IDs', hint: 'Separate entries with commas. Leave blank for any channel. If you listed conversations above, choose from those.' },
           { key: 'publish', type: 'toggle', advanced: true, label: 'Let Pip see which conversations you listed', hint: 'Pip can look up their channel IDs, without message history.' },
