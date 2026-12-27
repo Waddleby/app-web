@@ -30,6 +30,7 @@ async function still(page: Page, look: () => Promise<void>) {
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1100))
   await page.evaluate(() => {
     for (const e of document.querySelectorAll('.call-go small > :first-child')) e.textContent = e.textContent!.replace(/^\d+:\d\d/, '0:00')
+    for (const e of document.querySelectorAll('.call-screen time')) e.textContent = '0:01'
   })
   await look()
   await page.clock.resume()
@@ -129,6 +130,80 @@ test('a call goes on in another chat and still gets its answer', async ({ page, 
   await line.getByRole('button', { name: 'End' }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
   expect(server.sent('POST /v1/chat/calls')[0]!.topicId).toBeUndefined()
+})
+
+test('the server sends the requests of a managed call and returns every result @phone', async ({ page, server, open, look }) => {
+  const phone = test.info().project.name === 'phone'
+  const hear = await fakeCall(page, server)
+  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
+  server.replies.set('chat.history', { ...history, capabilities })
+  server.replies.set('POST /v1/chat/voice', { sdp: 'answer', greeting: 'Say hello.', managed: true })
+  await open()
+  await page.getByRole('button', { name: 'Start voice call' }).click()
+  await page.getByRole('button', { name: 'Start call' }).click()
+  await expect.poll(() => server.sent('POST /v1/chat/voice')).toHaveLength(1)
+  const { callId } = server.sent('POST /v1/chat/voice')[0]!
+  const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
+  // Nothing is heard before the server's answer connects the call.
+  await expect(call).toContainText('Listening')
+  await hear({ type: 'session.started' }, said('input', 100, 'Research quiet hotels in Bern'),
+    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
+  // The request arrives from the server, in the conversation of the call.
+  const link = { id: id(710), kind: 'research', cadence: 'once', delivery: false, detail: 'Quiet hotels in Bern', outcome: 'scheduled', topicId: chatId, when: '2031-05-03T08:30:00Z' }
+  const search = { ...workspace.schedules[0]!, id: link.id, kind: 'research', cadence: 'once', detail: link.detail, topicId: chatId, running: true, dueAt: undefined }
+  const asked = { ...history.messages[0]!, id: id(720), callId, body: 'Research quiet hotels in Bern', seq: 50, state: 'running' }
+  const reply = { ...history.messages[1]!, documents: undefined, requests: undefined, id: id(721), seq: 51, replyTo: asked.id, body: 'I started looking.', scheduleLinks: [link] }
+  const show = async (messages: object[], schedules: object[] = []) => {
+    server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], workspace: { ...workspace, schedules: [...workspace.schedules, ...schedules] } })
+    await server.changed()
+  }
+  await show([asked])
+  await expect(call).toContainText('Working')
+  await expect(chat.getByText('Research quiet hotels in Bern')).toHaveCount(0)
+  // The talk goes on while the search runs.
+  await show([{ ...asked, state: 'completed' }, reply], [search])
+  await expect(call).toContainText('Listening and researching')
+  await still(page, () => look('call-researching'))
+  await call.getByRole('button', { name: 'Mute', exact: true }).click()
+  await expect(call).toContainText('Microphone muted')
+  await call.getByRole('button', { name: 'Unmute' }).click()
+  await show([{ ...asked, state: 'completed' }, reply])
+  await expect(call).toContainText('Listening')
+  await expect(call).not.toContainText('researching')
+  if (!phone) await call.getByRole('button', { name: 'Show transcript' }).click()
+  await call.getByRole('button', { name: 'Stop speaking' }).click()
+  await call.getByRole('button', { name: 'Turn voice on' }).click()
+  await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('turned your voice back on'))
+  // This page sent no request and repeated no reply.
+  expect(server.sent('chat.send')).toEqual([])
+  expect((await toPip(page)).filter((v: string | undefined) => v?.includes('I started looking.'))).toEqual([])
+  await call.getByRole('button', { name: 'End', exact: true }).click()
+  await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ id: callId, chatId }])
+})
+
+test('a managed call follows its own chat while another one is open', async ({ page, server, open }) => {
+  const hear = await fakeCall(page, server)
+  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
+  server.replies.set('chat.history', { ...history, capabilities })
+  server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
+  await open()
+  await page.getByRole('button', { name: 'Start voice call' }).click()
+  await page.getByRole('button', { name: 'Start call' }).click()
+  await expect.poll(() => server.sent('POST /v1/chat/voice')).toHaveLength(1)
+  const { callId } = server.sent('POST /v1/chat/voice')[0]!
+  await hear({ type: 'session.started' })
+  await page.getByRole('button', { name: 'Chats' }).click()
+  await page.getByRole('link', { name: 'Rail trip' }).click()
+  const line = page.locator('.call-bar')
+  await expect(line).toContainText('Listening')
+  const asked = (state: string) => (body: any) => body.scope === chatId
+    ? { ...history, capabilities, messages: [...history.messages, { ...history.messages[0]!, id: id(720), callId, seq: 50, state }] } : topicHistory
+  server.replies.set('chat.history', asked('running'))
+  await server.changed()
+  await expect(line).toContainText('Working')
+  server.replies.set('chat.history', asked('completed'))
+  await server.changed()
+  await expect(line).toContainText('Listening')
 })
 
 test('spoken questions stay with their call @phone', async ({ page, server, open, look }) => {

@@ -22,6 +22,8 @@ export interface CallState {
   status: 'connecting' | 'listening' | 'speaking' | 'working'
   muted: boolean
   quiet: boolean
+  /** Background research from this call. The conversation goes on meanwhile. */
+  researching?: boolean
   seconds: number
   turns: Turn[]
 }
@@ -218,10 +220,10 @@ export function showCall(controls: CallControls) {
   }
   function update() {
     if (!store.ws) return
-    const { status, muted, quiet: silent, seconds, turns } = state, name = store.ws.identity.name
+    const { status, muted, quiet: silent, researching, seconds, turns } = state, name = store.ws.identity.name
     const time = duration(seconds), whole = !screen.hidden
     const deaf = muted && status === 'listening'
-    const doing = deaf ? 'Microphone muted' : silent && status !== 'working' ? 'Voice off' : statuses[status]
+    const doing = deaf ? 'Microphone muted' : silent && status !== 'working' ? 'Voice off' : researching && status === 'listening' ? 'Listening and researching' : statuses[status]
     const waiting = callQuestions(), next = waiting[0], version = next ? [next.id, next.targetRev, store.topic, waiting.length].join() : ''
     // Another conversation that is open already shows its own question.
     const from = next && (next.topicId === store.owner.chatId ? '' : next.topicId)

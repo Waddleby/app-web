@@ -94,7 +94,7 @@ async function begin(topic) {
 }
 async function startCall(topic) {
   const {chatId, mode, capabilities} = store.page
-  const linked = list(capabilities?.features).includes('callRequests')
+  const features = list(capabilities?.features), linked = features.includes('callRequests')
   const track = await navigator.mediaDevices.getUserMedia({ audio: true })
   // Another call, another owner or a locked page can happen while the browser asks for the microphone.
   if (store.voice || root.hidden || store.owner.chatId !== chatId) {
@@ -108,14 +108,19 @@ async function startCall(topic) {
   const seen = new Set()
   let started, ended = false, handoffTimer, inputRevision = 0, lastOffset = -1
   const pendingWork = new Map(), delegated = new Set()
+  // The server is in the call too. It passes requests on and returns every result, so this page must not.
+  let managed = false, answering = false
+  const searches = new Set()
+  const waiting = () => answering || pendingWork.size > 0
+  const researching = () => list(store.ws?.schedules).some((s) => searches.has(s.id) && (s.running || s.dueAt))
   const wordsToSend = [], told = new Map()
   let heard = 0, interrupted = false, playing = false, greeting, opener
   let connected = false, muted = false
   function draw() {
-    const status = !connected ? 'connecting' : store.voice?.speaking && !interrupted ? 'speaking' : pendingWork.size ? 'working' : 'listening'
+    const status = !connected ? 'connecting' : store.voice?.speaking && !interrupted ? 'speaking' : waiting() ? 'working' : 'listening'
     view.draw({
       status, muted, quiet: interrupted, seconds: started === undefined ? 0 : Math.floor((performance.now() - started) / 1000),
-      turns: record.turns,
+      turns: record.turns, researching: researching(),
     })
   }
   function greetWhenReady() {
@@ -150,6 +155,12 @@ async function startCall(topic) {
   function sync(snapshot) {
     if (ended || snapshot.chatId !== record.chatId) return
     heard = Math.max(heard, ...snapshot.messages.map(m => m.seq))
+    const asks = snapshot.messages.filter(m => m.callId === record.id && m.author === 'owner')
+    for (const m of snapshot.messages) {
+      if (!asks.some(a => a.id === m.id || a.id === m.replyTo)) continue
+      for (const s of list(m.scheduleLinks)) if (s.kind === 'research') searches.add(s.id)
+    }
+    if (managed) answering = asks.some(m => m.state === 'queued' || m.state === 'running')
     for (const [id, request] of pendingWork) {
       const original = snapshot.messages.find(m => m.id === id)
       const parent = original?.steeredInto || id
@@ -167,7 +178,7 @@ async function startCall(topic) {
   }
   function delegate(event) {
     const id = event.delegation?.id, offset = event.offset_ms
-    if (started === undefined || event.delegation?.target !== 'client' || !id ||
+    if (managed || started === undefined || event.delegation?.target !== 'client' || !id ||
         !Number.isInteger(offset) || offset <= lastOffset || delegated.has(id)) return
     delegated.add(id)
     clearTimeout(handoffTimer)
@@ -233,13 +244,16 @@ async function startCall(topic) {
       if (interrupted) {
         for (const job of pendingWork.values()) job.interrupted = true
         tell('instructions', undefined, 'Stop speaking now. Wait for the next request. Keep outstanding work intact.')
+      } else if (managed) {
+        // Results kept arriving, and nobody could hear them.
+        tell('instructions', undefined, 'The caller turned your voice back on. If a result arrived meanwhile, give it now in a sentence or two. Otherwise wait for them to speak.')
       }
       draw()
     },
     end: () => end(),
   })
   const clock = setInterval(draw, 1000)
-  store.voice = { id: record.id, before: new Set(store.ws.requests.map((r) => r.id)), topic, end: () => end(), sync, questions, waiting: () => pendingWork.size > 0, redraw: draw }
+  store.voice = { id: record.id, before: new Set(store.ws.requests.map((r) => r.id)), topic, end: () => end(), sync, questions, waiting, redraw: draw }
   showActivity()
   renderHeader()
   try {
@@ -310,8 +324,11 @@ async function startCall(topic) {
       sdp: peer.localDescription.sdp,
       voice: 'default',
       pace: 'normal',
+      ...(features.includes('managedCalls') && { callId: record.id }),
     })
     greeting = result.greeting
+    managed = result.managed === true
+    if (store.voice) store.voice.managed = managed
     await peer.setRemoteDescription({ type: 'answer', sdp: result.sdp })
   } catch (e) {
     end()

@@ -31,6 +31,8 @@ export interface VoiceCall {
   questions(): void
   /** A spoken request has no reply yet. */
   waiting(): boolean
+  /** The server sends the requests of this call, so only its conversation shows them. */
+  managed?: boolean
   redraw(): void
   speaking?: boolean
 }

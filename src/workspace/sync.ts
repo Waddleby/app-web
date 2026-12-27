@@ -56,7 +56,7 @@ function callUpdate() {
   if (!call) return
   call.questions()
   if (call.topic === store.topic) call.sync(store.page)
-  else if (call.waiting()) historyPage(undefined, call.topic).then((page) => call.sync(page)).catch(() => {}) // The next update tries again.
+  else if (call.managed || call.waiting()) historyPage(undefined, call.topic).then((page) => call.sync(page)).catch(() => {}) // The next update tries again.
 }
 /** For You needs two more requests. When they fail, the conversation still loads. */
 async function forYou() {
