@@ -111,7 +111,7 @@ test('a sign-in form keeps hints clear of controls and asks for consent last @ph
   await form.getByText('Advanced settings').click()
   // A hint once slid under the field above it when the section opened.
   const boxes = await form.locator('label, .field-hint').evaluateAll((all) => all.map((n) => n.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })))
-  expect(boxes).toHaveLength(10)
+  expect(boxes).toHaveLength(12)
   for (const [i, box] of boxes.slice(1).entries()) expect(box.top).toBeGreaterThanOrEqual(boxes[i]!.bottom)
   await form.getByLabel('Let Pip see which conversations you listed').scrollIntoViewIfNeeded()
   await look('login-form-advanced')
@@ -123,7 +123,7 @@ test('a sign-in form keeps hints clear of controls and asks for consent last @ph
   await form.getByLabel('I understand the risk to my Discord account').check()
   await save.click()
   await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([
-    { service: 'discord', entry: { id: '', name: 'Garden club', acknowledge: true, events: true, publish: false, sendTo: ['42', '43'] } },
+    { service: 'discord', entry: { id: '', name: 'Garden club', acknowledge: true, events: true, propose: true, publish: false, sendTo: ['42', '43'] } },
   ])
 })
 
