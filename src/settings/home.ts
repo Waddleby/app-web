@@ -15,7 +15,7 @@ type Mode = 'read' | 'manage'
 // Says what a feature still reveals. The gateway enforces the choice, and `admin` lists what Home Assistant refuses other users.
 const features: { id: Feature; name: string; text: string; manage?: string; admin?: Mode[] }[] = [
   { id: 'statistics', name: 'Long-term statistics', text: 'Years of averages, lows, highs and meter readings, only for devices you share below.' },
-  { id: 'traces', name: 'Automation runs', admin: ['read'], text: 'What recent runs decided, only for automations and scripts you share below. The settings and texts you wrote into them are included. States and messages about devices you don’t share are left out.' },
+  { id: 'traces', name: 'Automation runs', admin: ['read'], text: 'What recent runs decided, only for automations and scripts you share below. States and messages about devices you don’t share are left out. Whether a step passed, and the names and texts you wrote, can still hint at them.' },
   { id: 'logs', name: 'Logs', admin: ['read'], text: 'Recent warnings and errors of the whole home. Passwords, keys and the IDs of devices you don’t share are removed where Waddleby recognizes them. Names, addresses and unusual secrets can remain.' },
   { id: 'repairs', name: 'Repairs', manage: 'Manage can also ignore an issue or show it again. You fix issues in Home Assistant.', text: 'Open issues of the whole home. The text can mention devices you don’t share.' },
   { id: 'areas', name: 'Areas and devices', admin: ['manage'], manage: 'Manage can also create, rename and delete areas, and rename or move devices you share. The parts of a device move with it.', text: 'The names of all areas, and where the devices you share are.' },
