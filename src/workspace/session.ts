@@ -47,7 +47,7 @@ function entry(title: string, about: string, text: string, open: (key: string) =
   head.append(names, el('span', '', '›'))
   head.setAttribute('aria-label', [title, about].filter(Boolean).join(', '))
   head.setAttribute('aria-expanded', String(store.stage?.key === key))
-  if (text) box.append(words(div('bubble'), text))
+  if (text) box.append(prose(div('bubble'), text))
   box.append(head)
   return box
 }

@@ -118,6 +118,19 @@ export const history = {
     prompts: [question],
   }],
 }
+/** Deals as a table with six columns, the way a model writes it. */
+export const dealsTable = [
+  '|Product and direct link | Deal (CHF) | Comparison (CHF) | Discount | Stock left | Time left |',
+  '|---|---:|---:|---:|---:|---|',
+  '|[Furber Festa raclette table grill, 2 people](https://deals.example/festa-2) | 24.90 | 39 | 36% | 89% | 4h 54m |',
+  '|[Furber Festa, 4 people](https://deals.example/festa-4) | 35.90 | 49 | 27% | 88% | 4h 54m |',
+  '|[LG OLED evo C6 4K smart TV, 55"](https://deals.example/c6-55) | 999 | 1,999 | 50% | 51% | 4h 54m |',
+  '|[Dyson V16 Piston Animal 900 W cordless vacuum](https://deals.example/v16) | 529 | 850 | 38% | 82% | 1 day |',
+  '|[Veuve Clicquot Brut Yellow Label champagne, 0.75 l](https://deals.example/brut) (18+) | 41.90 | 53.90 | 22% | 42% | 2 days |',
+  '|**OSRAM** `DV-2` wifi radiator thermostat, single | 34.90 | 49.90 | 30% | 73% | 4h 54m |',
+].join('\n')
+const deals = 'DayDeal showed seven active deals on Monday, 28 December 2026. All seven had stock remaining.\n\n' + dealsTable + '\n\nPrices include VAT.'
+export const dealsReply = { ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: deals, documents: undefined }] }
 export const topicHistory = {
   ...base, workspace, capabilities, prompts: history.prompts, memory, topicMemory: { book: railTopic, version: 1, notes: [] }, messages: [],
 }
@@ -526,4 +539,4 @@ export const reservation = {
 }
 export const signInForm = { id: id(113), site: 'lago.example', secure: false, button: 'Sign in', signIn: true, details: [], fields: [{ id: 'f1', label: 'Email', kind: 'email', required: true }, { id: 'f2', label: 'Password', kind: 'password', required: true }] }
 checked.push(['BrowserRun', browserRun], ['BrowserForm', reservation], ['BrowserForm', signInForm])
-checked.push(['HistoryPage', browserReply])
+checked.push(['HistoryPage', browserReply], ['HistoryPage', dealsReply])

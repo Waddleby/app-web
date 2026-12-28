@@ -133,6 +133,7 @@ body.in-workspace > :is(main, header) {
   line-height: 1.48;
 }
 .bubble a,
+.said a,
 .reading a,
 .web-detail a {
   color: var(--blue);
@@ -148,6 +149,23 @@ body.in-workspace > :is(main, header) {
 .bubble h3 {
   font: 600 15px/1.3 inherit;
   margin: 12px 0 4px;
+}
+/* A reply is laid out like a document, in the size of the conversation. */
+:is(.bubble, .said) {
+  p { color: inherit; line-height: inherit; }
+  > :is(p, h2, h3, ul, pre, .table-frame) { margin-block: 0; }
+  > * + :is(p, h2, h3, ul, pre, .table-frame) { margin-top: 10px; }
+  h2 { font-size: 17px; font-weight: 650; }
+  ul { padding-left: 20px; white-space: normal; }
+  li { white-space: pre-wrap; }
+  pre { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+.said {
+  flex: 1;
+  min-width: 0;
+}
+.bubble:has(> .table-frame) {
+  max-width: 100%;
 }
 #workspace .quote {
   display: block;
@@ -677,6 +695,7 @@ button.task-check {
 /* What Pip did on its own: the answer, and right below it a preview of where it is from. */
 .session {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 3px;
   width: 100%;
@@ -1737,6 +1756,10 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
   font-size: 18px;
   line-height: 1.6;
 }
+.reading {
+  min-width: 0;
+  max-width: 100%;
+}
 .reading > * + * {
   margin-top: 14px;
 }
@@ -1751,23 +1774,46 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
 .reading ul {
   padding-left: 22px;
 }
+/* Columns keep a readable width, so a wide table scrolls in its frame and not the page. */
 .table-frame {
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* An edge is shaded while there is more behind it. The covers move with the table and hide the shade at its end. */
+  --under: var(--panel);
+  --shade: color-mix(in srgb, var(--ink) 18%, transparent);
+  background:
+    linear-gradient(to right, var(--under) 50%, transparent) left / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--under) 50%, transparent) right / 28px 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 12px 100% no-repeat scroll;
+  table {
+    width: max-content;
+    min-width: 50%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  :is(th, td) {
+    max-width: 240px;
+    padding: 8px 24px 8px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  :is(th, td):last-child { padding-right: 0; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .middle { text-align: center; }
+  .end { text-align: right; }
+  th { color: var(--muted); font-size: 16px; }
 }
-.reading table {
-  border-collapse: collapse;
-  min-width: 50%;
-  white-space: normal;
-}
-.reading :is(th, td) {
-  padding: 8px 24px 8px 0;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.reading th {
-  color: var(--muted);
-  font-size: 16px;
+.bubble .table-frame { --under: var(--fill); }
+:is(.bubble, .said) .table-frame {
+  font-size: 15px;
+  th { font-size: 14px; }
+  :is(th, td) { padding-block: 6px; }
+  :is(th, td):not(:last-child) { padding-right: 18px; }
 }
 .stage-paper > :is(input, .fold, .sheet-window) {
   width: 100%;

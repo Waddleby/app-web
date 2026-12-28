@@ -1,4 +1,4 @@
-import { agendaReply, approval, browserReply, browserWork, chatId, codeReply, codingItem, codingPrompt, details, history, homeReply, id, newerReply, picturesReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
+import { agendaReply, approval, browserReply, browserRun, browserWork, chatId, codeReply, codingItem, codingPrompt, dealsReply, dealsTable, details, history, homeReply, id, newerReply, picturesReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -13,6 +13,47 @@ test('signing in opens Main Chat @phone', async ({ page, open, look }) => {
   await expect(page.locator('.bubble strong', { hasText: '08:02' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'https://example.org/trains' })).toHaveAttribute('rel', 'noopener noreferrer')
   await look('chat')
+})
+
+test('a table in a reply scrolls by itself @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', dealsReply)
+  await open()
+  const table = page.locator('.bubble').getByRole('table')
+  await expect(table.getByRole('columnheader')).toHaveText(['Product and direct link', 'Deal (CHF)', 'Comparison (CHF)', 'Discount', 'Stock left', 'Time left'])
+  await expect(table.getByRole('row')).toHaveCount(7)
+  await expect(table.getByRole('link', { name: 'Furber Festa, 4 people' })).toHaveAttribute('href', 'https://deals.example/festa-4')
+  await expect(page.locator('.bubble', { has: page.locator('table') })).not.toContainText('|')
+  // The page and the conversation keep their width. Only the table moves.
+  const wide = (selector: string) => page.locator(selector).first().evaluate((n) => n.scrollWidth - n.clientWidth)
+  expect(await wide('html')).toBe(0)
+  expect(await wide('.room-scroll')).toBe(0)
+  if (page.viewportSize()!.width < 600) expect(await wide('.table-frame')).toBeGreaterThan(0)
+  await look('reply-table')
+  await page.getByRole('group', { name: 'Table' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(table.getByRole('link').first()).toBeFocused()
+})
+
+test('tables in a report, its thread and a side answer stay in their place @phone', async ({ page, server, open }) => {
+  const w = { ...browserWork('done', 'Done'), title: 'Deals of the day', seconds: 250 }, run = { ...browserRun, title: w.title, steps: [], messages: [
+    { author: 'pip', body: 'First look:\n\n' + dealsTable, at: '2031-05-03T08:51:00Z' }, { author: 'you', body: 'a | b\n--- | ---', at: '2031-05-03T08:52:00Z' }, { author: 'pip', body: 'All deals:\n\n' + dealsTable, at: '2031-05-03T09:10:00Z' }] }
+  server.replies.set('chat.history', { ...history, messages: [{ id: id(118), seq: 90, author: 'assistant', body: 'Seven deals are active.', createdAt: '2031-05-03T09:10:00Z', browsed: w }] })
+  server.replies.set(`GET /v1/chat/browser/runs/${w.id}`, run)
+  server.sideAnswer = { state: 'done', answer: 'These:\n\n' + dealsTable }
+  await open()
+  await page.locator(`#message-${id(118)} .session-head`).click()
+  const replay = page.locator('.replay')
+  await expect(replay.getByRole('table')).toHaveCount(2)
+  await expect(replay.locator('.is-you')).toContainText('a | b')
+  const inside = (selector: string) => page.locator(selector).evaluateAll((all) => all.every((n) => n.getBoundingClientRect().right <= innerWidth && n.scrollWidth - n.clientWidth <= 0))
+  expect(await inside('html, .stage-body, .replay')).toBe(true)
+  await page.locator('.stage').getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Ask on the side' }).click()
+  const side = page.getByRole('complementary', { name: 'Side question' })
+  await side.getByLabel('Ask on the side').fill('Which deals are there?')
+  await side.getByLabel('Ask on the side').press('Enter')
+  await expect(side.getByRole('table')).toBeVisible()
+  expect(await inside('html, .side-chat-log')).toBe(true)
 })
 
 test('a reply that fails keeps the draft and retries the same command', async ({ page, server, open }) => {
