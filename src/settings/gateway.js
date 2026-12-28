@@ -397,6 +397,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       automation.append(node)
     }
     if (!poll) automation.append(el('small', '', 'Background tasks use only tools set to Always allow.'))
+    if (a.service === 'homeassistant') automation.append(el('small', '', 'Logs, updates and everything else under “More from Home Assistant” need their own choice there.'))
     editor.onchange = constrain
     const footer = el('div', 'actions')
     footer.append(cancel, save)

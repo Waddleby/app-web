@@ -50,7 +50,7 @@ test('shares only what the owner picks', async () => {
   choose('Window', '')
   ;(find('Save access', editor) as HTMLButtonElement).click()
   await settle()
-  expect(saved).toEqual([{ action: 'save', id: 'homeassistant_1', rev: 'h1', devices: { 'light.desk': 'control', 'sensor.study_temperature': 'read' }, access: {} }])
+  expect(saved).toEqual([{ action: 'save', id: 'homeassistant_1', rev: 'h1', devices: { 'light.desk': 'control', 'sensor.study_temperature': 'read' }, access: {}, unattended: [] }])
 })
 
 test('features stay off until chosen and explain a missing right', async () => {
@@ -81,11 +81,42 @@ test('features stay off until chosen and explain a missing right', async () => {
   choose('Logs', '')
   ;(find('Save access', editor) as HTMLButtonElement).click()
   await settle()
-  expect(saved).toEqual([{ action: 'save', id: 'homeassistant_1', rev: 'h1', devices: {}, access: { areas: 'manage', updates: 'read' } }])
+  expect(saved).toEqual([{ action: 'save', id: 'homeassistant_1', rev: 'h1', devices: {}, access: { areas: 'manage', updates: 'read' }, unattended: [] }])
 
   // An older server does not say. Then there is nothing to warn about.
   admin = undefined
   homeEditor({ id: 'homeassistant_1', name: 'Flat' })
   await settle()
   expect(warnings()).toEqual([])
+})
+
+test('scheduled tasks read only the features chosen for them', async () => {
+  const saved: { unattended?: string[] }[] = []
+  serve(({ body }) => {
+    if (body.action === 'list') return { rev: 'h1', devices: {}, access: { logs: 'read', repairs: 'read' }, unattended: ['logs'], admin: true, choices }
+    saved.push(body)
+    return { rev: 'h2', devices: {}, access: body.access, unattended: body.unattended }
+  })
+  homeEditor({ id: 'homeassistant_1', name: 'Flat', automation: false })
+  await settle()
+  const box = editor.querySelector<HTMLInputElement>('.home-more input[type=checkbox]')!
+  const turn = (name: string, value: string) => {
+    const input = editor.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!
+    input.value = value
+    input.dispatchEvent(new Event('change'))
+  }
+  // An earlier choice for logs says nothing about repairs.
+  expect([box.checked, box.indeterminate]).toEqual([false, true])
+  expect(box.closest('label')!.textContent).toContain('Now only Logs.')
+  expect(box.closest('label')!.textContent).toContain('under Permissions')
+  box.checked = true
+  box.dispatchEvent(new Event('change'))
+  turn('Updates', 'read')
+  expect([box.checked, box.indeterminate]).toEqual([false, true])
+  // Turning a feature off ends its consent.
+  turn('Logs', '')
+  turn('Logs', 'read')
+  ;(find('Save access', editor) as HTMLButtonElement).click()
+  await settle()
+  expect(saved[0]!.unattended).toEqual(['repairs'])
 })

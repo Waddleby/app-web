@@ -15,11 +15,11 @@ type Mode = 'read' | 'manage'
 // Says what a feature still reveals. The gateway enforces the choice, and `admin` lists what Home Assistant refuses other users.
 const features: { id: Feature; name: string; text: string; manage?: string; admin?: Mode[] }[] = [
   { id: 'statistics', name: 'Long-term statistics', text: 'Years of averages, lows, highs and meter readings, only for devices you share below.' },
-  { id: 'traces', name: 'Automation runs', admin: ['read'], text: 'What recent runs did, only for automations and scripts you share below. A step can still mention other devices by name.' },
+  { id: 'traces', name: 'Automation runs', admin: ['read'], text: 'What recent runs decided, only for automations and scripts you share below. The settings and texts you wrote into them are included. States and messages about devices you don’t share are left out.' },
   { id: 'logs', name: 'Logs', admin: ['read'], text: 'Recent warnings and errors of the whole home. Passwords, keys and the IDs of devices you don’t share are removed where Waddleby recognizes them. Names, addresses and unusual secrets can remain.' },
   { id: 'repairs', name: 'Repairs', manage: 'Manage can also ignore an issue or show it again. You fix issues in Home Assistant.', text: 'Open issues of the whole home. The text can mention devices you don’t share.' },
-  { id: 'areas', name: 'Areas and devices', admin: ['manage'], manage: 'Manage can also create, rename and delete areas, and rename or move devices you share.', text: 'The names of all areas, and where the devices you share are.' },
-  { id: 'updates', name: 'Updates', admin: ['manage'], manage: 'Manage can also install one, with a backup first where possible.', text: 'All available updates with their versions and release notes. This includes the names of devices you don’t share.' },
+  { id: 'areas', name: 'Areas and devices', admin: ['manage'], manage: 'Manage can also create, rename and delete areas, and rename or move devices you share. The parts of a device move with it.', text: 'The names of all areas, and where the devices you share are.' },
+  { id: 'updates', name: 'Updates', admin: ['manage'], manage: 'Manage can also install one, with a backup first where possible. Apps and many devices then get the newest version at that moment, even if it is newer than the one you approved.', text: 'All available updates with their versions and release notes. This includes the names of devices you don’t share.' },
 ]
 
 /** Groups devices by room. Technical entities appear once shared or searched for. */
@@ -44,7 +44,7 @@ export function rooms(choices: Choice[], shared: HomeSelection, query = '') {
   return { groups: sorted, technical }
 }
 
-export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: () => unknown = () => {}) {
+export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'> & Partial<Pick<GatewayAccount, 'automation'>>, saved: () => unknown = () => {}) {
   modal('Devices · ' + account.name)
   editor.classList.add('permissions')
   editor.append(el('p', '', 'Pip sees only what you share here. With Control or Manage it can also suggest changes, and you approve each one.'))
@@ -69,7 +69,9 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
     const selection: Record<string, Exclude<Access, ''>> = {}
     for (const [id, mode] of Object.entries(page.devices)) if (mode) selection[id] = mode
     const chosen: HomeAccess = { ...page.access }
-    const state = () => JSON.stringify([Object.entries(selection).sort(), Object.entries(chosen).sort()])
+    // Consent for scheduled tasks belongs to each feature. One that is turned on later starts without it.
+    const unattended = new Set(page.unattended)
+    const state = () => JSON.stringify([Object.entries(selection).sort(), Object.entries(chosen).sort(), [...unattended].sort()])
     const before = state()
     const open = new Set<string>()
     const controls = el('div', 'permission-controls')
@@ -104,6 +106,27 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
     /** Everything beyond devices. Each starts off. */
     function more() {
       const box = el('details', 'home-more'), head = el('summary'), rows = el('div', 'permission-list')
+      const consent = el('label', 'permission-row'), alone = el('input'), about = el('small')
+      alone.type = 'checkbox'
+      const on = () => features.map((f) => f.id).filter((id) => chosen[id])
+      const scheduled = () => {
+        const all = on(), covered = all.filter((id) => unattended.has(id))
+        alone.checked = all.length > 0 && covered.length === all.length
+        alone.indeterminate = covered.length > 0 && !alone.checked
+        alone.disabled = !all.length
+        about.textContent = (alone.indeterminate ? 'Now only ' + features.filter((f) => covered.includes(f.id)).map((f) => f.name).join(', ') + '. ' : '')
+          + 'Off unless you choose it here, also if other reads are already allowed.'
+          + (account.automation === false ? ' Also turn on “Let scheduled tasks use allowed reads” under Permissions.' : '')
+      }
+      alone.onchange = () => {
+        unattended.clear()
+        if (alone.checked) for (const id of on()) unattended.add(id)
+        scheduled()
+        summary()
+      }
+      const words = el('span', 'home-device')
+      words.append(el('span', '', 'Let scheduled tasks read these too'), about)
+      consent.append(words, alone)
       const title = () => {
         const on = Object.keys(chosen).length
         head.textContent = 'More from Home Assistant · ' + (on ? on + ' on' : 'Off')
@@ -124,16 +147,19 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
         input.onchange = () => {
           const mode = input.value
           if (mode) Object.assign(chosen, { [f.id]: mode })
-          else delete chosen[f.id]
+          else { delete chosen[f.id]; unattended.delete(f.id) }
           update()
           title()
+          scheduled()
           summary()
         }
         update()
         row.append(text, input)
         rows.append(row)
       }
+      rows.append(consent)
       title()
+      scheduled()
       box.append(head, el('p', '', 'An administrator’s token can do everything in Home Assistant. Only use one if you need it here. What Pip reads goes to its model provider.'), rows)
       return box
     }
@@ -201,7 +227,7 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
       editor.inert = true
       error.hidden = true
       try {
-        await call('/home', 'POST', { action: 'save', id: account.id, rev: page.rev, devices: selection, access: chosen })
+        await call('/home', 'POST', { action: 'save', id: account.id, rev: page.rev, devices: selection, access: chosen, unattended: [...unattended].sort() })
         dialog.close()
         await saved()
       } catch (e) {

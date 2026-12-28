@@ -449,7 +449,7 @@ test('home devices are shared only after the owner picks them', async ({ page, s
   await page.getByRole('button', { name: 'Save access' }).click()
   await expect(page.locator('#notice')).toHaveText('Access saved for Flat')
   expect(server.sent('POST /v1/settings/home')[1]).toEqual({
-    action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' }, access: {},
+    action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' }, access: {}, unattended: [],
   })
 })
 
@@ -468,9 +468,17 @@ test('home features start off and say what they reveal and need', async ({ page,
   await expect(page.getByText('More from Home Assistant · 4 on')).toBeVisible()
   await expect(page.getByText('Home Assistant refuses this for your current token.')).toHaveCount(2)
   await look('home-features')
+  // Scheduled tasks need a choice of their own, and a later feature is not part of it.
+  const scheduled = page.getByRole('checkbox', { name: 'Let scheduled tasks read these too' })
+  await expect(scheduled).not.toBeChecked()
+  await scheduled.check()
+  await page.getByLabel('Repairs').selectOption('read')
+  await expect(scheduled).not.toBeChecked()
+  await scheduled.scrollIntoViewIfNeeded()
+  await look('home-scheduled')
   await page.getByRole('button', { name: 'Save access' }).click()
   await expect(page.locator('#notice')).toHaveText('Access saved for Flat')
-  expect(server.sent('POST /v1/settings/home')[1]).toMatchObject({ access: { statistics: 'read', logs: 'read', areas: 'read', updates: 'manage' } })
+  expect(server.sent('POST /v1/settings/home')[1]).toMatchObject({ access: { statistics: 'read', logs: 'read', areas: 'read', updates: 'manage', repairs: 'read' }, unattended: ['areas', 'logs', 'statistics', 'updates'] })
 })
 
 test('coding projects are shared only after the owner picks them', async ({ page, server, open, look }) => {

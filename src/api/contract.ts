@@ -100,6 +100,10 @@ export type RepositoryAreas = {
 }[]
 export type Identifier = string
 /**
+ * Optional features that scheduled tasks may read without the owner. Each has to be on in access. The account’s automation has to be on too.
+ */
+export type HomeUnattended = ('statistics' | 'traces' | 'logs' | 'repairs' | 'areas' | 'updates')[]
+/**
  * Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still.
  */
 export type PictureReason = 'handoff' | 'asked' | 'spoken' | 'scene'
@@ -544,6 +548,7 @@ export interface Contract {
   GatewayTool?: GatewayTool
   HomeSelection?: HomeSelection
   HomeAccess?: HomeAccess
+  HomeUnattended?: HomeUnattended
   CodingProjects?: CodingProjects
   CodingThread?: CodingThread
   CodingQuestion?: CodingQuestion
@@ -829,6 +834,7 @@ export interface HomeEdit {
   rev?: string
   devices?: HomeSelection
   access?: HomeAccess
+  unattended?: HomeUnattended
 }
 /**
  * Shared devices by exact entity ID. A missing device is not shared.
@@ -861,7 +867,7 @@ export interface HomeAccess {
    */
   areas?: 'read' | 'manage'
   /**
-   * Every update entity, also of devices that are not shared. Full release notes and installing need an administrator’s token.
+   * Every update entity, also of devices that are not shared. Some updates install whatever version is newest then. Full release notes and installing need an administrator’s token.
    */
   updates?: 'read' | 'manage'
 }
@@ -2676,6 +2682,7 @@ export interface HomeDevices {
   rev: string
   devices: HomeSelection
   access?: HomeAccess
+  unattended?: HomeUnattended
   /**
    * Sent with choices. Tells whether the token belongs to an administrator.
    */
