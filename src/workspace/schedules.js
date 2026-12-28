@@ -1,7 +1,7 @@
 import { dialog, editor } from '../ui/dialog'
 import { el } from '../ui/dom'
 import { pretty, when } from '../ui/format'
-import { act, div, item, show, words } from './parts'
+import { act, div, item, prose, show, words } from './parts'
 import { work } from './sync'
 import { topicName } from './topics'
 
@@ -23,7 +23,7 @@ export function scheduleView(s) {
       dialog.close()
     }, 'primary'))
   }
-  if (s.findings) editor.append(words(div('reading'), s.findings))
+  if (s.findings) editor.append(prose(div('reading'), s.findings))
   for (const [label, rows] of [
     ['Searches', s.searchQueries],
     ['Sources', s.sourceLinks],

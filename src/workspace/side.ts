@@ -5,7 +5,7 @@ import { notice } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
 import { uuid } from '../ui/format'
 import { root } from './layout'
-import { act, div, symbol, words } from './parts'
+import { act, div, prose, symbol, words } from './parts'
 import { store } from './store'
 import { topicName } from './topics'
 
@@ -118,7 +118,7 @@ function draw(panel: Open) {
       theirs.bubble.setAttribute('aria-label', store.ws.identity.name + ' is looking into it')
       theirs.bubble.append(el('i'), el('i'), el('i'))
     } else if (q.state === 'failed') theirs.bubble.append(el('p', '', 'Couldn’t answer this one.'))
-    else words(theirs.bubble, q.answer ?? '')
+    else prose(theirs.bubble, q.answer ?? '')
     theirs.box.append(theirs.bubble)
     if (q.state === 'failed' && q === questions.at(-1)) theirs.box.append(act('Try again', () => ask(panel, q.body)))
     if (q.state === 'done') {

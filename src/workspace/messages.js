@@ -12,7 +12,7 @@ import { documentView } from './documents'
 import { fileRow, imageChip, pictures } from './files'
 import { content, scroller } from './layout'
 import { notes } from './memory'
-import { act, div, item, show, words } from './parts'
+import { act, div, item, prose, show, words } from './parts'
 import { birdState, showActivity } from './presence'
 import { asked, find, openPrompt, promptRow, promptView, rows as promptRows } from './prompts'
 import { scheduleView } from './schedules'
@@ -97,14 +97,16 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
               'inline-link',
             ),
           )
-        else bubble.append(words(div(''), v.text))
+        else bubble.append(prose(div(''), v.text))
         briefAction(bubble, m.brief, v, task, promise)
       }
     }
   } else if (session) {
     box.append(session)
   } else if (!prompts.some((p) => p.title === m.body)) {
-    words(bubble, m.body)
+    // What the owner wrote stays as they typed it.
+    if (mine) words(bubble, m.body)
+    else prose(bubble, m.body)
     const sent = mine && m.file?.kind === 'image' ? [m.file, ...list(m.moreImages)] : []
     showChips(bubble, sent.length, (number) => imageChip(sent, number))
   }

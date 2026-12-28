@@ -4,7 +4,7 @@ import { http } from '../api/wire'
 import { el } from '../ui/dom'
 import { list } from '../ui/format'
 import { icon } from '../ui/icons'
-import { act, div, words } from './parts'
+import { act, div, prose, words } from './parts'
 import { formVerb, secureForm } from './secure'
 import { stepText } from './steps'
 import { store } from './store'
@@ -43,7 +43,7 @@ export function entry(e: Entry) {
   const row = el('li', e.author ? 'is-' + e.author : e.failed ? 'is-failed' : '')
   row.append(el('time', '', new Date(e.at).toLocaleTimeString([], { timeStyle: 'short' })))
   if (e.author) row.append(el('b', '', e.author === 'you' ? 'You' : store.ws.identity.name))
-  row.append(words(el('span'), e.text))
+  row.append(e.author === 'pip' ? prose(div('said'), e.text) : words(el('span'), e.text))
   return row
 }
 
