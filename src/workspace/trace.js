@@ -1,5 +1,7 @@
 // A trace is retrieved on demand and released when the sheet closes. The
 // server supplies bounded fields, including any available per-round estimates.
+import { basis } from './prices'
+
 const node = (tag, cls = '', text = '') => {
   const el = document.createElement(tag)
   el.className = cls
@@ -148,8 +150,9 @@ export function messageTrace(load, icon, assistant) {
   const status = span('status-pill','Loading…'), duration = span('duration-tag')
   title.append(node('h2','sheet-title','Message Trace'),status,duration)
   top.append(title,buttons)
-  const stats = div('summary-strip')
-  head.append(top,stats)
+  const stats = div('summary-strip'), note = div('cost-note')
+  note.hidden = true
+  head.append(top,stats,note)
   const body = div('sheet-body')
   const conversation = node('details','card')
   const chat = div('conversation-stack')
@@ -224,10 +227,13 @@ export function messageTrace(load, icon, assistant) {
     stat('Tools',rows.filter(tool).length)
     const tokens = sum('tokens') || sum('input')+sum('output') || rounds.reduce((n,r)=>n+(Number(r.output?.['round tokens'])||0),0)
     stat('Tokens',tokens ? tokens.toLocaleString() : '')
-    const costs = rounds.map(r=>Number(r.output?.['estimated API cost']?.replace('≈ US$','')))
-    if (costs.length && costs.every(Number.isFinite) && (!sum('modelRounds') || sum('modelRounds')===costs.length))
-      stat('Est. API cost','US$'+costs.reduce((a,b)=>a+b,0).toFixed(4))
-    stats.title = 'Estimated from API prices. Your plan may cost less.'
+    // A web lookup has a cost of its own, so its tool step counts too.
+    const costs = rows.map(r=>r.output?.['estimated API cost']).filter(Boolean).map(c=>Number(c.replace('≈ US$','')))
+    const priced = costs.filter(Number.isFinite)
+    const partial = priced.length<costs.length || rounds.some(r=>!r.output?.['estimated API cost']) || rounds.length<sum('modelRounds')
+    if (priced.length) stat(partial ? 'Partial API cost' : 'Est. API cost','US$'+priced.reduce((a,b)=>a+b,0).toFixed(4))
+    note.textContent = !priced.length ? '' : basis+(partial?' Rounds without a price aren’t included.':'')
+    note.hidden = !priced.length
     empty = 'No recorded steps for this message.'
     render()
     if (pending) timer = setTimeout(update,2000)
@@ -245,6 +251,7 @@ export function messageTrace(load, icon, assistant) {
       list.replaceChildren()
       chat.replaceChildren()
       stats.replaceChildren()
+      note.hidden = true
       rows = []
       info.textContent = 'Couldn’t load this trace. Try Refresh.'
     } finally { refresh.disabled = false }

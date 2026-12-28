@@ -6,6 +6,7 @@ import { $, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
 import { insights } from './insights'
 import { act, disclosure, div, item, show } from './parts'
+import { basis, costLabel, estimate } from './prices'
 import { store } from './store'
 import { draw, work } from './sync'
 import { topicName } from './topics'
@@ -128,17 +129,10 @@ function activityView(content, toolbar, activity, usage) {
   })
   const total=usage?.total
   if (total) {
-    const costs = list(usage.agents).map(agent => {
-      const {model,tier,totals:r} = agent
-      const rate = {'gpt-6.3-astra':8,'gpt-6.2-astra':8,'gpt-6.2-sol':2}[model]
-      const factor = {default:1,standard:1,fast:2,priority:2,ultrafast:model === 'gpt-6.3-astra' ? null : agent.promotional ? 3 : 6}[tier||'default']
-      if (!rate || !factor || !r.detailed || r.calls !== r.detailed) return null
-      return rate*factor*(r.uncached+r.cached/20+5*r.output)/1000000
-    })
-    const cost = costs.length && costs.every(Number.isFinite) ? ' · ≈ US$'+costs.reduce((a,b)=>a+b,0).toFixed(2) : ''
-    item(content, 'Usage · Last 7 days', total.calls+(total.calls===1?' call · ':' calls · ')+total.tokens.toLocaleString()+' tokens'+cost,()=>{
-      show('Usage','Estimated from API prices. Your plan may cost less.')
-      for(const [i,a] of list(usage.agents).entries()) item(editor,a.model+' · '+a.tier,a.totals.tokens.toLocaleString()+' tokens · '+(costs[i]==null?'Cost unavailable':'≈ US$'+costs[i].toFixed(4)))
+    const agents = list(usage.agents), sum = estimate(agents), cost = costLabel(sum, 2)
+    item(content, 'Usage · Last 7 days', [total.calls+(total.calls===1?' call':' calls'), total.tokens.toLocaleString()+' tokens', cost].filter(Boolean).join(' · '),()=>{
+      show('Usage',cost ? basis+(sum.priced<sum.calls?' Calls without a price aren’t included.':'') : '')
+      for(const a of agents) item(editor,a.model+' · '+a.tier,a.totals.tokens.toLocaleString()+' tokens · '+(costLabel(estimate([a]),4)||'No price'))
       if (!usage.agents?.length) for (const row of list(usage.models)) item(editor,row.name,row.calls+' calls · '+row.tokens.toLocaleString()+' tokens')
     })
   }
