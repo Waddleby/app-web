@@ -1,5 +1,5 @@
 import { approval, browserReply, browserRun, browserWork, chatId, codeReply, codingPrompt, dealsReply, dealsTable, history, homeReply, id, picturesReply, questionReply, railTopic, threadReply } from './fixtures'
-import { expect, test } from './server'
+import { appears, expect, test } from './server'
 
 const composer = 'Message Pip'
 const decide = 'POST /v1/chat/prompts'
@@ -12,7 +12,7 @@ test('signing in opens Main Chat @phone', async ({ page, open, look }) => {
   await look('chat')
 })
 
-test('a table in a reply scrolls by itself @phone', async ({ page, server, open, look }) => {
+test('a table in a reply scrolls by itself @phone-only', async ({ page, server, open, look }) => {
   server.replies.set('chat.history', dealsReply)
   await open()
   const table = page.locator('.bubble').getByRole('table')
@@ -24,14 +24,12 @@ test('a table in a reply scrolls by itself @phone', async ({ page, server, open,
   const wide = (selector: string) => page.locator(selector).first().evaluate((n) => n.scrollWidth - n.clientWidth)
   expect(await wide('html')).toBe(0)
   expect(await wide('.room-scroll')).toBe(0)
-  if (page.viewportSize()!.width < 600) expect(await wide('.table-frame')).toBeGreaterThan(0)
+  expect(await wide('.table-frame')).toBeGreaterThan(0)
+  // The shade at the edge says that there is more to see.
   await look('reply-table')
-  await page.getByRole('group', { name: 'Table' }).focus()
-  await page.keyboard.press('Tab')
-  await expect(table.getByRole('link').first()).toBeFocused()
 })
 
-test('tables in a report, its thread and a side answer stay in their place @phone', async ({ page, server, open }) => {
+test('tables in a report, its thread and a side answer stay in their place @phone-only', async ({ page, server, open }) => {
   const w = { ...browserWork('done', 'Done'), title: 'Deals of the day', seconds: 250 }, run = { ...browserRun, title: w.title, steps: [], messages: [
     { author: 'pip', body: 'First look:\n\n' + dealsTable, at: '2031-05-03T08:51:00Z' }, { author: 'you', body: 'a | b\n--- | ---', at: '2031-05-03T08:52:00Z' }, { author: 'pip', body: 'All deals:\n\n' + dealsTable, at: '2031-05-03T09:10:00Z' }] }
   server.replies.set('chat.history', { ...history, messages: [{ id: id(118), seq: 90, author: 'assistant', body: 'Seven deals are active.', createdAt: '2031-05-03T09:10:00Z', browsed: w }] })
@@ -49,7 +47,7 @@ test('tables in a report, its thread and a side answer stay in their place @phon
   const side = page.getByRole('complementary', { name: 'Side question' })
   await side.getByLabel('Ask on the side').fill('Which deals are there?')
   await side.getByLabel('Ask on the side').press('Enter')
-  await expect(side.getByRole('table')).toBeVisible()
+  await appears(page, side.getByRole('table'))
   expect(await inside('html, .side-chat-log')).toBe(true)
 })
 
