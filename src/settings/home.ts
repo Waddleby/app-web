@@ -23,7 +23,7 @@ const features: { id: Feature; name: string; text: string; manage?: string; admi
 ]
 
 /** Groups devices by room. Technical entities appear once shared or searched for. */
-export function rooms(choices: Choice[], shared: HomeSelection, query = '') {
+function rooms(choices: Choice[], shared: HomeSelection, query = '') {
   const known = new Set(choices.map((c) => c.id))
   const missing = Object.keys(shared).filter((id) => !known.has(id)).map((id): Choice => ({ id, area: gone }))
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)

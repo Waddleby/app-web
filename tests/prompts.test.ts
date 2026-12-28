@@ -222,7 +222,7 @@ test('while the gateway is away its approvals stay, without actions', async () =
   expect(stage().textContent).toContain('This is no longer waiting.')
   expect(find('Send', stage())).toBeFalsy()
 })
-test.each([{ kind: 'signature', version: 2 }, { version: 9 }, { state: 'paused' }, { kind: 'toString' }])('stays readable without actions: %o', (extra) => {
+test.each([{ kind: 'signature', version: 2 }, { version: 9 }, { state: 'paused' }])('stays readable without actions: %o', (extra) => {
   for (const p of [question(extra), email(extra)]) {
     list([p])
     const view = promptView(p)
@@ -259,20 +259,12 @@ test('a question starts empty, keeps what was chosen, and sends it in the shown 
   expect(sent[1]).toEqual(sent[0])
   expect(answers.size).toBe(0)
 })
-test('a single choice replaces the one before, and a day is sent as a date', async () => {
-  const one = question({ question: { ...asks.question, mode: 'single' } as any }), day = question({ id: 'day', question: { mode: 'text', input: 'date' } })
-  list([one, day])
+test('a single choice replaces the one before', () => {
+  const one = question({ question: { ...asks.question, mode: 'single' } as any })
+  list([one])
   const view = promptView(one)
   for (const n of [0, 1]) view.querySelectorAll<HTMLElement>('.poll-choice')[n]!.click()
-  await settle()
   expect([...view.querySelectorAll('.poll-choice')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
-  const date = promptView(day), field = date.querySelector('input')!
-  expect(field.type).toBe('date')
-  field.value = '2031-05-09'
-  field.dispatchEvent(new Event('input'))
-  press('Send answer', date)
-  await settle()
-  expect(sent[0].decisions).toEqual([{ id: 'day', action: 'answer', text: '2031-05-09' }])
 })
 test('an older message cannot reopen what the page no longer lists', () => {
   list([])

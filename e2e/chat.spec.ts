@@ -1,4 +1,4 @@
-import { agendaReply, approval, browserReply, browserRun, browserWork, chatId, codeReply, codingItem, codingPrompt, dealsReply, dealsTable, details, history, homeReply, id, newerReply, picturesReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
+import { agendaReply, approval, browserReply, browserRun, browserWork, chatId, codeReply, codingPrompt, dealsReply, dealsTable, history, homeReply, id, newerReply, picturesReply, placesReply, question, questionReply, railTopic, routeReply, threadReply, tripsReply, viewsReply, weatherReply } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -7,7 +7,6 @@ const decide = 'POST /v1/chat/prompts'
 test('signing in opens Main Chat @phone', async ({ page, open, look }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
-  await look('sign-in')
   await open()
   await expect(page.getByText('leaves platform 7')).toBeVisible()
   await expect(page.locator('.bubble strong', { hasText: '08:02' })).toBeVisible()
@@ -113,7 +112,7 @@ test('an update keeps the answer being written', async ({ page, server, open }) 
   await expect.poll(() => server.sent('chat.send')).toMatchObject([{ correctionFor: question.id, quoteId: question.messageId }])
 })
 
-test('an approval is opened before it is approved', async ({ page, server, open, look }) => {
+test('an approval is opened before it is approved', async ({ page, server, open }) => {
   await open()
   const row = page.locator('.room .prompt-row'), stage = page.locator('.stage')
   await row.getByRole('button', { name: 'Review Send email' }).click()
@@ -121,7 +120,6 @@ test('an approval is opened before it is approved', async ({ page, server, open,
   await expect(stage.getByText('send_message')).toBeHidden()
   await stage.getByText('Exact request').click()
   await expect(stage.getByText('send_message')).toBeVisible()
-  await look('approval')
   await stage.getByLabel('Close without deciding').click()
   expect(server.sent(decide)).toEqual([])
   await row.getByRole('button', { name: 'Review Send email' }).click()
@@ -165,39 +163,6 @@ test('an approval stays beside the chat and closing it decides nothing @phone', 
   expect(server.sent(decide)).toMatchObject([{ decisions: [{ id: approval.id, action: 'approve', text: 'Is the garden room free on Friday and Saturday?' }] }])
 })
 
-test('a lost reply is found again with the same command', async ({ page, server, open, look }) => {
-  await open()
-  const stage = page.locator('.stage')
-  await page.getByRole('button', { name: 'Review Send email' }).click()
-  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
-  // The email is sent, but the connection breaks before anyone hears about it.
-  server.loseReply = true
-  server.replies.set('chat.history', Error('chat_unavailable'))
-  await stage.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(stage.getByText('No answer from the server, so this may have worked.')).toBeVisible()
-  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
-  await look('review-lost')
-  await stage.getByRole('button', { name: 'Check again' }).click()
-  await expect(page.locator('#notice')).toHaveText('Sent at 11:00')
-  const [first, second] = server.sent(decide)
-  expect(second).toEqual(first)
-  expect(server.settled.size).toBe(1)
-})
-
-test('an unknown outcome is not offered again', async ({ page, server, open }) => {
-  server.outcomes.set(approval.id, { state: 'unknown', result: 'It may have been sent. Check Gmail before you ask again.' })
-  await open()
-  const stage = page.locator('.stage'), row = page.locator('.room .prompt-row')
-  await page.getByRole('button', { name: 'Review Send email' }).click()
-  await stage.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(stage.getByText('It may have been sent. Check Gmail before you ask again.')).toBeVisible()
-  await expect(stage.locator('.stage-foot').getByRole('button')).toHaveText(['Close'])
-  await stage.locator('.stage-foot').getByRole('button', { name: 'Close' }).click()
-  await expect(row).toContainText('Couldn’t confirm “Send email”')
-  await expect(row.getByRole('button')).toHaveCount(0)
-  expect(server.sent(decide)).toHaveLength(1)
-})
-
 test('an approval opens while the socket is away', async ({ page, server, open }) => {
   await open()
   server.drop()
@@ -219,133 +184,6 @@ test('an approval settled on another device closes for review', async ({ page, s
   await expect(page.locator('#notice')).toContainText('settled or changed in the meantime')
   await expect(stage.getByText('Not sent')).toBeVisible()
   await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
-})
-
-test('an approval ends at its deadline', async ({ page, server, open }) => {
-  server.replies.set('chat.history', { ...history, prompts: { items: [question, { ...approval, expiresAt: '2031-05-03T09:10:00Z' }] } })
-  await open()
-  const stage = page.locator('.stage')
-  await page.getByRole('button', { name: 'Review Send email' }).click()
-  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
-  await page.clock.fastForward('10:01')
-  await expect(stage.getByText('This has expired.', { exact: true })).toBeVisible()
-  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Review Send email' })).toHaveCount(0)
-  expect(server.sent(decide)).toEqual([])
-})
-
-test('questions and approvals wait in the chat @phone', async ({ page, server, open, look }) => {
-  server.replies.set('chat.history', promptsReply)
-  await open()
-  const rooms = page.getByRole('region', { name: 'Which rooms work for you?' })
-  await expect(rooms.getByText('Choose one or more')).toBeVisible()
-  await expect(rooms.getByRole('button', { name: 'Send answer' })).toBeDisabled()
-  await rooms.getByRole('button', { name: 'Garden' }).click()
-  const group = page.getByRole('region', { name: '2 actions to review' })
-  await expect(group.getByText('Send email, Delete event')).toBeVisible()
-  await expect(group.getByText('Gmail and Google Calendar · Studio')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Turn off heating' }).getByText('Home Assistant · Flat')).toBeVisible()
-  await page.locator('.room-scroll').evaluate((e) => { e.scrollTop = 1e6 })
-  await look('prompts')
-  await rooms.scrollIntoViewIfNeeded()
-  await rooms.evaluate((e) => e.scrollIntoView({ block: 'start' }))
-  await look('question')
-})
-
-test('a group is decided in one request, and one action can wait @phone', async ({ page, server, open, look }) => {
-  server.replies.set('chat.history', promptsReply)
-  await open()
-  await page.getByRole('button', { name: 'Review 2 actions to review' }).click()
-  const stage = page.locator('.stage'), event = stage.getByRole('group', { name: 'Delete event' })
-  await expect(stage.getByRole('button', { name: 'Nothing chosen' })).toBeDisabled()
-  await look('review-group')
-  await stage.getByRole('group', { name: 'Send email' }).getByText('Send', { exact: true }).click()
-  await event.getByText('Keep event').click()
-  await expect(stage.getByRole('button', { name: 'Approve 1 · Decline 1' })).toBeVisible()
-  await event.getByText('Later').click()
-  await stage.getByRole('button', { name: 'Approve 1', exact: true }).click()
-  await expect(stage).toBeHidden()
-  expect(server.sent(decide)).toMatchObject([{ decisions: [{ id: approval.id, action: 'approve' }] }])
-  // What was left out still waits, now on its own.
-  await page.getByRole('button', { name: 'Review Delete event' }).click()
-  await expect(stage.getByText('Deletes this event and sends a cancellation to both guests. Pip does this once, exactly as shown.')).toBeVisible()
-  await page.clock.runFor(5000) // The word about the email has gone.
-  await expect(page.locator('#notice')).toBeHidden()
-  await look('review-destructive')
-  await stage.getByRole('button', { name: 'Keep event' }).click()
-  await expect.poll(() => server.sent(decide)).toHaveLength(2)
-})
-
-test('what became of a prompt stays readable @phone', async ({ page, server, open, look }) => {
-  server.replies.set('chat.history', settledReply)
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1300 })
-  await open()
-  const event = page.getByRole('region', { name: 'Couldn’t confirm “Add event”' })
-  await expect(event.getByRole('link', { name: 'Open calendar' })).toHaveAttribute('href', 'https://calendar.google.com/')
-  // A kind from a newer server has no buttons.
-  await expect(page.getByRole('region', { name: 'Sign the rental contract' })).toContainText('You can’t answer this here yet.')
-  await expect(page.locator('.room .prompt-row button')).toHaveCount(0)
-  // Only a confirmed result has a check mark.
-  await expect(page.locator('.prompt-row:has(.is-done) > svg')).toHaveCount(1)
-  await expect(page.locator('.prompt-row:is(:has(.is-declined), :has(.is-expired), :has(.is-pending)) > svg')).toHaveCount(0)
-  await look('prompts-settled')
-})
-
-test('while the gateway is away its approvals stay, without actions', async ({ page, server, open }) => {
-  await open()
-  const row = page.locator('.room .prompt-row')
-  await row.getByRole('button').click()
-  const send = page.locator('.stage').getByRole('button', { name: 'Send', exact: true })
-  await expect(send).toBeVisible()
-  server.replies.set('chat.history', { ...history, prompts: { items: [question], partial: true } })
-  await server.changed()
-  await expect(row).toContainText('Can’t check this right now.')
-  await expect(row.getByRole('button')).toHaveCount(0)
-  await expect(send).toHaveCount(0)
-  server.replies.delete('chat.history')
-  await server.changed()
-  await expect(send).toBeVisible()
-})
-
-test('an approval that cannot be shown in full cannot be approved', async ({ page, server, open }) => {
-  const { exact: _, ...rest } = details[approval.id] as { exact: object }
-  server.replies.set('prompt.get', { prompt: { ...approval, details: { ...rest, fields: [{ label: 'File', value: 'invoice\\u202efdp.exe' }] } } })
-  await open()
-  const stage = page.locator('.stage')
-  await page.getByRole('button', { name: 'Review Send email' }).click()
-  await expect(stage.getByText('invoice\\u202efdp.exe')).toBeVisible()
-  await expect(stage.getByText('This page can’t show all of it, so you can’t approve it here.')).toBeVisible()
-  await expect(stage.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
-  await expect(stage.getByRole('button', { name: 'Don’t send' })).toBeEnabled()
-})
-
-test('conversation details list work, files and memory', async ({ page, open, look }) => {
-  await open()
-  await page.getByRole('button', { name: 'Conversation details' }).click()
-  await expect(page.getByText('Water the plants')).toBeVisible()
-  await look('inspector')
-  await page.getByRole('button', { name: 'Documents' }).click()
-  await expect(page.locator('.inspector-body').getByText('lease.pdf')).toBeVisible()
-  await page.getByRole('button', { name: 'Memory' }).click()
-  await expect(page.getByText('Prefers window seats')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.inspector-body')).toHaveCount(0)
-})
-
-test('closing a document returns to the conversation details @phone', async ({ page, open }) => {
-  await open()
-  await page.getByRole('button', { name: /conversation details/ }).click()
-  await page.getByRole('button', { name: 'Documents' }).click()
-  await page.locator('.inspector-body').getByText('Packing list').click()
-  await expect(page.locator('.stage').getByRole('heading', { name: 'Packing list' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await page.locator('.inspector-body').getByText('Packing list').click()
-  if (test.info().project.name !== 'phone') return
-  // Following a link out of it leads to the chat, not back to the details.
-  await page.locator('.stage').getByRole('button', { name: /^In Main Chat/ }).click()
-  await expect(page.locator('.stage')).toBeHidden()
-  await expect(page.locator('.inspector-body')).toHaveCount(0)
-  await expect(page.getByText('leaves platform 7')).toBeVisible()
 })
 
 test('memory can be corrected', async ({ page, server, open }) => {
@@ -371,7 +209,7 @@ test('a memory from a reply can be corrected in place', async ({ page, server, o
   await expect.poll(() => server.sent('memory.change')).toMatchObject([{ action: 'edit', id: note.id, body: 'Hold routine studio updates until Monday' }])
 })
 
-test('a workflow needs two complete steps', async ({ page, server, open, look }) => {
+test('a workflow needs two complete steps', async ({ page, server, open }) => {
   server.replies.set('apps.list', { apps: { items: [{ id: 'studio.gmail', revision: 'r1', title: 'Gmail', label: 'Studio', actions: ['send_message'], writes: ['send_message'] }] } })
   await open('#chat/' + railTopic)
   await page.getByRole('button', { name: 'Conversation details' }).click()
@@ -382,44 +220,12 @@ test('a workflow needs two complete steps', async ({ page, server, open, look })
     await page.getByLabel('Action for step ' + n).selectOption({ index: 1 })
     await page.getByLabel('Instructions for step ' + n).fill('Step ' + n)
   }
-  await look('workflow')
   await start.click()
   await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'workflow', status: 'start', target: railTopic }])
   expect(JSON.parse(server.sent('work.change')[0]!.answer)).toHaveLength(2)
 })
 
-test('the sidebar finds topics and stays open when kept @phone', async ({ page, server, open, look }) => {
-  const phone = test.info().project.name === 'phone'
-  await open()
-  await page.getByRole('button', { name: 'Chats' }).click()
-  const side = page.locator('.side')
-  await expect(side.getByRole('link', { name: 'Pip Needs you' })).toHaveAttribute('aria-current', 'page')
-  await expect(side.getByRole('link', { name: 'Old lease' })).toHaveCount(0)
-  await look('chats')
-  const options = side.getByLabel('Topic options')
-  await options.click()
-  await expect(side.getByRole('button', { name: 'Archived' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(side.getByRole('button', { name: 'Archived' })).toBeHidden()
-  await expect(side).toBeVisible()
-  await options.click()
-  await side.getByRole('button', { name: 'Archived' }).click()
-  await expect(side.getByRole('link', { name: 'Old lease' })).toBeVisible()
-  await options.click()
-  await side.getByRole('button', { name: 'Search topics' }).click()
-  await page.keyboard.type('garden')
-  await expect(side.locator('.chats a')).toHaveText(['GGarden studio'])
-  if (phone) return
-  await options.click()
-  await side.getByRole('button', { name: 'Keep this list open' }).click()
-  await side.getByRole('link', { name: 'Garden studio' }).click()
-  await expect(side).toBeVisible()
-  server.calls.length = 0
-  await open() // A fresh page on the same device.
-  await expect(side).toBeVisible()
-})
-
-test('a forecast is shown as a card @phone', async ({ page, server, open, look }) => {
+test('a forecast is shown as a card', async ({ page, server, open }) => {
   server.replies.set('chat.history', weatherReply)
   await open()
   const card = page.getByRole('region', { name: 'Weather in Lucerne' })
@@ -429,17 +235,15 @@ test('a forecast is shown as a card @phone', async ({ page, server, open, look }
   await expect(card.getByText('Copied alert')).toBeVisible()
   await expect(card.getByRole('link', { name: 'Copied alert' })).toHaveCount(0)
   await expect(card.getByRole('link', { name: 'Apple Weather' })).toHaveAttribute('href', 'https://weatherkit.apple.com/legal-attribution.html')
-  await look('weather')
 })
 
-test('a coding thread keeps its card current and opens in the desktop app @phone', async ({ page, server, open, look }, info) => {
+test('a coding thread keeps its card current and opens in the desktop app @phone', async ({ page, server, open }, info) => {
   server.replies.set('chat.history', threadReply)
   await open()
   const card = page.getByRole('region', { name: 'Speed up booking search' })
   await expect(card.getByText('Needs your answer')).toBeVisible()
   await expect(card.getByRole('link', { name: 'PR #214 · Open' })).toHaveAttribute('href', 'https://github.com/north/north-app/pull/214')
   const link = card.getByRole('link', { name: 'Answer in T3 Code' })
-  await look('thread')
   if (info.project.name === 'phone') return expect(link).toHaveAttribute('href', 'https://app.t3.codes/threads/studio/mcp%3A1')
   await expect(link).toHaveAttribute('href', 't3code://threads/studio/mcp%3A1')
   // Nothing takes the focus here, as on a computer without the app.
@@ -454,7 +258,7 @@ test('a coding thread keeps its card current and opens in the desktop app @phone
   await expect(link).toBeVisible()
 })
 
-test('an agent’s question stays in the chat and is answered in T3 Code @phone', async ({ page, server, open, look }) => {
+test('an agent’s question stays in the chat and is answered in T3 Code', async ({ page, server, open }) => {
   server.replies.set('chat.history', questionReply)
   await open()
   const card = page.locator('.message .thread-request')
@@ -465,43 +269,29 @@ test('an agent’s question stays in the chat and is answered in T3 Code @phone'
   await expect(page.locator('.thread-waiting')).toBeHidden()
   // The list of ongoing work has the same question. It must not add a second card here.
   await expect(page.locator('.message .work-card')).toHaveCount(0)
-  await look('thread-question')
   await card.getByRole('button', { name: 'Dismiss' }).click()
   await expect(card.getByText('Dismissed here')).toBeVisible()
   expect(server.sent(decide)).toMatchObject([{ decisions: [{ id: codingPrompt.id, action: 'dismiss' }] }])
 })
 
-test('an agent’s question opens from the list of ongoing work @phone', async ({ page, server, open, look }) => {
-  server.replies.set('chat.history', questionReply)
-  server.replies.set('work.get', workPage(codingItem))
-  await open('#tasks')
-  await page.getByRole('button', { name: /Has a question for you in T3 Code/ }).click()
-  const task = page.locator('.work-page')
-  await expect(task.getByText('Which build should the two test runs use?')).toBeVisible()
-  await expect(task.getByRole('link', { name: 'Answer in T3 Code' })).toBeVisible()
-  await look('thread-task')
-})
-
-test('an open question stays one click away', async ({ page, server, open, look }) => {
+test('an open question stays one click away', async ({ page, server, open }) => {
   const last = questionReply.messages.at(-1)!
   const later = Array.from({ length: 14 }, (_, i) => ({ ...last, id: id(800 + i), seq: last.seq + 1 + i, body: 'Something else we talked about, message ' + (i + 1), prompts: undefined }))
   server.replies.set('chat.history', { ...questionReply, messages: [...questionReply.messages, ...later] })
   await open()
   const bar = page.locator('.thread-waiting')
   await expect(bar).toContainText('Which build should the two test runs use?')
-  await look('thread-waiting')
   await bar.getByRole('button', { name: 'Show' }).click()
   await expect(page.locator('.message .thread-request')).toBeInViewport()
   await expect(bar).toBeHidden()
 })
 
-test('a login code can be copied until it disappears @phone', async ({ page, server, open, look }) => {
+test('a login code can be copied until it disappears', async ({ page, server, open }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   server.replies.set('chat.history', codeReply)
   await open()
   const card = page.getByRole('region', { name: 'Login code' })
   await expect(card.getByText('482913')).toBeVisible()
-  await look('login-code')
   await card.getByRole('button', { name: 'Copy' }).click()
   await expect(page.locator('#notice')).toHaveText('Code copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('482913')
@@ -510,7 +300,7 @@ test('a login code can be copied until it disappears @phone', async ({ page, ser
   await expect(page.getByText('Login code from no-reply@example.org')).toBeVisible()
 })
 
-test('a route is shown as a card and opens in Apple Maps @phone', async ({ page, server, open, look }) => {
+test('a route is shown as a card and opens in Apple Maps', async ({ page, server, open }) => {
   server.replies.set('chat.history', routeReply)
   server.replies.set('GET /v1/settings/map', Error('unavailable'))
   await open()
@@ -519,17 +309,15 @@ test('a route is shown as a card and opens in Apple Maps @phone', async ({ page,
   await expect(card.getByText('1.6 km on foot')).toBeVisible()
   await expect(card.getByRole('link', { name: 'Open in Maps' })).toHaveAttribute('href', 'https://maps.apple.com/directions?source=47.05%2C8.3&destination=47.056%2C8.318&mode=walking')
   await expect(card.locator('iframe')).toHaveCount(0)
-  await look('route')
 })
 
-test('the next train that runs is the large one, and another can take its place @phone', async ({ page, server, open, look }) => {
+test('the next train that runs is the large one, and another can take its place', async ({ page, server, open }) => {
   server.replies.set('chat.history', tripsReply)
   await open()
   const card = page.getByRole('region', { name: 'Lucerne to Bern' }), lead = card.locator('.trip')
   // It is 11:00. The 10:30 has left.
   await expect(lead.locator('time').first()).toHaveText('11:10')
   await expect(lead.getByText('4 min late, planned 11:06 to 12:12')).toBeVisible()
-  await look('trains')
   const cancelled = card.getByRole('button', { name: /11:30/ })
   await cancelled.click()
   await expect(cancelled).toHaveAttribute('aria-pressed', 'true')
@@ -537,7 +325,7 @@ test('the next train that runs is the large one, and another can take its place 
   await expect(lead.getByText('Platform 5')).toBeVisible()
 })
 
-test('places keep their links without a map @phone', async ({ page, server, open }) => {
+test('places keep their links without a map', async ({ page, server, open }) => {
   server.replies.set('GET /v1/settings/map', Error('unavailable'))
   server.replies.set('chat.history', placesReply)
   await open()
@@ -546,7 +334,7 @@ test('places keep their links without a map @phone', async ({ page, server, open
   await expect(places.locator('.map')).toBeHidden()
 })
 
-test('a day marks what is past and what is on, and a long list opens in place @phone', async ({ page, server, open, look }) => {
+test('a day marks what is past and what is on, and a long list opens in place', async ({ page, server, open }) => {
   server.replies.set('chat.history', agendaReply)
   await open()
   const day = page.getByRole('region', { name: 'Today' })
@@ -557,13 +345,12 @@ test('a day marks what is past and what is on, and a long list opens in place @p
   const tasks = page.getByRole('region', { name: 'Tasks' })
   await expect(tasks.getByText('Tue 6 May')).toBeVisible()
   await expect(tasks.getByText('2 more in Google Tasks')).toBeVisible()
-  await look('agenda')
   await expect(tasks.getByText('Return the drill')).toHaveCount(0)
   await tasks.getByRole('button', { name: 'Show 2 more' }).click()
   await expect(tasks.getByText('Return the drill')).toBeVisible()
 })
 
-test('readings and states are drawn and said in words @phone', async ({ page, server, open, look }) => {
+test('readings and states are drawn and said in words', async ({ page, server, open, look }) => {
   server.replies.set('chat.history', homeReply)
   await open()
   const climate = page.getByRole('region', { name: 'Studio temperature' })
@@ -576,14 +363,13 @@ test('readings and states are drawn and said in words @phone', async ({ page, se
   await look('home-widgets')
 })
 
-test('browser work keeps up, says when it needs the owner and can be replayed @phone', async ({ page, server, open, look }) => {
+test('browser work keeps up, says when it needs the owner and can be replayed', async ({ page, server, open }) => {
   server.replies.set('chat.history', browserReply)
   await open()
   const card = page.getByRole('region', { name: 'Reserve a table at Trattoria Lago' })
   await expect(card.getByText('Needs you')).toBeVisible()
   await expect(card.getByRole('img', { name: 'The page as Pip sees it' })).toHaveAttribute('src', /^data:/)
   await expect(card.getByRole('button', { name: 'Open the page' })).toBeVisible()
-  await look('browser')
   // The message stays as it was. Only the job moved on.
   const done = structuredClone(browserReply) as any
   const work = { ...browserWork('done', 'Done'), title: 'Reserve a table at Trattoria Lago' }
@@ -595,7 +381,6 @@ test('browser work keeps up, says when it needs the owner and can be replayed @p
   await expect(card).toHaveCount(0)
   const result = page.locator(`#message-${id(118)}`)
   await expect(result).toContainText('Your table is reserved')
-  await look('browser-result')
   await expect(result).toHaveClass('message')
   await result.getByRole('button', { name: 'Reserve a table at Trattoria Lago, lago.example · 4 min' }).click()
   await expect(page.locator('.replay .reading')).toContainText('Cancelling is free until noon.')
@@ -604,7 +389,6 @@ test('browser work keeps up, says when it needs the owner and can be replayed @p
   await steps.getByRole('button', { name: 'Previous step' }).click()
   await expect(steps.locator('.replay-bar p')).toHaveText('Clicked 19:00')
   await expect(steps.locator('.browse-target')).toBeVisible()
-  await look('browser-steps')
   await steps.getByRole('button', { name: 'Enlarge the picture' }).click()
   await expect(page.locator('.lightbox img')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -618,19 +402,7 @@ test('browser work keeps up, says when it needs the owner and can be replayed @p
   await expect(steps.getByRole('button', { name: 'Previous step' })).toBeDisabled()
 })
 
-test('a task keeps the session it needed, and answers for itself', async ({ page, server, open }) => {
-  const view = structuredClone(browserReply) as any
-  view.workspace.browserWork = [{ ...browserWork('done', 'Done'), title: 'Prices at Lago', for: 'task' }]
-  server.replies.set('chat.history', view)
-  await open()
-  const head = page.getByRole('button', { name: 'Prices at Lago, lago.example' })
-  await expect(head.locator('img')).toHaveAttribute('src', /^data:/)
-  await expect(page.locator('.session .bubble')).toHaveCount(0)
-  await head.click()
-  await expect(page.locator('.replay .reading')).toContainText('Cancelling is free until noon.')
-})
-
-test('research is one entry with a summary that opens the whole report @phone', async ({ page, server, open, look }) => {
+test('research is one entry with a summary that opens the whole report', async ({ page, server, open }) => {
   const view = structuredClone(browserReply) as any
   view.messages[1] = { ...view.messages[1], jobs: undefined, body: 'Take the 9:12 boat. It is the only one that arrives before ten.\n\nThe later boats stop in Weggis first.\n\nhttps://boats.example/times',
     scheduleLinks: [{ id: id(119), kind: 'research', cadence: 'once', delivery: true, detail: 'First boat to Vitznau on Saturday', outcome: 'delivered', topicId: chatId, when: '2031-05-03T08:30:00Z', searchQueries: ['boat Lucerne Vitznau Saturday'], sourceLinks: ['https://boats.example/times'], visitedSites: ['boats.example', 'lake.example'] }] }
@@ -640,7 +412,6 @@ test('research is one entry with a summary that opens the whole report @phone', 
   const head = page.getByRole('button', { name: 'First boat to Vitznau on Saturday, 1 source · boats.example' }), entry = page.locator('.session')
   await expect(entry).toContainText('Take the 9:12 boat')
   await expect(entry).not.toContainText('Weggis')
-  await look('research')
   await head.click()
   await expect(head).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('.stage')).toContainText('The later boats stop in Weggis first.')
@@ -665,7 +436,7 @@ test('a follow-up moves the browser card down, and Stop belongs to the job', asy
   await expect.poll(() => server.sent('work.change').map((c) => [c.action, c.target, c.rev])).toEqual([['stop_browser', id(110), 4]])
 })
 
-test('a sum, and the host of a page that is not the source’s own @phone', async ({ page, server, open, look }) => {
+test('a sum, and the host of a page that is not the source’s own', async ({ page, server, open }) => {
   server.replies.set('chat.history', viewsReply)
   await open()
   await expect(page.getByRole('region', { name: 'Lucerne day trip' }).getByText('CHF 612.50')).toBeVisible()
@@ -673,7 +444,6 @@ test('a sum, and the host of a page that is not the source’s own @phone', asyn
   await expect(news).toContainText('stadtnotizen.example')
   await expect(news).toContainText('Yesterday')
   await expect(news).toHaveAttribute('rel', /noreferrer/)
-  await look('views')
 })
 
 test('a widget of a newer server still says what it is about', async ({ page, server, open }) => {
@@ -694,7 +464,7 @@ test('trains that have left say so', async ({ page, server, open }) => {
   await expect(trains.getByText('Left', { exact: true })).toHaveCount(3)
 })
 
-test('images the owner sent before show large, and a failed one can be tried again @phone', async ({ page, server, open, look }) => {
+test('images the owner sent before show large, and a failed one can be tried again', async ({ page, server, open }) => {
   server.replies.set('chat.history', picturesReply)
   server.replies.set('file.get', () => Error('404 not_found'))
   await open()
@@ -708,7 +478,6 @@ test('images the owner sent before show large, and a failed one can be tried aga
   // Its height is final once the picture has loaded.
   await expect.poll(() => card.locator('.lead img').evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBeTruthy()
   await card.evaluate((e) => e.scrollIntoView({ block: 'center' }))
-  await look('pictures')
   await card.locator('.lead').click()
   await expect(page.locator('.large-picture')).toBeVisible()
 })

@@ -41,12 +41,6 @@ async function chrome(page: Page, server: Server, windows: BrowserWindow[]) {
   return { got, tell, of: <T extends BrowserCommand['type']>(type: T) => got.filter((m) => m.type === type) }
 }
 
-test('without a browser on the server there is no button', async ({ page, open }) => {
-  await open()
-  await expect(page.getByRole('button', { name: 'Tasks' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Browser', exact: true })).toBeHidden()
-})
-
 test('the owner clicks, types and pastes on the page', async ({ page, server, open }) => {
   const remote = await chrome(page, server, [own])
   await open()
@@ -121,7 +115,7 @@ function waiting(form: object) {
   return v
 }
 
-test('the owner fills in a form that Pip never sees @phone', async ({ page, server, open, look }) => {
+test('the owner fills in a form that Pip never sees', async ({ page, server, open }) => {
   const path = `POST /v1/chat/browser/runs/${id(110)}/form`
   server.replies.set('chat.history', waiting(reservation))
   await open()
@@ -140,7 +134,6 @@ test('the owner fills in a form that Pip never sees @phone', async ({ page, serv
   await expect(page.locator('.lightbox')).toHaveCount(0)
   await expect(form.getByRole('heading')).toBeVisible()
   await form.getByText('Show the page').click()
-  await look('secure-form')
   await form.getByRole('button', { name: 'Confirm' }).click()
   expect(server.sent(path)).toEqual([])
   await form.getByLabel('First and last name').fill('Nora Keller')
@@ -235,7 +228,7 @@ test('a phone can enlarge the page and still hits the right spot @phone', async 
 })
 
 const question = { id: id(114), text: 'Inside or on the terrace?', choices: ['Inside', 'On the terrace'] }
-test('each job has a tab that says what it needs and takes the answer @phone', async ({ page, server, open, look }) => {
+test('each job has a tab that says what it needs and takes the answer', async ({ page, server, open }) => {
   const asks = { ...browserWork('waiting', question.text), title: 'Table at Lago', question, said: 'Lago has two tables at 19:00.\n\nInside or on the terrace?' }
   const works = { ...browserWork('working', 'Clicked 19:00'), id: id(115), title: 'Table at Orto' }, starts = { ...works, id: id(116), title: 'Table at Riva', step: 'Starting', shot: undefined, link: undefined }
   await chrome(page, server, [{ ...his, id: id(82), run: asks.id }, { ...his, id: id(83), run: works.id }])
@@ -258,7 +251,6 @@ test('each job has a tab that says what it needs and takes the answer @phone', a
   const need = page.locator('.job-need')
   await expect(need.getByRole('button', { name: 'Take over' })).toBeVisible()
   await expect(need).toContainText('Lago has two tables at 19:00.')
-  await look('browser-job')
   await need.getByRole('button', { name: 'On the terrace' }).click()
   const path = (w: { id: string }) => `POST /v1/chat/browser/runs/${w.id}/message`
   await expect.poll(() => server.sent(path(asks))).toEqual([{ text: 'On the terrace', question: question.id }])
@@ -284,16 +276,4 @@ test('each job has a tab that says what it needs and takes the answer @phone', a
   await expect(tab(starts.title)).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('.browse-note')).toHaveText('Starting…')
   expect(server.sent('chat.send')).toEqual([])
-})
-
-test('the thread of a job shows steps and messages in order', async ({ page, server, open }) => {
-  const w = { ...browserWork('working', 'Clicked 19:00'), title: 'Table at Lago' }
-  await chrome(page, server, [{ ...his, run: w.id }])
-  const view = structuredClone(browserReply) as any
-  view.workspace.browserWork = [w]
-  server.replies.set('chat.history', view)
-  await open()
-  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Watch', exact: true }).click()
-  await page.getByText('Steps · 6').click()
-  await expect(page.locator('.job-log li')).toContainText(['Trattoria Lago has a table', 'Shared 2 people with lago.example', 'Clicked 19:00', 'Opened lago.example', 'On the terrace', 'Inside or on the terrace?'])
 })

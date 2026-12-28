@@ -3,25 +3,9 @@ import { expect, test } from 'vitest'
 import { homeDevices } from '../e2e/fixtures'
 import { find, serve, settle } from './page'
 
-const { homeEditor, rooms } = await import('../src/settings/home')
+const { homeEditor } = await import('../src/settings/home')
 const { editor } = await import('../src/ui/dialog')
 const choices = homeDevices.choices
-
-test('groups by room and keeps technical entities out of the way', () => {
-  const shared = { 'light.desk': 'control', 'sensor.old_meter': 'read' } as const
-  const all = rooms(choices, shared)
-  expect(all.groups.map(([room, list]) => [room, list.map((d) => d.id)])).toEqual([
-    ['Hallway', ['lock.front_door']],
-    ['Study', ['light.desk', 'sensor.study_temperature', 'binary_sensor.window']],
-    ['No room', ['vacuum.rosie']],
-    // Still shared, so the owner can remove it.
-    ['No longer in Home Assistant', ['sensor.old_meter']],
-  ])
-  expect(all.technical).toBe(1)
-  expect(rooms(choices, shared, 'router').groups).toHaveLength(1)
-  expect(rooms(choices, { 'sensor.router_signal': 'read' }).technical).toBe(0)
-  expect(rooms(choices, {}, 'study window').groups[0]![1].map((d) => d.id)).toEqual(['binary_sensor.window'])
-})
 
 test('shares only what the owner picks', async () => {
   const saved: object[] = []

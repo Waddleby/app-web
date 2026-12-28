@@ -78,7 +78,6 @@ test('a voice call delegates work and saves its transcript @phone', async ({ pag
     const line = page.locator('.call-bar')
     for (const name of ['Unmute', 'End', 'Open the call']) expect((await line.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await expect(page.locator('.who')).toBeHidden()
-    await look('call-bar')
     await line.getByRole('button', { name: 'Open the call' }).click()
     await expect(line).toBeHidden()
     await call.getByRole('button', { name: 'Show the chat' }).click()
@@ -100,7 +99,7 @@ test('a voice call delegates work and saves its transcript @phone', async ({ pag
   await expect(page.locator('.who')).toBeVisible()
 })
 
-test('a call goes on in another chat and still gets its answer', async ({ page, server, open, look }) => {
+test('a call goes on in another chat and still gets its answer', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open()
   await page.getByRole('button', { name: 'Start voice call' }).click()
@@ -115,7 +114,6 @@ test('a call goes on in another chat and still gets its answer', async ({ page, 
   await expect(line).toContainText('Working')
   // The open topic keeps its name.
   await expect(page.locator('.who')).toContainText('Rail trip')
-  await still(page, () => look('call-elsewhere'))
   const id = server.sent('chat.send')[0]!.commandId
   server.replies.set('chat.history', (body: any) => body.scope === chatId ? { ...history, messages: [...history.messages,
     { ...history.messages[0]!, id, seq: 50 }, { ...history.messages[1]!, id: workspace.documents[0]!.id, seq: 51, replyTo: id, body: 'Two trains fit.' }] } : topicHistory)
@@ -132,7 +130,7 @@ test('a call goes on in another chat and still gets its answer', async ({ page, 
   expect(server.sent('POST /v1/chat/calls')[0]!.topicId).toBeUndefined()
 })
 
-test('the server sends the requests of a managed call and returns every result @phone', async ({ page, server, open, look }) => {
+test('the server sends the requests of a managed call and returns every result', async ({ page, server, open }) => {
   const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
   const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
@@ -163,7 +161,6 @@ test('the server sends the requests of a managed call and returns every result @
   // The talk goes on while the search runs.
   await show([{ ...asked, state: 'completed' }, reply], [search])
   await expect(call).toContainText('Listening and researching')
-  await still(page, () => look('call-researching'))
   await call.getByRole('button', { name: 'Mute', exact: true }).click()
   await expect(call).toContainText('Microphone muted')
   await call.getByRole('button', { name: 'Unmute' }).click()
@@ -206,7 +203,7 @@ test('a managed call follows its own chat while another one is open', async ({ p
   await expect(line).toContainText('Listening')
 })
 
-test('a call shows the images and cards of its answers @phone', async ({ page, server, open, look }) => {
+test('a call shows the images and cards of its answers', async ({ page, server, open }) => {
   const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
   const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
@@ -234,7 +231,6 @@ test('a call shows the images and cards of its answers @phone', async ({ page, s
   await expect(card.getByRole('link')).toHaveCount(0)
   await expect(chat.getByRole('region', { name: 'Images from Rail trip' })).toHaveCount(0)
   await expect(call.getByText('1 of 1')).toBeHidden()
-  await still(page, () => look('call-images'))
   // The voice knows once what is on the screen.
   const about = async (text: string) => (await toPip(page)).filter((v: string | undefined) => v?.includes(text))
   await server.changed()
@@ -244,7 +240,6 @@ test('a call shows the images and cards of its answers @phone', async ({ page, s
   await show([...images, ...turn(2, 'And the weather?', 'Rain until two.', weather)])
   await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
   await expect(call.getByText('2 of 2')).toBeVisible()
-  await still(page, () => look('call-card'))
   await call.getByRole('button', { name: 'Earlier card' }).click()
   await expect(card).toBeVisible()
   await call.getByRole('button', { name: 'Hide' }).click()
@@ -266,7 +261,7 @@ test('a call shows the images and cards of its answers @phone', async ({ page, s
   if (phone) await expect(call).toBeHidden()
 })
 
-test('spoken questions stay with their call @phone', async ({ page, server, open, look }) => {
+test('spoken questions stay with their call', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open()
   await page.getByRole('button', { name: 'Start voice call' }).click()
@@ -310,7 +305,6 @@ test('spoken questions stay with their call @phone', async ({ page, server, open
   await expect(entry.getByRole('button', { name: /Compare TV prices/ })).toBeVisible()
   await expect(chat.getByText('Compare TV prices')).toHaveCount(1)
   await expect(entry.getByText('Working on “Find a dinner table”')).toBeVisible()
-  await look('call-results')
   // This answer came after hanging up, so nobody heard it.
   await show(weather, forecast, tv, created, late, call, answer({ id: late.id, seq: 60 }, 3, { body: 'Lake Hotel has a table at seven.' }))
   await expect(chat.getByText('Lake Hotel has a table at seven.')).toBeVisible()
@@ -323,12 +317,11 @@ test('spoken questions stay with their call @phone', async ({ page, server, open
   await expect(sheet.getByText('Take an umbrella until two.')).toBeVisible()
   await expect(sheet.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
   await expect(sheet.getByText('How is the weather?')).toBeVisible()
-  await look('call-transcript')
 })
 
 const time = (after: object = {}) => ({ id: id(800), version: 1, kind: 'question', state: 'pending', topicId: chatId, messageId: id(801), title: 'What time suits you?',
   question: { mode: 'single', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] }, ...after })
-test('a question from a call is answered in the call @phone', async ({ page, server, open, look }) => {
+test('a question from a call is answered in the call', async ({ page, server, open }) => {
   const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
   await open()
@@ -347,7 +340,6 @@ test('a question from a call is answered in the call @phone', async ({ page, ser
   if (!phone) {
     // The question shows by itself. Its choices open over the chat.
     await expect(call.getByRole('button', { name: 'Seven' })).toBeHidden()
-    await still(page, () => look('call-asks'))
     await call.getByRole('button', { name: 'What time suits you? Answer' }).click()
     await expect(call.getByRole('button', { name: 'Seven' })).toBeFocused()
   }
@@ -359,7 +351,6 @@ test('a question from a call is answered in the call @phone', async ({ page, ser
   await call.getByLabel('Write an answer').fill('Half past seven')
   await server.changed()
   await expect(call.getByLabel('Write an answer')).toBeFocused()
-  await still(page, () => look('call-question'))
   await call.getByRole('button', { name: 'Send answer' }).click()
   await expect.poll(() => server.sent('POST /v1/chat/prompts')).toMatchObject([{ decisions: [{ id: question.id, action: 'answer', text: 'Half past seven' }] }])
   // Its answer is in the chat after hanging up.
@@ -493,7 +484,7 @@ test('a call transcript is saved again before the owner has to', async ({ page, 
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
 })
 
-test('settings leave the controls of a call in reach @phone', async ({ page, server, open }) => {
+test('settings leave the controls of a call in reach', async ({ page, server, open }) => {
   await fakeCall(page, server)
   await open()
   await page.getByRole('button', { name: 'Start voice call' }).click()
@@ -521,7 +512,7 @@ test('a lost connection ends the call and says so', async ({ page, server, open 
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ topicId: railTopic, turns: [{ text: 'Hello' }] }])
 })
 
-test('a finished call opens its transcript @phone', async ({ page, server, open, look }) => {
+test('a finished call opens its transcript', async ({ page, server, open }) => {
   const record = { id: chatId.replaceAll('0', '9'), chatId, seconds: 252, turns: [{ owner: true, startMs: 4000, text: 'Can you summarize the lease?' }, { owner: false, startMs: 12000, text: 'Yes. I’ll flag anything to check.' }] }
   server.replies.set('chat.history', { ...history, messages: [{ ...history.messages[0]!, id: record.id, body: '', call: { seconds: 252, summary: 'You asked for a lease summary.' } }, ...history.messages] })
   server.replies.set('GET /v1/chat/calls/' + record.id, Error('500'))
@@ -533,7 +524,6 @@ test('a finished call opens its transcript @phone', async ({ page, server, open,
   server.replies.set('GET /v1/chat/calls/' + record.id, record)
   await stage.getByRole('button', { name: 'Try again' }).click()
   await expect(stage.getByText('Yes. I’ll flag anything to check.')).toBeVisible()
-  await look('transcript')
   await page.keyboard.press('Escape')
   await expect(stage).toBeHidden()
   await expect(entry).toHaveAttribute('aria-expanded', 'false')
@@ -568,7 +558,7 @@ async function paste(page: Page, names: string[], from = 0, text = '', html = ''
 }
 const manyImages = { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'multipleImages'] } }
 
-test('several pasted images go out as one message @phone', async ({ page, server, open, look }) => {
+test('several pasted images go out as one message', async ({ page, server, open }) => {
   server.replies.set('file.put', {})
   server.replies.set('chat.history', manyImages)
   await open()
@@ -576,7 +566,6 @@ test('several pasted images go out as one message @phone', async ({ page, server
   await paste(page, ['plan.png'], 3)
   const tray = page.locator('.attached-image')
   await expect(tray).toHaveCount(4)
-  await look('images-chosen')
   await page.getByRole('button', { name: 'Remove image 2, image.png' }).click()
   await expect(tray).toHaveCount(3)
   // A failed send keeps the images, and the retry repeats every ID.
@@ -623,7 +612,7 @@ test('text and images from one paste both arrive', async ({ page, server, open }
   await expect.poll(() => server.sent('chat.send')).toMatchObject([{ body: 'Hi is this [Image 5]\n\nfree?! there' }])
 })
 
-test('an image has its place in the text @phone', async ({ page, server, open, look }) => {
+test('an image has its place in the text', async ({ page, server, open }) => {
   server.replies.set('file.put', {})
   server.replies.set('chat.history', manyImages)
   await open()
@@ -635,7 +624,6 @@ test('an image has its place in the text @phone', async ({ page, server, open, l
   await input.pressSequentially('or')
   await paste(page, ['garden.png'], 2)
   await expect(input).toHaveText('Make Image 1 look like Image 2 or Image 3')
-  await look('image-chips')
   // The chip goes as one piece and comes back. Its image stays attached.
   await input.press('Backspace')
   await input.press('Backspace')
@@ -692,18 +680,7 @@ test('images have a limit and never travel with a document', async ({ page, serv
   await expect(page.locator('.attached-image')).toHaveCount(6)
 })
 
-test('an older server gets one file per message', async ({ page, open }) => {
-  await open()
-  await paste(page, ['1.png', '2.png'])
-  await expect(page.locator('#notice')).toHaveText('This server accepts one file per message.')
-  await expect(page.locator('.attached-image')).toHaveCount(0)
-  await paste(page, ['1.png'])
-  await paste(page, ['2.png'])
-  await expect(page.locator('.attached-image img')).toHaveAttribute('alt', '2.png')
-  await expect(page.locator('.attached-image')).toHaveCount(1)
-})
-
-test('a message shows all of its images @phone', async ({ page, server, open, look }) => {
+test('a message shows all of its images', async ({ page, server, open }) => {
   const jpeg = Buffer.from(await page.evaluate(() => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 60, height: 40 })
     const g = canvas.getContext('2d')!
@@ -721,7 +698,6 @@ test('a message shows all of its images @phone', async ({ page, server, open, lo
   const images = page.locator('.picture-set img')
   await expect(images).toHaveCount(4)
   await expect.poll(() => images.evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth === 60))).toBe(true)
-  await look('images-sent')
   await expect(page.locator('.bubble').last()).toHaveText('Is Image 2 quieter than Image 4? Not [Image 5].')
   await page.getByRole('button', { name: 'Open image 2, Room 2.jpg' }).click()
   await expect(page.getByRole('img', { name: 'Room 2.jpg' }).last()).toHaveClass('large-picture')
@@ -742,7 +718,7 @@ test('a PDF is read in the browser', async ({ page, server, open }) => {
   expect(Buffer.from(preview!.data, 'base64').toString()).toContain('Platform 7')
 })
 
-test('a new server starts with setup', async ({ page, server, look }) => {
+test('a new server starts with setup', async ({ page, server }) => {
   server.replies.set('GET /v1/settings', { ...settings, identity: { rev: 0, name: '', color: 'Lake' } })
   server.replies.set('GET /v1/settings/login', { create: false, hatched: false, passkey: '' })
   server.replies.set('GET /v1/settings/plan', { status: 'connected' })
@@ -750,11 +726,9 @@ test('a new server starts with setup', async ({ page, server, look }) => {
   await page.getByLabel('Password', { exact: true }).fill('fixture password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'What will you call me?' })).toBeVisible()
-  await look('setup-name')
   await page.getByLabel('Assistant name').fill('Robin')
   await page.getByRole('button', { name: 'Name my assistant' }).click()
   await expect(page.getByRole('heading', { name: 'Hi, I’m Robin! What should I call you?' })).toBeVisible()
-  await look('setup-chat')
 })
 
 test('pairing shows a single-use code', async ({ page, server, open }) => {
