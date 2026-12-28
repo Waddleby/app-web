@@ -1,5 +1,5 @@
 import { call } from '../api/access'
-import type { GatewayAccount, HomeDevices, HomeSelection } from '../api/contract'
+import type { GatewayAccount, HomeAccess, HomeDevices, HomeSelection } from '../api/contract'
 import { dialog, editor, modal } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
 
@@ -9,6 +9,18 @@ const access: Record<Access, string> = { '': 'Not shared', read: 'View', control
 const noRoom = 'No room', gone = 'No longer in Home Assistant'
 // Long homes stay quick to scroll. Search narrows further.
 const shown = 200
+
+type Feature = keyof HomeAccess
+type Mode = 'read' | 'manage'
+// Says what a feature still reveals. The gateway enforces the choice, and `admin` lists what Home Assistant refuses other users.
+const features: { id: Feature; name: string; text: string; manage?: string; admin?: Mode[] }[] = [
+  { id: 'statistics', name: 'Long-term statistics', text: 'Years of averages, lows, highs and meter readings, only for devices you share below.' },
+  { id: 'traces', name: 'Automation runs', admin: ['read'], text: 'What recent runs did, only for automations and scripts you share below. A step can still mention other devices by name.' },
+  { id: 'logs', name: 'Logs', admin: ['read'], text: 'Recent warnings and errors of the whole home. Passwords, keys and the IDs of devices you don’t share are removed where Waddleby recognizes them. Names, addresses and unusual secrets can remain.' },
+  { id: 'repairs', name: 'Repairs', manage: 'Manage can also ignore an issue or show it again. You fix issues in Home Assistant.', text: 'Open issues of the whole home. The text can mention devices you don’t share.' },
+  { id: 'areas', name: 'Areas and devices', admin: ['manage'], manage: 'Manage can also create, rename and delete areas, and rename or move devices you share.', text: 'The names of all areas, and where the devices you share are.' },
+  { id: 'updates', name: 'Updates', admin: ['manage'], manage: 'Manage can also install one, with a backup first where possible.', text: 'All available updates with their versions and release notes. This includes the names of devices you don’t share.' },
+]
 
 /** Groups devices by room. Technical entities appear once shared or searched for. */
 export function rooms(choices: Choice[], shared: HomeSelection, query = '') {
@@ -35,7 +47,7 @@ export function rooms(choices: Choice[], shared: HomeSelection, query = '') {
 export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: () => unknown = () => {}) {
   modal('Devices · ' + account.name)
   editor.classList.add('permissions')
-  editor.append(el('p', '', 'Pip sees only what you share here. With Control it can also suggest actions, and you approve each one.'))
+  editor.append(el('p', '', 'Pip sees only what you share here. With Control or Manage it can also suggest changes, and you approve each one.'))
   const status = el('p', 'blank', 'Loading your devices…')
   status.setAttribute('role', 'status')
   const cancel = button('Cancel', () => dialog.close())
@@ -56,7 +68,9 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
   function render(page: HomeDevices, choices: Choice[]) {
     const selection: Record<string, Exclude<Access, ''>> = {}
     for (const [id, mode] of Object.entries(page.devices)) if (mode) selection[id] = mode
-    const before = JSON.stringify(Object.entries(selection).sort())
+    const chosen: HomeAccess = { ...page.access }
+    const state = () => JSON.stringify([Object.entries(selection).sort(), Object.entries(chosen).sort()])
+    const before = state()
     const open = new Set<string>()
     const controls = el('div', 'permission-controls')
     const search = el('input')
@@ -69,11 +83,11 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
     const error = el('p', 'error')
     error.setAttribute('role', 'alert')
     error.hidden = true
-    const save = button('Save devices', submit, 'primary')
+    const save = button('Save access', submit, 'primary')
     const footer = el('div', 'actions')
     footer.append(count, cancel, save)
     status.remove()
-    editor.append(controls, list, error, footer)
+    editor.append(more(), controls, list, error, footer)
     search.oninput = draw
     draw()
 
@@ -85,7 +99,43 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
       const modes = Object.values(selection)
       const acts = modes.filter((m) => m === 'control').length
       count.textContent = modes.length ? modes.length + ' shared' + (acts ? ' · ' + acts + ' with control' : '') : 'Nothing shared'
-      save.disabled = JSON.stringify(Object.entries(selection).sort()) === before
+      save.disabled = state() === before
+    }
+    /** Everything beyond devices. Each starts off. */
+    function more() {
+      const box = el('details', 'home-more'), head = el('summary'), rows = el('div', 'permission-list')
+      const title = () => {
+        const on = Object.keys(chosen).length
+        head.textContent = 'More from Home Assistant · ' + (on ? on + ' on' : 'Off')
+      }
+      for (const f of features) {
+        const row = el('div', 'permission-row'), text = el('div', 'home-device'), input = el('select')
+        input.setAttribute('aria-label', f.name)
+        for (const [mode, label] of [['', 'Off'], ['read', 'View'], ...(f.manage ? [['manage', 'Manage']] : [])]) input.add(new Option(label, mode))
+        input.value = chosen[f.id] ?? ''
+        const warning = el('small', 'home-warning')
+        text.append(el('span', '', f.name), el('small', '', f.text + (f.manage ? ' ' + f.manage : '')), warning)
+        const update = () => {
+          const mode = chosen[f.id]
+          warning.textContent = page.admin === false && mode && f.admin?.includes(mode) ? 'Home Assistant refuses this for your current token. It needs one from an administrator.'
+            : page.admin === false && mode && f.id === 'updates' ? 'Full release notes need an administrator’s token.' : ''
+          warning.hidden = !warning.textContent
+        }
+        input.onchange = () => {
+          const mode = input.value
+          if (mode) Object.assign(chosen, { [f.id]: mode })
+          else delete chosen[f.id]
+          update()
+          title()
+          summary()
+        }
+        update()
+        row.append(text, input)
+        rows.append(row)
+      }
+      title()
+      box.append(head, el('p', '', 'An administrator’s token can do everything in Home Assistant. Only use one if you need it here. What Pip reads goes to its model provider.'), rows)
+      return box
     }
     function options(name: string, control: boolean, mixed = false) {
       const input = el('select')
@@ -151,7 +201,7 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: 
       editor.inert = true
       error.hidden = true
       try {
-        await call('/home', 'POST', { action: 'save', id: account.id, rev: page.rev, devices: selection })
+        await call('/home', 'POST', { action: 'save', id: account.id, rev: page.rev, devices: selection, access: chosen })
         dialog.close()
         await saved()
       } catch (e) {

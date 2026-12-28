@@ -446,11 +446,31 @@ test('home devices are shared only after the owner picks them', async ({ page, s
   await page.getByLabel('Window', { exact: true }).selectOption('read')
   await page.getByLabel('All in Hallway').selectOption('control')
   await page.getByLabel('All in No longer in Home Assistant').selectOption('')
-  await page.getByRole('button', { name: 'Save devices' }).click()
-  await expect(page.locator('#notice')).toHaveText('Devices saved for Flat')
+  await page.getByRole('button', { name: 'Save access' }).click()
+  await expect(page.locator('#notice')).toHaveText('Access saved for Flat')
   expect(server.sent('POST /v1/settings/home')[1]).toEqual({
-    action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' },
+    action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' }, access: {},
   })
+})
+
+test('home features start off and say what they reveal and need', async ({ page, server, open, look }) => {
+  server.replies.set('GET /v1/settings', { ...settings, groups: { homeassistant: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'Home Assistant' }, entries: [{ id: homeAccount.id, name: 'Flat' }] } } })
+  server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount] })
+  server.replies.set('POST /v1/settings/home', homeDevices)
+  await open('#settings/connectors')
+  await page.getByRole('button', { name: /^Home Assistant.*Choose devices/ }).click()
+  await page.getByText('More from Home Assistant · Off').click()
+  for (const name of ['Long-term statistics', 'Automation runs', 'Logs', 'Repairs', 'Areas and devices', 'Updates']) await expect(page.getByLabel(name, { exact: true })).toHaveValue('')
+  await page.getByLabel('Long-term statistics').selectOption('read')
+  await page.getByLabel('Logs').selectOption('read')
+  await page.getByLabel('Areas and devices').selectOption('read')
+  await page.getByLabel('Updates').selectOption('manage')
+  await expect(page.getByText('More from Home Assistant · 4 on')).toBeVisible()
+  await expect(page.getByText('Home Assistant refuses this for your current token.')).toHaveCount(2)
+  await look('home-features')
+  await page.getByRole('button', { name: 'Save access' }).click()
+  await expect(page.locator('#notice')).toHaveText('Access saved for Flat')
+  expect(server.sent('POST /v1/settings/home')[1]).toMatchObject({ access: { statistics: 'read', logs: 'read', areas: 'read', updates: 'manage' } })
 })
 
 test('coding projects are shared only after the owner picks them', async ({ page, server, open, look }) => {

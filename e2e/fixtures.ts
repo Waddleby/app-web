@@ -286,7 +286,7 @@ export const ticketAccounts = {
 }
 export const homeAccount = { ...gatewaySettings.accounts[0]!, id: 'homeassistant_0123456789abcdef', name: 'Flat', service: 'homeassistant', poll: false, pollStatus: undefined, fixed: true, devices: 0, tools: [tool('read_device_history', 'allow'), tool('control_device', 'ask', false)] }
 export const homeDevices = {
-  rev: 'h1', devices: { 'light.desk': 'control', 'sensor.old_meter': 'read' },
+  rev: 'h1', devices: { 'light.desk': 'control', 'sensor.old_meter': 'read' }, access: {}, admin: false,
   choices: [
     { id: 'light.desk', name: 'Desk lamp', area: 'Study', actions: true },
     { id: 'sensor.study_temperature', name: 'Study temperature', area: 'Study', class: 'temperature' },

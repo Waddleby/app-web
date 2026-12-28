@@ -43,7 +43,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
   let accounts = []
   const forItem = id => accounts.filter(a => a.id === id || a.id.startsWith(id + '.'))
   const people = book => peopleEditor(providerTitle,book)
-  const devices = a => homeEditor(a, async () => { await refresh(); notice('Devices saved for ' + a.name) })
+  const devices = a => homeEditor(a, async () => { await refresh(); notice('Access saved for ' + a.name) })
   const projects = a => codingEditor(a, async () => { await refresh(); notice('Projects saved for ' + a.name) })
   function show(a, discover = false) {
     modal(accountName(a))
