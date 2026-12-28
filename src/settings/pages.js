@@ -35,7 +35,7 @@ export function display(key) {
         '',
         () => {
           modal('ChatGPT')
-          chatGPT(editor, { el, button }, () => {})
+          chatGPT(editor, { el, button }, () => {}, true)
           editor.append(button('Close', () => dialog.close(), 'secondary'))
         },
         '›',
