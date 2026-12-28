@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { Prompt, PromptDetails } from '../src/api/contract'
 import { approval as listed, details, history, question as asks } from '../e2e/fixtures'
 import { find, type Request, serve, settle } from './page'
@@ -72,10 +72,13 @@ test('two quick clicks send one decision', async () => {
   expect(await again).toEqual([{ id: listed.id, state: 'declined', result: 'Handled' }])
 })
 test('an expired approval cannot be approved', async () => {
-  list([email({ expiresAt: later(40) })])
-  await open(store.prompts[0]!)
+  vi.useFakeTimers()
+  onTestFinished(() => { vi.useRealTimers() })
+  list([email({ expiresAt: later(600_000) })])
+  review(store.prompts[0]!)
+  await vi.advanceTimersByTimeAsync(599_000)
   expect(find('Send', stage())).toBeTruthy()
-  await new Promise((resolve) => setTimeout(resolve, 120))
+  await vi.advanceTimersByTimeAsync(2000)
   expect(stage().textContent).toContain('This has expired.')
   expect(find('Send', stage())).toBeFalsy()
   expect(waiting()).toEqual([])
@@ -163,6 +166,10 @@ test('a lost reply is asked for again with the same command', async () => {
   answer = () => 502
   press('Send')
   await settle()
+  // The connection can also break without any status.
+  answer = () => { throw TypeError('Failed to fetch') }
+  press('Check again')
+  await settle()
   expect(stage().textContent).toContain('this may have worked')
   expect(find('Send', stage())).toBeFalsy()
   expect(find('Don’t send', stage())).toBeFalsy()
@@ -173,23 +180,32 @@ test('a lost reply is asked for again with the same command', async () => {
   answer = done
   press('Check again')
   await settle()
-  expect(sent).toHaveLength(2)
+  expect(sent).toHaveLength(3)
   expect(sent[1]).toEqual(sent[0])
+  expect(sent[2]).toEqual(sent[0])
   expect(stage().hidden).toBe(true)
   expect(document.querySelector('#notice')!.textContent).toBe('Handled')
 })
-test('a refused decision explains itself and is not repeated', async () => {
-  list([question()])
-  serve(({ body }) => {
-    sent.push(body)
+test('a refused decision explains itself, is not repeated, and offers nothing once settled elsewhere', async () => {
+  list([email()])
+  await open(email())
+  serve(({ path, body }) => {
+    if (path === '/v1/chat/prompts') sent.push(body)
     return { error: 'prompt_changed' }
   })
   const reply = globalThis.fetch
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => ({ ...(await reply(path, init)), ok: false, status: 409 }))
-  await expect(decide([{ id: asks.id, action: 'decline' }])).rejects.toThrow('settled or changed in the meantime')
+  press('Send')
+  await settle()
+  expect(document.querySelector('#notice')!.textContent).toContain('settled or changed in the meantime')
   expect(attempts.size).toBe(0)
-  await decide([{ id: asks.id, action: 'decline' }]).catch(() => {})
+  await decide([{ id: listed.id, action: 'approve' }]).catch(() => {})
   expect(sent[1].commandId).not.toBe(sent[0].commandId)
+  // The next refresh brings what another device decided.
+  list([email({ state: 'declined', result: 'Not sent' })])
+  syncReview()
+  expect(stage().textContent).toContain('Not sent')
+  expect(find('Send', stage())).toBeFalsy()
 })
 test('an unknown outcome stays open, says so and offers no second try', async () => {
   answer = () => ({ outcomes: [{ id: listed.id, state: 'unknown', result: 'It may have been sent. Check Gmail before you ask again.' }] })

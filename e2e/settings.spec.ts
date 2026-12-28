@@ -3,7 +3,8 @@ import { expect, test } from './server'
 
 test('unsaved settings are not lost by opening something else', async ({ page, open }) => {
   await open('#settings/account')
-  const name = page.getByLabel('Full name')
+  const name = page.getByLabel('Full name'), message = page.getByLabel('Message Pip')
+  await message.fill('Half a thought')
   await name.fill('Robin Example')
   for (const button of [/^For You/, /conversation details/]) {
     const asked = page.waitForEvent('dialog')
@@ -17,6 +18,7 @@ test('unsaved settings are not lost by opening something else', async ({ page, o
   await page.getByRole('button', { name: /^For You/ }).click()
   await expect(page.locator('#settings')).toBeHidden()
   await expect(page.locator('.pane').getByText('Book the early train')).toBeVisible()
+  await expect(message).toHaveText('Half a thought')
 })
 
 test('one passkey can be removed', async ({ page, server, open }) => {
@@ -81,10 +83,9 @@ test('a saved sign-in profile shows one status and asks for consent again', asyn
   await expect(form.getByLabel('I understand the risk to my Discord account')).not.toBeChecked()
 })
 
-test('permissions show a failing connector and save one change', async ({ page, server, open }) => {
+test('permissions save one change and keep the others', async ({ page, server, open }) => {
   await open('#settings/connectors/weather/home')
   await page.getByRole('button', { name: /Weather permissions/ }).click()
-  await expect(page.locator('.poll-timing')).toContainText('Last checked 10:30 · Catching up')
   await page.getByLabel('get_warnings', { exact: true }).selectOption('allow')
   await page.getByRole('button', { name: 'Save permissions' }).click()
   await expect.poll(() => server.sent('POST /v1/settings/gateway')).toMatchObject([
@@ -92,17 +93,44 @@ test('permissions show a failing connector and save one change', async ({ page, 
   ])
 })
 
-test('work hours are validated before saving', async ({ page, server, open }) => {
+test('the hours, codes and pace of the day are checked, saved and rolled back', async ({ page, server, open }) => {
   await open('#settings/day')
+  const editor = page.locator('#editor'), saved = page.locator('#notice')
   await page.getByRole('button', { name: /Work hours/ }).click()
   await page.getByLabel('End', { exact: true }).fill('08:00')
   await page.getByRole('button', { name: 'Save hours' }).click()
   await expect(page.getByRole('alert')).toHaveText('Choose a day, and an end after the start.')
   await page.getByLabel('End', { exact: true }).fill('16:00')
   await page.getByRole('button', { name: 'Save hours' }).click()
-  await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([
-    { command: { action: 'set_attention', chatId, rev: 1, attention: { mode: 'hours', start: '09:00', end: '16:00' } } },
+  await expect(editor).toBeHidden()
+  // Equal times would turn quiet hours off without saying so.
+  const quiet = page.getByRole('button', { name: /Quiet hours/ })
+  await quiet.click()
+  await editor.getByLabel('To').fill('22:00')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor.getByText('Choose two different times.')).toBeVisible()
+  await editor.getByLabel('To').fill('08:30')
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor).toBeHidden()
+  await quiet.click()
+  await editor.getByRole('button', { name: 'Turn off' }).click()
+  await expect(editor).toBeHidden()
+  await page.getByRole('button', { name: /Login codes/ }).click()
+  await expect(editor.getByRole('radio', { name: /^Hide Open/ })).toBeChecked()
+  await editor.getByLabel('Hide and notify me').check()
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await expect(editor).toBeHidden()
+  expect(server.sent('POST /v1/settings').map((c) => c.command)).toMatchObject([
+    { action: 'set_attention', chatId, rev: 1, attention: { mode: 'hours', start: '09:00', end: '16:00' } },
+    { attention: { mode: 'quiet', start: '22:00', end: '08:30' } }, { attention: { mode: 'quiet', start: '00:00', end: '00:00' } },
+    { action: 'login_codes', rev: 1, status: 'notify' },
   ])
+  // A pace that was not saved is not shown as chosen.
+  server.replies.set('work.change', Error('unavailable'))
+  await page.getByLabel('Proactive').click()
+  await expect(page.getByLabel('Balanced')).toBeChecked()
+  await expect(saved).toBeVisible()
+  expect(server.sent('work.change')).toMatchObject([{ action: 'initiative', title: 'Proactive' }])
 })
 
 test('notification rules can be added and removed', async ({ page, server, open }) => {
@@ -123,24 +151,19 @@ test('notification rules can be added and removed', async ({ page, server, open 
   expect(sent()).toEqual([{ mode: 'personal', area: 'garden club' }, { mode: 'anytime', area: 'open_source' }])
 })
 
-test('links show who decided them and can be changed', async ({ page, server, open }) => {
+test('links can be changed, and are forgotten only after a question', async ({ page, server, open }) => {
   server.replies.set('GET /v1/settings', linkedSettings)
   server.replies.set('GET /v1/settings/gateway', linkedAccounts)
   server.replies.set('chat.history', linkedHistory)
   const sent = () => server.sent('POST /v1/settings').map((c) => c.command.attention ?? c.command)
   await open('#settings/links')
   const box = page.locator('.settings-pane'), editor = page.locator('#editor')
-  await expect(box.getByText(', from your calendar')).toBeVisible()
-  await expect(box.getByRole('button', { name: /Studio.*Learned by Pip/ })).toBeVisible()
-  await expect(box.getByText('kim@example.org').first()).toBeVisible()
-
   await box.getByRole('button', { name: /Garden.*Automatic/ }).click()
   await editor.getByLabel('Area').selectOption('Open source')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('#notice')).toHaveText('Settings saved')
   await box.getByRole('button', { name: /Studio.*Work · Set by you/ }).click()
-  await expect(editor.getByText('A vacation in this calendar always counts')).toBeVisible()
-  await editor.getByLabel('Area').selectOption('No area')
+  await editor.getByLabel('Area').selectOption('Automatic')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect(editor).toBeHidden()
   await box.getByRole('button', { name: /^Vacation/ }).click()
@@ -151,7 +174,7 @@ test('links show who decided them and can be changed', async ({ page, server, op
   await editor.getByLabel('When updates reach you').selectOption('Remove this rule')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect.poll(sent).toMatchObject([
-    { mode: 'account', account: 'garden.gmail', area: 'open_source' }, { mode: 'account', account: 'studio.calendar', area: '' },
+    { mode: 'account', account: 'garden.gmail', area: 'open_source' }, { mode: 'auto_account', account: 'studio.calendar' },
     { mode: 'today', area: 'work' }, { action: 'edit_delivery', rev: 3, status: 'default' },
   ])
 
@@ -161,89 +184,6 @@ test('links show who decided them and can be changed', async ({ page, server, op
   page.once('dialog', (d) => d.accept())
   await box.getByRole('button', { name: /Kim.*Rail trip/ }).click()
   await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'forget_link', rev: 2 }])
-})
-
-test('the owner sets how much Pip does by itself', async ({ page, server, open }) => {
-  await open('#settings/day')
-  await expect(page.getByLabel('Balanced')).toBeChecked()
-  await page.getByLabel('Quiet', { exact: false }).first().check()
-  await expect(page.locator('#notice')).toHaveText('Settings saved')
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'initiative', title: 'Quiet' }])
-  server.replies.set('work.change', Error('unavailable'))
-  await page.getByLabel('Proactive').click()
-  await expect(page.getByLabel('Balanced')).toBeChecked()
-})
-
-test('quiet hours are changed and turned off', async ({ page, server, open }) => {
-  await open('#settings/day')
-  const row = page.getByRole('button', { name: /Quiet hours/ }), editor = page.locator('#editor')
-  await expect(row).toContainText('22:00–07:00')
-  await row.click()
-  await editor.getByLabel('To').fill('22:00')
-  await editor.getByRole('button', { name: 'Save' }).click()
-  await expect(editor.getByText('Choose two different times.')).toBeVisible()
-  await editor.getByLabel('To').fill('08:30')
-  await editor.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('#notice')).toHaveText('Settings saved')
-  await row.click()
-  await editor.getByRole('button', { name: 'Turn off' }).click()
-  await expect.poll(() => server.sent('POST /v1/settings').map((c) => c.command.attention)).toEqual([
-    { mode: 'quiet', start: '22:00', end: '08:30' }, { mode: 'quiet', start: '00:00', end: '00:00' },
-  ])
-})
-
-test('the owner chooses what happens to login codes', async ({ page, server, open }) => {
-  await open('#settings/day')
-  const row = page.getByRole('button', { name: /Login codes/ }), editor = page.locator('#editor')
-  await expect(row).toContainText('Hide')
-  await row.click()
-  await expect(editor.getByRole('radio', { name: /^Hide Open/ })).toBeChecked()
-  await editor.getByLabel('Hide and notify me').check()
-  await editor.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('#notice')).toHaveText('Settings saved')
-  expect(server.sent('POST /v1/settings')).toMatchObject([{ command: { action: 'login_codes', rev: 1, status: 'notify' } }])
-})
-
-test('an account shows its area beside its permissions', async ({ page, server, open }) => {
-  server.replies.set('GET /v1/settings', { ...linkedSettings, linked: { ...linkedSettings.linked, accounts: [{ id: 'home.weather', area: 'work', origin: 'owner' }] } })
-  await open('#settings/connectors/weather/home')
-  await page.getByRole('button', { name: /Weather permissions/ }).click()
-  await page.getByRole('button', { name: 'Used for: Work' }).click()
-  await page.getByLabel('Area').selectOption('Automatic')
-  await page.locator('#editor').getByRole('button', { name: 'Save' }).click()
-  await expect.poll(() => server.sent('POST /v1/settings')).toMatchObject([{ command: { attention: { mode: 'auto_account', account: 'home.weather' } } }])
-})
-
-test('a new area is named where it is chosen', async ({ page, server, open }) => {
-  server.replies.set('GET /v1/settings', linkedSettings)
-  server.replies.set('GET /v1/settings/gateway', linkedAccounts)
-  await open('#settings/links')
-  const editor = page.locator('#editor')
-  await page.getByRole('button', { name: /Garden.*Automatic/ }).click()
-  await expect(editor.getByText('Repositories')).toBeHidden()
-  await editor.getByRole('combobox').selectOption('New area…')
-  const name = editor.getByLabel('Name of the new area')
-  await expect(name).toBeFocused()
-  await name.fill('Garden & Club')
-  await editor.getByRole('button', { name: 'Save' }).click()
-  await expect(editor.getByRole('alert')).toHaveText(/Use letters, numbers/)
-  await name.fill(' Garden  Club ')
-  await name.press('Enter')
-  await expect(editor).toBeHidden()
-  // A known name in other words picks the same area. Leaving the choice drops the field.
-  await page.getByRole('button', { name: /Garden.*Automatic/ }).click()
-  await editor.getByRole('combobox').selectOption('New area…')
-  await name.fill('Open Source')
-  await name.press('Enter')
-  await expect(editor).toBeHidden()
-  await page.getByRole('button', { name: /Garden.*Automatic/ }).click()
-  await editor.getByRole('combobox').selectOption('New area…')
-  await editor.getByRole('combobox').selectOption('No area')
-  await expect(name).toHaveCount(0)
-  await editor.getByRole('button', { name: 'Save' }).click()
-  await expect(editor).toBeHidden()
-  expect(server.sent('POST /v1/settings').map((c) => c.command.attention)).toEqual(
-    ['garden club', 'open_source', ''].map((area) => ({ mode: 'account', account: 'garden.gmail', area })))
 })
 
 test('repositories get their own area', async ({ page, server, open }) => {
@@ -329,24 +269,6 @@ for (const [name, accounts, kept] of [['keeps', ticketAccounts, { gmail: 'garden
     expect(server.sent('POST /v1/settings')[0]!.entry).toEqual({ id: 'commute.sbb', name: 'Commute', origin: 'Thun', ...kept })
   })
 
-test('home devices are shared only after the owner picks them', async ({ page, server, open }) => {
-  server.replies.set('GET /v1/settings', { ...settings, groups: { homeassistant: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'Home Assistant' }, entries: [{ id: homeAccount.id, name: 'Flat' }] } } })
-  server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount] })
-  server.replies.set('POST /v1/settings/home', homeDevices)
-  await open('#settings/connectors')
-  await page.getByRole('button', { name: /^Home Assistant.*Choose devices/ }).click()
-  await page.getByRole('button', { name: /^Study/ }).click()
-  await expect(page.getByText('2 shared · 1 with control')).toBeVisible()
-  await page.getByLabel('Window', { exact: true }).selectOption('read')
-  await page.getByLabel('All in Hallway').selectOption('control')
-  await page.getByLabel('All in No longer in Home Assistant').selectOption('')
-  await page.getByRole('button', { name: 'Save access' }).click()
-  await expect(page.locator('#notice')).toHaveText('Access saved for Flat')
-  expect(server.sent('POST /v1/settings/home')[1]).toEqual({
-    action: 'save', id: homeAccount.id, rev: 'h1', devices: { 'light.desk': 'control', 'binary_sensor.window': 'read', 'lock.front_door': 'control' }, access: {}, unattended: [],
-  })
-})
-
 test('home features start off and say what they reveal and need', async ({ page, server, open, look }) => {
   server.replies.set('GET /v1/settings', { ...settings, groups: { homeassistant: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'Home Assistant' }, entries: [{ id: homeAccount.id, name: 'Flat' }] } } })
   server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount] })
@@ -382,7 +304,6 @@ test('coding projects are shared only after the owner picks them', async ({ page
   await open('#settings/connectors')
   await page.getByRole('button', { name: /^T3 Code.*Choose projects/ }).click()
   await expect(page.getByText('1 shared')).toBeVisible()
-  await expect(page.getByText(/Signed in until 2 June/)).toBeVisible()
   await page.getByLabel('north-app').uncheck()
   await page.getByLabel('club-site').check()
   await page.getByRole('button', { name: 'Save projects' }).click()

@@ -5,6 +5,13 @@
   "rules": { "no-undef": "error", "no-restricted-globals": ["error", "name", "status", "event", "parent", "top", "length", "origin", "find"] },
   "overrides": [
     { "files": ["tools/**", "tests/**", "e2e/**", "*.config.ts"], "env": { "node": true } },
+    {
+      "files": ["tests/**/*.test.ts", "e2e/**"],
+      "rules": {
+        "no-restricted-globals": ["error", { "name": "setTimeout", "message": "Never wait on real time. Use page.clock or vi.useFakeTimers()." }],
+        "no-restricted-properties": ["error", { "property": "waitForTimeout", "message": "Never wait on real time. Use page.clock." }]
+      }
+    },
     { "files": ["src/**/*.ts"], "rules": { "no-undef": "off" } }
   ],
   "ignorePatterns": ["dist", "src/api/contract.ts"]

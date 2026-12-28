@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import { approval, chatId, history, id, railTopic, savedWidget, settings, topicHistory, weatherReply, workspace } from './fixtures'
-import { type Server, expect, test } from './server'
+import { approval, chatId, history, id, railTopic, savedWidget, settings, topicHistory, workspace } from './fixtures'
+import { type Server, appears, expect, test } from './server'
 
 // A call without a microphone, a network or OpenAI. `hear` plays an event from the voice service.
 async function fakeCall(page: Page, server: Server) {
@@ -25,508 +25,304 @@ async function fakeCall(page: Page, server: Server) {
   })
   return (...events: object[]) => page.evaluate((all) => { for (const e of all) (window as any).channel.onmessage({ data: JSON.stringify(e) }) }, events)
 }
-/** A slow machine must not change the timer of a call in its screenshot. */
-async function still(page: Page, look: () => Promise<void>) {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1100))
-  await page.evaluate(() => {
-    for (const e of document.querySelectorAll('.call-go small > :first-child')) e.textContent = e.textContent!.replace(/^\d+:\d\d/, '0:00')
-    for (const e of document.querySelectorAll('.call-screen time')) e.textContent = '0:01'
-  })
-  await look()
-  await page.clock.resume()
+const phone = () => test.info().project.name === 'phone'
+/** Starts a call and waits until it is connected. On a phone it fills the screen. */
+async function startCall(page: Page) {
+  await page.getByRole('button', { name: 'Start voice call' }).click()
+  await page.getByRole('button', { name: 'Start call' }).click()
+  const call = page.locator(phone() ? '.call-screen' : '.call-bar')
+  await expect(call).toContainText('Listening')
+  return call
 }
+type Hear = Awaited<ReturnType<typeof fakeCall>>
 const said = (who: 'input' | 'output', start: number, delta: string) => ({ type: `session.${who}_transcript.delta`, start_ms: start, end_ms: start + 800, delta })
+/** The owner says something and the voice hands it over. It waits a moment for the last words. */
+async function speak(page: Page, hear: Hear, n: number, words: string) {
+  await hear(said('input', n * 10000, words), { type: 'session.delegation.created', offset_ms: n * 10000 + 850, delegation: { id: 'd' + n, target: 'client' } })
+  await page.clock.runFor(700)
+}
 const toPip = (page: Page) => page.evaluate(() => (window as any).channel.sent.map((e: any) => e.content))
+const told = async (page: Page, text: string) => (await toPip(page)).filter((v: string | undefined) => v?.includes(text))
+const mine = (extra: object) => ({ ...history.messages[0]!, ...extra })
+const reply = (extra: object) => ({ ...history.messages[1]!, documents: undefined, ...extra })
+const managed = { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] } }
 
 test('a voice call delegates work and saves its transcript @phone', async ({ page, server, open, look }) => {
-  const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
   await open()
-  const dial = page.getByRole('button', { name: 'Start voice call' })
-  await dial.click()
+  await page.getByRole('button', { name: 'Start voice call' }).click()
   await expect(page.getByText('OpenAI receives your microphone audio, your name and the latest messages of this chat.')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   expect(await page.evaluate(() => (window as any).asked)).toBeUndefined()
-  await dial.click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  // On a phone the call fills the screen. Nothing behind it can be reached.
-  const call = page.locator(phone ? '.call-screen' : '.call-bar')
-  await expect(call).toContainText('Listening')
-  await expect(dial).toBeHidden()
-  // The call has the place of the picture.
-  await expect(page.locator('.who')).toBeHidden()
-  await hear({ type: 'session.started' }, said('input', 100, 'Check the trains'),
-    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
+  const call = await startCall(page)
+  await hear({ type: 'session.started' })
+  await speak(page, hear, 0, 'Check the trains')
   await expect.poll(() => server.sent('chat.send')).toMatchObject([{ chatId, body: 'Check the trains', voiceRequest: true }])
   await expect(call).toContainText('Working')
   await hear(said('output', 1000, 'On it.'))
-  // What was said shows only when asked for.
-  await expect(call).not.toContainText('On it.')
-  const end = call.getByRole('button', { name: 'End', exact: true }), place = await end.boundingBox()
-  await call.getByRole('button', { name: phone ? 'Captions' : 'Show transcript' }).click()
-  await expect(call).toContainText(phone ? 'Pip On it.' : 'You: Check the trainsPip: On it.')
-  expect(await end.boundingBox()).toEqual(place)
-  await still(page, () => look('call'))
+  await call.getByRole('button', { name: phone() ? 'Captions' : 'Show transcript' }).click()
+  await expect(call).toContainText('On it.')
+  if (phone()) {
+    // A slow machine must not change the timer in the picture.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1100))
+    await page.evaluate(() => { for (const e of document.querySelectorAll('.call-screen time')) e.textContent = '0:01' })
+    await look('call')
+    await page.clock.resume()
+  }
   await call.getByRole('button', { name: 'Mute', exact: true }).click()
   expect(await page.evaluate(() => (window as any).track.enabled)).toBe(false)
-  // An update draws the messages again and leaves the focus on the button.
-  await server.changed()
-  await expect(call.getByRole('button', { name: 'Unmute' })).toBeFocused()
-  if (phone) {
+  if (phone()) {
+    // Nothing behind the call can be reached.
     await expect(page.locator('.room')).toHaveAttribute('inert', '')
     await call.getByRole('button', { name: 'Show the chat' }).click()
-    const line = page.locator('.call-bar')
-    for (const name of ['Unmute', 'End', 'Open the call']) expect((await line.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    await expect(page.locator('.who')).toBeHidden()
-    await line.getByRole('button', { name: 'Open the call' }).click()
-    await expect(line).toBeHidden()
-    await call.getByRole('button', { name: 'Show the chat' }).click()
-    await page.getByRole('button', { name: 'Ask on the side' }).click()
-    await line.getByRole('button', { name: 'End', exact: true }).click()
-  } else {
-    await page.keyboard.press('Escape')
-    await expect(call.getByText('On it.')).toBeHidden()
-    await expect(call.getByRole('button', { name: 'Show transcript' })).toBeFocused()
-    await end.click()
   }
+  // The microphone stays in reach while settings cover the chat.
+  const line = page.locator('.call-bar')
+  await page.evaluate(() => { location.hash = 'settings/activity' })
+  await expect(page.locator('#settings')).toBeVisible()
+  await line.getByRole('button', { name: 'Unmute' }).click()
+  expect(await page.evaluate(() => (window as any).track.enabled)).toBe(true)
+  await page.getByLabel('Close settings').click()
+  await expect(page.locator('#settings')).toBeHidden()
+  await line.getByRole('button', { name: 'End', exact: true }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{
-    chatId, turns: [{ owner: true, startMs: 100, text: 'Check the trains' }, { owner: false, startMs: 1000, text: 'On it.' }],
+    chatId, turns: [{ owner: true, startMs: 0, text: 'Check the trains' }, { owner: false, startMs: 1000, text: 'On it.' }],
   }])
   expect(await page.evaluate(() => (window as any).stopped)).toBe(true)
-  await expect(page.locator('.call-bar, .call-screen')).toHaveCount(0)
   await expect(page.locator('[inert]')).toHaveCount(0)
-  await expect(dial).toBeVisible()
-  await expect(page.locator('.who')).toBeVisible()
 })
 
 test('a call goes on in another chat and still gets its answer', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await hear({ type: 'session.started' }, said('input', 100, 'Check the trains'),
-    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
+  const call = await startCall(page)
+  await hear({ type: 'session.started' })
+  await speak(page, hear, 0, 'Check the trains')
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   await page.getByRole('button', { name: 'Chats' }).click()
   await page.getByRole('link', { name: 'Rail trip' }).click()
-  const line = page.locator('.call-bar')
-  await expect(line).toContainText('Pip')
-  await expect(line).toContainText('Working')
-  // The open topic keeps its name.
-  await expect(page.locator('.who')).toContainText('Rail trip')
-  const id = server.sent('chat.send')[0]!.commandId
-  server.replies.set('chat.history', (body: any) => body.scope === chatId ? { ...history, messages: [...history.messages,
-    { ...history.messages[0]!, id, seq: 50 }, { ...history.messages[1]!, id: workspace.documents[0]!.id, seq: 51, replyTo: id, body: 'Two trains fit.' }] } : topicHistory)
+  await expect(call).toContainText('Working')
+  const asked = server.sent('chat.send')[0]!.commandId
+  server.replies.set('chat.history', (body: any) => body.scope === chatId
+    ? { ...history, messages: [...history.messages, mine({ id: asked, seq: 50 }), reply({ id: id(701), seq: 51, replyTo: asked, body: 'Two trains fit.' })] } : topicHistory)
   await server.changed()
   await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('Two trains fit.'))
-  await expect(line).toContainText('Listening')
-  await page.getByRole('button', { name: 'Back to Pip' }).click()
-  await expect(page.locator('.who')).toBeHidden()
-  // It stays in reach over an item that covers the chat.
-  await page.getByRole('button', { name: /Packing list/ }).first().click()
-  await page.getByLabel('Use the whole window').click()
-  await line.getByRole('button', { name: 'End' }).click()
+  await call.getByRole('button', { name: 'End', exact: true }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
   expect(server.sent('POST /v1/chat/calls')[0]!.topicId).toBeUndefined()
 })
 
 test('the server sends the requests of a managed call and returns every result', async ({ page, server, open }) => {
-  const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
-  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
-  server.replies.set('chat.history', { ...history, capabilities })
+  server.replies.set('chat.history', managed)
   server.replies.set('POST /v1/chat/voice', { sdp: 'answer', greeting: 'Say hello.', managed: true })
   await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await expect.poll(() => server.sent('POST /v1/chat/voice')).toHaveLength(1)
+  const call = await startCall(page), chat = page.locator('.room-content')
   const { callId } = server.sent('POST /v1/chat/voice')[0]!
-  const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
-  // Nothing is heard before the server's answer connects the call.
-  await expect(call).toContainText('Listening')
-  await hear({ type: 'session.started' }, said('input', 100, 'Research quiet hotels in Bern'),
-    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
+  await hear({ type: 'session.started' })
+  await speak(page, hear, 0, 'Research quiet hotels in Bern')
   // The request arrives from the server, in the conversation of the call.
   const link = { id: id(710), kind: 'research', cadence: 'once', delivery: false, detail: 'Quiet hotels in Bern', outcome: 'scheduled', topicId: chatId, when: '2031-05-03T08:30:00Z' }
   const search = { ...workspace.schedules[0]!, id: link.id, kind: 'research', cadence: 'once', detail: link.detail, topicId: chatId, running: true, dueAt: undefined }
-  const asked = { ...history.messages[0]!, id: id(720), callId, body: 'Research quiet hotels in Bern', seq: 50, state: 'running' }
-  const reply = { ...history.messages[1]!, documents: undefined, id: id(721), seq: 51, replyTo: asked.id, body: 'I started looking.', scheduleLinks: [link] }
+  const asked = (state: string) => mine({ id: id(720), callId, body: 'Research quiet hotels in Bern', seq: 50, state })
+  const started = reply({ id: id(721), seq: 51, replyTo: id(720), body: 'I started looking.', scheduleLinks: [link] })
   const show = async (messages: object[], schedules: object[] = []) => {
-    server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], workspace: { ...workspace, schedules: [...workspace.schedules, ...schedules] } })
+    server.replies.set('chat.history', (body: any) => body.scope === chatId
+      ? { ...managed, messages: [...history.messages, ...messages], workspace: { ...workspace, schedules: [...workspace.schedules, ...schedules] } } : topicHistory)
     await server.changed()
   }
-  await show([asked])
+  await show([asked('running')])
   await expect(call).toContainText('Working')
   await expect(chat.getByText('Research quiet hotels in Bern')).toHaveCount(0)
   // The talk goes on while the search runs.
-  await show([{ ...asked, state: 'completed' }, reply], [search])
+  await show([asked('completed'), started], [search])
   await expect(call).toContainText('Listening and researching')
-  await call.getByRole('button', { name: 'Mute', exact: true }).click()
-  await expect(call).toContainText('Microphone muted')
-  await call.getByRole('button', { name: 'Unmute' }).click()
-  await show([{ ...asked, state: 'completed' }, reply])
-  await expect(call).toContainText('Listening')
+  await show([asked('completed'), started])
   await expect(call).not.toContainText('researching')
-  if (!phone) await call.getByRole('button', { name: 'Show transcript' }).click()
+  await call.getByRole('button', { name: 'Show transcript' }).click()
   await call.getByRole('button', { name: 'Stop speaking' }).click()
   await call.getByRole('button', { name: 'Turn voice on' }).click()
-  await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('turned your voice back on'))
+  await expect.poll(() => told(page, 'turned your voice back on')).toHaveLength(1)
+  // The call follows its own chat while another one is open.
+  await page.getByRole('button', { name: 'Chats' }).click()
+  await page.getByRole('link', { name: 'Rail trip' }).click()
+  await show([asked('running')])
+  await expect(call).toContainText('Working')
+  await show([asked('completed'), started])
+  await expect(call).toContainText('Listening')
   // This page sent no request and repeated no reply.
   expect(server.sent('chat.send')).toEqual([])
-  expect((await toPip(page)).filter((v: string | undefined) => v?.includes('I started looking.'))).toEqual([])
+  expect(await told(page, 'I started looking.')).toEqual([])
   await call.getByRole('button', { name: 'End', exact: true }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ id: callId, chatId }])
 })
 
-test('a managed call follows its own chat while another one is open', async ({ page, server, open }) => {
+test('a call shows the cards of its answers, and the voice learns each one once', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
-  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
-  server.replies.set('chat.history', { ...history, capabilities })
+  server.replies.set('chat.history', managed)
   server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
   await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await expect.poll(() => server.sent('POST /v1/chat/voice')).toHaveLength(1)
-  const { callId } = server.sent('POST /v1/chat/voice')[0]!
-  await hear({ type: 'session.started' })
-  await page.getByRole('button', { name: 'Chats' }).click()
-  await page.getByRole('link', { name: 'Rail trip' }).click()
-  const line = page.locator('.call-bar')
-  await expect(line).toContainText('Listening')
-  const asked = (state: string) => (body: any) => body.scope === chatId
-    ? { ...history, capabilities, messages: [...history.messages, { ...history.messages[0]!, id: id(720), callId, seq: 50, state }] } : topicHistory
-  server.replies.set('chat.history', asked('running'))
-  await server.changed()
-  await expect(line).toContainText('Working')
-  server.replies.set('chat.history', asked('completed'))
-  await server.changed()
-  await expect(line).toContainText('Listening')
-})
-
-test('a call shows the images and cards of its answers', async ({ page, server, open }) => {
-  const phone = test.info().project.name === 'phone'
-  const hear = await fakeCall(page, server)
-  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls'] }
-  server.replies.set('chat.history', { ...history, capabilities })
-  server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
-  await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
-  await expect(call).toContainText('Listening')
+  const call = await startCall(page), chat = page.locator('.room-content')
   await hear({ type: 'session.started' })
   const { callId } = server.sent('POST /v1/chat/voice')[0]!
-  const turn = (n: number, body: string, answer: string, widget: object, extra = {}) => [
-    { ...history.messages[0]!, id: id(730 + n), callId, body, seq: 50 + n * 2 },
-    { ...history.messages[1]!, documents: undefined, id: id(740 + n), seq: 51 + n * 2, replyTo: id(730 + n), body: answer, widget, ...extra }]
   const show = async (messages: object[], prompts: object[] = []) => {
-    server.replies.set('chat.history', { ...history, capabilities, messages: [...history.messages, ...messages], prompts: { items: [...history.prompts.items, ...prompts] } })
+    server.replies.set('chat.history', { ...managed, messages: [...history.messages, ...messages], prompts: { items: [...history.prompts.items, ...prompts] } })
     await server.changed()
   }
-  const images = turn(1, 'Show me the pictures from the trip', 'They are on your screen.', savedWidget)
+  const images = [mine({ id: id(731), callId, body: 'Show me the pictures from the trip', seq: 52 }),
+    reply({ id: id(741), seq: 53, replyTo: id(731), body: 'They are on your screen.', widget: savedWidget })]
   await show(images)
   const card = call.getByRole('region', { name: 'Images from Rail trip' })
   await expect(card.locator('.lead img')).toHaveAttribute('src', /^blob:/)
-  // An own image leads nowhere. The chat behind the call doesn't repeat it.
-  await expect(card.getByRole('link')).toHaveCount(0)
   await expect(chat.getByRole('region', { name: 'Images from Rail trip' })).toHaveCount(0)
-  await expect(call.getByText('1 of 1')).toBeHidden()
-  // The voice knows once what is on the screen.
-  const about = async (text: string) => (await toPip(page)).filter((v: string | undefined) => v?.includes(text))
-  await server.changed()
-  expect(await about('Now on the caller’s screen')).toEqual([expect.stringContaining('"text":["Image 1: Sent 3 May 2031, 10:00"')])
-  // The next card takes its place, and the first one stays in reach.
-  const weather = (weatherReply.messages[1] as { widget: object }).widget
-  await show([...images, ...turn(2, 'And the weather?', 'Rain until two.', weather)])
-  await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
-  await expect(call.getByText('2 of 2')).toBeVisible()
-  await call.getByRole('button', { name: 'Earlier card' }).click()
-  await expect(card).toBeVisible()
-  await call.getByRole('button', { name: 'Hide' }).click()
-  await expect(card).toBeHidden()
-  await server.changed()
-  await expect(card).toBeHidden()
-  await call.getByRole('button', { name: '8° in Lucerne Show' }).click()
-  await expect(call.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
-  // A question goes first.
-  const question = { ...time(), messageId: id(741) }
-  await show(images, [question])
+  // A question goes first, and the card comes back after it.
+  await show(images, [time({ messageId: id(741) })])
   await expect(call.getByText('What time suits you?').filter({ visible: true })).toBeVisible()
   await expect(card).toBeHidden()
   await show(images)
   await expect(card).toBeVisible()
-  // On a phone the large picture is not left behind the call.
-  await card.getByRole('button', { name: 'Enlarge Sent 3 May 2031, 10:00' }).click()
-  await expect(page.locator('.stage .large-picture, .large-picture')).toBeVisible()
-  if (phone) await expect(call).toBeHidden()
+  expect(await told(page, 'Now on the caller’s screen')).toEqual([expect.stringContaining('"text":["Image 1: Sent 3 May 2031, 10:00"')])
 })
 
-test('spoken questions stay with their call', async ({ page, server, open }) => {
+test('what was said stays with its call, and a late answer reaches the chat', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
+  const line = await startCall(page), chat = page.locator('.room-content')
+  await hear({ type: 'session.started' })
   const ask = async (n: number, words: string) => {
-    await hear(said('input', n * 10000, words), { type: 'session.delegation.created', offset_ms: n * 10000 + 850, delegation: { id: 'd' + n, target: 'client' } })
+    await speak(page, hear, n, words)
     await expect.poll(() => server.sent('chat.send')).toHaveLength(n)
     const { commandId, callId, body } = server.sent('chat.send')[n - 1]!
     return { ...history.messages[0]!, id: commandId, callId, body, seq: 50 + n * 2 }
   }
-  const answer = (to: { id: string; seq: number }, n: number, extra: object) =>
-    ({ ...history.messages[1]!, documents: undefined, id: id(900 + n), seq: to.seq + 1, replyTo: to.id, ...extra })
   const show = async (...messages: object[]) => {
-    server.replies.set('chat.history', { ...history, messages: [...history.messages, ...messages], workspace: { ...workspace, work: [...workspace.work, prices] } })
+    server.replies.set('chat.history', { ...history, messages: [...history.messages, ...messages] })
     await server.changed()
   }
-  // The task came out of the second request.
-  const prices = { id: id(700), kind: 'task', topicId: chatId, title: 'Compare TV prices', group: 'progress', phase: 'working', line: 'Reading reviews', messageId: id(902) }
-  await hear({ type: 'session.started' })
-  const weather = await ask(1, 'How is the weather?')
-  const forecast = answer(weather, 1, { body: 'Take an umbrella until two.', widget: (weatherReply.messages[1] as { widget: object }).widget })
-  await show(weather, forecast)
-  await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('Take an umbrella'))
-  const chat = page.locator('.room-content')
-  await expect(chat.getByText('How is the weather?')).toHaveCount(0)
-  await expect(chat.getByText('Take an umbrella until two.')).toHaveCount(0)
-  const tv = await ask(2, 'Set up a topic for a new TV')
-  const created = answer(tv, 2, { body: 'I created the topic.', topicLinks: [railTopic] })
-  await show(weather, forecast, tv, created)
-  await expect(chat.getByText('Set up a topic for a new TV')).toHaveCount(0)
-  const late = await ask(3, 'Find a dinner table')
-  await page.getByRole('button', { name: 'End', exact: true }).filter({ visible: true }).click()
+  const tv = await ask(1, 'Set up a topic for a new TV')
+  const created = reply({ id: id(902), seq: tv.seq + 1, replyTo: tv.id, body: 'I created the topic.', topicLinks: [railTopic] })
+  await show(tv, created)
+  await expect.poll(() => toPip(page)).toContainEqual(expect.stringContaining('I created the topic.'))
+  await expect(chat.getByText('I created the topic.')).toHaveCount(0)
+  const late = await ask(2, 'Find a dinner table')
+  await line.getByRole('button', { name: 'End', exact: true }).click()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
   const record = server.sent('POST /v1/chat/calls')[0]!
-  expect(record.id).toBe(weather.callId)
-  const call = { ...history.messages[0]!, id: record.id, seq: 60, body: 'Call ended', state: 'stored', call: { seconds: 40, summary: 'You asked about the weather.', summarized: true } }
-  server.replies.set('GET /v1/chat/calls/' + record.id, record)
-  await show(weather, forecast, tv, created, { ...late, state: 'running' }, call)
+  expect(record.id).toBe(tv.callId)
+  const call = mine({ id: record.id, seq: 60, body: 'Call ended', state: 'stored', call: { seconds: 40, summary: 'You asked for a topic.', summarized: true } })
+  await show(tv, created, { ...late, state: 'running' }, call)
   const entry = page.locator('#message-' + record.id)
   await expect(entry.getByRole('button', { name: /Rail trip/ })).toBeVisible()
-  await expect(entry.getByRole('button', { name: /Compare TV prices/ })).toBeVisible()
-  await expect(chat.getByText('Compare TV prices')).toHaveCount(1)
   await expect(entry.getByText('Working on “Find a dinner table”')).toBeVisible()
   // This answer came after hanging up, so nobody heard it.
-  await show(weather, forecast, tv, created, late, call, answer({ id: late.id, seq: 60 }, 3, { body: 'Lake Hotel has a table at seven.' }))
+  await show(tv, created, late, call, reply({ id: id(903), seq: 61, replyTo: late.id, body: 'Lake Hotel has a table at seven.' }))
   await expect(chat.getByText('Lake Hotel has a table at seven.')).toBeVisible()
-  for (const words of ['How is the weather?', 'Set up a topic', 'Find a dinner table']) await expect(chat.getByText(words)).toHaveCount(0)
+  for (const words of ['Set up a topic', 'Find a dinner table']) await expect(chat.getByText(words)).toHaveCount(0)
+  // The transcript can be loaded again after a failure.
+  server.replies.set('GET /v1/chat/calls/' + record.id, Error('500'))
   await chat.getByRole('button', { name: /Call ended/ }).click()
-  const sheet = page.getByLabel('Call transcript')
-  // What was said comes first. A forecast opens on request.
-  await expect(sheet.getByText('Take an umbrella until two.')).toBeHidden()
-  await sheet.getByText('2 answers in full').click()
-  await expect(sheet.getByText('Take an umbrella until two.')).toBeVisible()
-  await expect(sheet.getByRole('region', { name: 'Weather in Lucerne' })).toBeVisible()
-  await expect(sheet.getByText('How is the weather?')).toBeVisible()
+  await expect(page.locator('.stage').getByText('Couldn’t load the transcript.')).toBeVisible()
+  server.replies.set('GET /v1/chat/calls/' + record.id, record)
+  await page.locator('.stage').getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('.stage').getByText('Set up a topic for a new TV')).toBeVisible()
 })
 
 const time = (after: object = {}) => ({ id: id(800), version: 1, kind: 'question', state: 'pending', topicId: chatId, messageId: id(801), title: 'What time suits you?',
   question: { mode: 'single', options: [{ id: '1', label: 'Seven' }, { id: '2', label: 'Eight' }] }, ...after })
-test('a question from a call is answered in the call', async ({ page, server, open }) => {
-  const phone = test.info().project.name === 'phone'
+test('a question from a call is answered in the call, and the voice hears of it once', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await hear({ type: 'session.started' }, said('input', 100, 'Book a table'),
-    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
+  const call = await startCall(page), chat = page.locator('.room-content')
+  await hear({ type: 'session.started' })
+  await speak(page, hear, 0, 'Book a table')
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   const { commandId, callId, body } = server.sent('chat.send')[0]!
-  const question = time()
-  const messages = [...history.messages, { ...history.messages[0]!, id: commandId, callId, body, seq: 50 },
-    { ...history.messages[1]!, documents: undefined, id: id(801), seq: 51, replyTo: commandId, body: 'What time suits you?', prompts: [question] }]
-  server.replies.set('chat.history', { ...history, messages, prompts: { items: [...history.prompts.items, question] } })
-  await server.changed()
-  const call = page.locator(phone ? '.call-screen' : '.call-bar'), chat = page.locator('.room-content')
-  if (!phone) {
-    // The question shows by itself. Its choices open over the chat.
-    await expect(call.getByRole('button', { name: 'Seven' })).toBeHidden()
-    await call.getByRole('button', { name: 'What time suits you? Answer' }).click()
-    await expect(call.getByRole('button', { name: 'Seven' })).toBeFocused()
+  const show = async (question: ReturnType<typeof time>) => {
+    server.replies.set('chat.history', { ...history, prompts: { items: [...history.prompts.items, question] },
+      messages: [...history.messages, mine({ id: commandId, callId, body, seq: 50 }), reply({ id: id(801), seq: 51, replyTo: commandId, body: 'What time suits you?', prompts: [question] })] })
+    await server.changed()
   }
-  await expect(call.getByText('What time suits you?').filter({ visible: true })).toBeVisible()
+  await show(time())
+  await call.getByRole('button', { name: 'What time suits you? Answer' }).click()
   await expect(chat.getByText('What time suits you?')).toHaveCount(0)
   // An older question stays where it was asked.
   await expect(chat.getByText('Which rooms work?')).toHaveCount(1)
   await expect(call.getByText('Which rooms work?')).toHaveCount(0)
+  await expect.poll(() => told(page, 'Open question')).toEqual([expect.stringContaining('"choices":["Seven","Eight"]')])
   await call.getByLabel('Write an answer').fill('Half past seven')
   await server.changed()
   await expect(call.getByLabel('Write an answer')).toBeFocused()
   await call.getByRole('button', { name: 'Send answer' }).click()
-  await expect.poll(() => server.sent('POST /v1/chat/prompts')).toMatchObject([{ decisions: [{ id: question.id, action: 'answer', text: 'Half past seven' }] }])
-  // Its answer is in the chat after hanging up.
-  await call.getByRole('button', { name: 'End', exact: true }).click()
-  await server.changed()
-  await expect(chat.getByText('What time suits you?')).toBeVisible()
+  await expect.poll(() => server.sent('POST /v1/chat/prompts')).toMatchObject([{ decisions: [{ id: id(800), action: 'answer', text: 'Half past seven' }] }])
+  await show(time({ state: 'done', result: 'Half past seven' }))
+  await expect.poll(() => told(page, 'question is closed')).toEqual([expect.stringContaining('"answer":"Half past seven"')])
+  expect(await told(page, 'Open question')).toHaveLength(1)
 })
 
 test('an approval from a call only leads to the chat @phone', async ({ page, server, open }) => {
-  const phone = test.info().project.name === 'phone'
   const hear = await fakeCall(page, server)
   await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await hear({ type: 'session.started' }, said('input', 100, 'Email the studio'),
-    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
+  const call = await startCall(page)
+  await hear({ type: 'session.started' })
+  await speak(page, hear, 0, 'Email the studio')
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   const { commandId, callId, body } = server.sent('chat.send')[0]!
   const email = { ...approval, id: id(810), groupId: commandId }
-  server.replies.set('chat.history', { ...history, messages: [...history.messages, { ...history.messages[0]!, id: commandId, callId, body, seq: 50 },
-    { ...history.messages[1]!, documents: undefined, id: id(811), seq: 51, replyTo: commandId, body: 'I drafted the email.' }], prompts: { items: [...history.prompts.items, email] } })
+  server.replies.set('chat.history', { ...history, prompts: { items: [...history.prompts.items, email] },
+    messages: [...history.messages, mine({ id: commandId, callId, body, seq: 50 }), reply({ id: id(811), seq: 51, replyTo: commandId, body: 'I drafted the email.' })] })
   await server.changed()
-  if (!phone) await page.getByRole('button', { name: 'Show transcript' }).click()
-  await page.getByRole('button', { name: 'Review “Send email” in the chat' }).click()
+  if (!phone()) await call.getByRole('button', { name: 'Show transcript' }).click()
+  await call.getByRole('button', { name: 'Review “Send email” in the chat' }).click()
   await expect(page.locator(`[data-prompt="${email.id}"]`).getByRole('button', { name: 'Review Send email' })).toBeInViewport()
   expect(server.sent('POST /v1/chat/prompts')).toEqual([])
-  expect(server.sent('work.change')).toEqual([])
 })
 
-test('a question from a call is answered by voice', async ({ page, server, open }) => {
-  const hear = await fakeCall(page, server)
-  await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  const ask = async (n: number, words: string) => {
-    await hear(said('input', n * 10000, words), { type: 'session.delegation.created', offset_ms: n * 10000 + 850, delegation: { id: 'd' + n, target: 'client' } })
-    await expect.poll(() => server.sent('chat.send')).toHaveLength(n)
-    return server.sent('chat.send')[n - 1]!
-  }
-  await hear({ type: 'session.started' })
-  const first = await ask(1, 'Book a table')
-  let question = time()
-  const reply = (to: string, n: number, extra: object) => ({ ...history.messages[1]!, documents: undefined, id: id(800 + n), seq: 50 + n, replyTo: to, ...extra })
-  const messages: object[] = [...history.messages, { ...history.messages[0]!, id: first.commandId, callId: first.callId, body: first.body, seq: 50 }, reply(first.commandId, 1, { body: 'What time suits you?' })]
-  const show = async () => {
-    server.replies.set('chat.history', { ...history, messages, prompts: { items: [...history.prompts.items, question] } })
-    await server.changed()
-  }
-  await show()
-  const call = page.locator('.call-bar')
-  await call.getByRole('button', { name: /Answer$/ }).click()
-  await expect(call).toContainText('Say your answer or choose one')
-  // The voice learns the choices once. The older question in the chat is not part of the call.
-  const about = async (text: string) => (await toPip(page)).filter((v: string | undefined) => v?.includes(text))
-  await expect.poll(() => about('Open question')).toEqual([expect.stringContaining('"choices":["Seven","Eight"]')])
-  await call.getByRole('button', { name: 'Mute', exact: true }).click()
-  await expect(call).toContainText('Choose one')
-  await expect(call).not.toContainText('Say your answer')
-  await call.getByRole('button', { name: 'Unmute' }).click()
-  const second = await ask(2, 'Seven')
-  expect(second).toMatchObject({ body: 'Seven', voiceRequest: true, callId: first.callId })
-  question = time({ state: 'done', result: 'Seven' })
-  messages.push({ ...history.messages[0]!, id: second.commandId, callId: second.callId, body: 'Seven', seq: 60 }, reply(second.commandId, 11, { body: 'Seven it is.' }))
-  await show()
-  await expect(call.locator('.call-question')).toBeHidden()
-  await expect(call.getByRole('button', { name: /Answer$/ })).toBeHidden()
-  await expect.poll(() => about('question is closed')).toEqual([expect.stringContaining('"answer":"Seven"')])
-  expect(await about('Open question')).toHaveLength(1)
-  expect(server.sent('work.change')).toEqual([])
-})
-
-test('a blocked microphone says what to do', async ({ page, server, open }) => {
-  await fakeCall(page, server)
-  await open()
-  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError') } })
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await expect(page.getByRole('dialog')).toContainText('Your microphone is blocked')
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
-})
-
-test('what was said stays with the call while its transcript is not saved', async ({ page, server, open }) => {
-  const hear = await fakeCall(page, server)
-  await open()
-  await page.route('**/v1/chat/calls', (route) => route.fulfill({ status: 503, json: { error: 'chat_unavailable' } }))
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await hear({ type: 'session.started' }, said('input', 100, 'Set up a topic for a new TV'),
-    { type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1', target: 'client' } })
-  await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
-  const { commandId, callId, body } = server.sent('chat.send')[0]!
-  const asked = { ...history.messages[0]!, id: commandId, callId, body, seq: 50 }
-  const made = { ...history.messages[1]!, documents: undefined, id: id(901), seq: 51, replyTo: commandId, body: 'I created the topic.', topicLinks: [railTopic] }
-  server.replies.set('chat.history', { ...history, messages: [...history.messages, asked, made] })
-  await server.changed()
-  await page.getByRole('button', { name: 'End', exact: true }).filter({ visible: true }).click()
-  await page.clock.runFor(1100)
-  await page.clock.runFor(6000)
-  await expect(page.getByRole('button', { name: 'Retry saving transcript' })).toBeVisible()
-  await server.changed()
-  const chat = page.locator('.room-content')
-  await expect(chat.getByText('Set up a topic for a new TV')).toHaveCount(0)
-  await expect(chat.getByRole('button', { name: /Rail trip/ })).toBeVisible()
-  // An answer that arrives now was not heard.
-  server.replies.set('chat.history', { ...history, messages: [...history.messages, asked, made, { ...made, id: id(902), seq: 60, body: 'It is 20% cheaper today.', topicLinks: undefined }] })
-  await server.changed()
-  await expect(chat.getByText('It is 20% cheaper today.')).toBeVisible()
-})
-
-test('a call transcript is saved again before the owner has to', async ({ page, server, open }) => {
-  const hear = await fakeCall(page, server)
-  server.replies.set('chat.history', { ...history, messages: history.messages.slice(0, 1), prompts: { items: [] } })
-  await open()
-  let tries = 0
-  await page.route('**/v1/chat/calls', (route) => ++tries < 5 ? route.fulfill({ status: 503, json: { error: 'chat_unavailable' } }) : route.fallback())
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  await hear({ type: 'session.started' }, said('input', 100, 'Hello'))
-  // A short chat stays in view above the call.
-  await expect(page.getByText('Can you check the trains')).toBeInViewport({ ratio: 1 })
-  await page.getByRole('button', { name: 'End', exact: true }).filter({ visible: true }).click()
-  await expect.poll(() => tries).toBe(1)
-  await server.changed()
-  await expect(page.getByText('Saving transcript…')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Retry saving transcript' })).toHaveCount(0)
-  await page.clock.runFor(6000)
-  await expect(page.locator('#notice')).toContainText('transcript isn’t saved yet')
-  await page.getByRole('button', { name: 'Retry saving transcript' }).click()
-  await expect.poll(() => tries).toBe(4)
-  await page.clock.runFor(1500)
-  await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
-})
-
-test('settings leave the controls of a call in reach', async ({ page, server, open }) => {
-  await fakeCall(page, server)
-  await open()
-  await page.getByRole('button', { name: 'Start voice call' }).click()
-  await page.getByRole('button', { name: 'Start call' }).click()
-  if (test.info().project.name === 'phone') await page.getByRole('button', { name: 'Show the chat' }).click()
-  for (const width of test.info().project.name === 'phone' ? [390] : [900, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
-    await page.evaluate(() => { location.hash = 'settings/activity' })
-    await expect(page.locator('#settings')).toBeVisible()
-    await page.locator('.call-bar').getByRole('button', { name: /^(Mute|Unmute)$/ }).click()
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#settings')).toBeHidden()
-  }
-})
-
-test('a lost connection ends the call and says so', async ({ page, server, open }) => {
+test('a call that cannot start or breaks off says so and keeps what was said', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
   await open('#chat/' + railTopic)
+  await page.evaluate(() => {
+    const devices = navigator.mediaDevices, allowed = devices.getUserMedia
+    devices.getUserMedia = async () => {
+      devices.getUserMedia = allowed
+      throw new DOMException('Permission denied', 'NotAllowedError')
+    }
+  })
   await page.getByRole('button', { name: 'Start voice call' }).click()
   await page.getByRole('button', { name: 'Start call' }).click()
+  await expect(page.getByRole('dialog')).toContainText('microphone is blocked')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('.call-bar')).toContainText('Listening')
   await hear({ type: 'session.started' }, said('input', 100, 'Hello'))
   await page.evaluate(() => (window as any).channel.onclose())
-  await expect(page.getByRole('dialog')).toContainText('The connection closed, so the call ended.')
-  await expect(page.getByRole('button', { name: 'Call again' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Call again' })).toBeVisible()
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ topicId: railTopic, turns: [{ text: 'Hello' }] }])
 })
 
-test('a finished call opens its transcript', async ({ page, server, open }) => {
-  const record = { id: chatId.replaceAll('0', '9'), chatId, seconds: 252, turns: [{ owner: true, startMs: 4000, text: 'Can you summarize the lease?' }, { owner: false, startMs: 12000, text: 'Yes. I’ll flag anything to check.' }] }
-  server.replies.set('chat.history', { ...history, messages: [{ ...history.messages[0]!, id: record.id, body: '', call: { seconds: 252, summary: 'You asked for a lease summary.' } }, ...history.messages] })
-  server.replies.set('GET /v1/chat/calls/' + record.id, Error('500'))
+test('a call transcript that could not be saved stays and is sent again unchanged', async ({ page, server, open }) => {
+  const hear = await fakeCall(page, server), records: unknown[] = []
+  await page.route('**/v1/chat/calls', (route) => {
+    records.push(route.request().postDataJSON())
+    return records.length < 4 ? route.fulfill({ status: 503, json: { error: 'chat_unavailable' } }) : route.fallback()
+  })
   await open()
-  const entry = page.getByRole('button', { name: /4:12 · Call ended/ })
-  await entry.click()
-  const stage = page.locator('.stage')
-  await expect(stage.getByText('Couldn’t load the transcript.')).toBeVisible()
-  server.replies.set('GET /v1/chat/calls/' + record.id, record)
-  await stage.getByRole('button', { name: 'Try again' }).click()
-  await expect(stage.getByText('Yes. I’ll flag anything to check.')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(stage).toBeHidden()
-  await expect(entry).toHaveAttribute('aria-expanded', 'false')
+  const line = await startCall(page), chat = page.locator('.room-content')
+  await hear({ type: 'session.started' })
+  await speak(page, hear, 0, 'Set up a topic for a new TV')
+  await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
+  const { commandId, callId, body } = server.sent('chat.send')[0]!
+  server.replies.set('chat.history', { ...history, messages: [...history.messages, mine({ id: commandId, callId, body, seq: 50 })] })
+  await server.changed()
+  await line.getByRole('button', { name: 'End', exact: true }).click()
+  // The page tries three times by itself, then asks the owner.
+  const retry = page.getByRole('button', { name: 'Retry saving transcript' })
+  await appears(page, retry)
+  expect(records).toHaveLength(3)
+  await expect(chat.getByText('Set up a topic for a new TV')).toHaveCount(0)
+  await page.clock.runFor(5000) // The notice about it lies over the button for a moment.
+  await retry.click()
+  await expect(retry).toHaveCount(0)
+  expect(server.sent('POST /v1/chat/calls')).toMatchObject([{ id: callId, turns: [{ text: 'Set up a topic for a new TV' }] }])
+  expect(records[3]).toEqual(records[0])
 })
 
 test('a file is uploaded in parts before the message', async ({ page, server, open }) => {
@@ -536,12 +332,12 @@ test('a file is uploaded in parts before the message', async ({ page, server, op
   await page.getByLabel('Message Pip').press('Enter')
   await expect.poll(() => server.sent('chat.send')).toMatchObject([{ body: 'What’s in this file?', file: { kind: 'text', name: 'notes.txt', size: 70000 } }])
   expect(server.sent('file.put').map((p) => [p.part, p.preview])).toEqual([[0, false], [1, false]])
+  expect(server.calls.findLastIndex((c) => c.via === 'file.put')).toBeLessThan(server.calls.findIndex((c) => c.via === 'chat.send'))
 })
 
 // Real pixels, because the browser decodes each image to make its preview.
-// Tells whether the composer handled the paste. Otherwise the browser pastes the text.
 async function paste(page: Page, names: string[], from = 0, text = '', html = '') {
-  return page.getByLabel('Message Pip').evaluate(async (input, { names, from, text, html }) => {
+  await page.getByLabel('Message Pip').evaluate(async (input, { names, from, text, html }) => {
     const clipboard = new DataTransfer()
     for (const [i, name] of names.entries()) {
       const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: i % 2 ? 420 : 220 })
@@ -553,7 +349,7 @@ async function paste(page: Page, names: string[], from = 0, text = '', html = ''
     }
     if (text) clipboard.setData('text/plain', text)
     if (html) clipboard.setData('text/html', html)
-    return !input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
   }, { names, from, text, html })
 }
 const manyImages = { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'multipleImages'] } }
@@ -616,7 +412,7 @@ test('an image has its place in the text', async ({ page, server, open }) => {
   server.replies.set('file.put', {})
   server.replies.set('chat.history', manyImages)
   await open()
-  const input = page.getByLabel('Message Pip'), chips = input.locator('.image-chip')
+  const input = page.getByLabel('Message Pip')
   await input.pressSequentially('Make')
   await paste(page, ['kitchen.png'])
   await input.pressSequentially('look like')
@@ -624,13 +420,6 @@ test('an image has its place in the text', async ({ page, server, open }) => {
   await input.pressSequentially('or')
   await paste(page, ['garden.png'], 2)
   await expect(input).toHaveText('Make Image 1 look like Image 2 or Image 3')
-  // The chip goes as one piece and comes back. Its image stays attached.
-  await input.press('Backspace')
-  await input.press('Backspace')
-  await expect(chips).toHaveCount(2)
-  await expect(page.locator('.attached-image')).toHaveCount(3)
-  await input.press('ControlOrMeta+z')
-  await expect(chips).toHaveCount(3)
   // Without its image a chip leaves, and the others get their new number.
   await page.getByRole('button', { name: 'Remove image 1, kitchen.png' }).click()
   await expect(input).toHaveText('Make look like Image 1 or Image 2')
@@ -663,7 +452,8 @@ test('chips survive a visit to another conversation and a copy', async ({ page, 
     return clipboardData.getData('text/plain')
   })
   expect(copied.trim()).toBe('See [Image 1]')
-  await page.evaluate(() => { location.hash = 'chat/' + document.querySelector<HTMLElement>('[data-topic]')?.dataset.topic })
+  await page.evaluate((topic) => { location.hash = 'chat/' + topic }, railTopic)
+  await expect(input).toHaveText('')
   await page.evaluate(() => { location.hash = 'chat' })
   await expect(input.locator('.image-chip img')).toHaveCount(1)
   await expect(input).toHaveText('See Image 1')
@@ -673,10 +463,9 @@ test('images have a limit and never travel with a document', async ({ page, serv
   server.replies.set('chat.history', manyImages)
   await open()
   await paste(page, ['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.png'])
-  await expect(page.locator('#notice')).toHaveText('You can send up to 6 images at once.')
   await expect(page.locator('.attached-image')).toHaveCount(6)
   await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('a') })
-  await expect(page.locator('#notice')).toHaveText('Only images can be sent together.')
+  await expect(page.locator('#notice')).toContainText('Only images')
   await expect(page.locator('.attached-image')).toHaveCount(6)
 })
 

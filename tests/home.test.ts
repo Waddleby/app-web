@@ -11,7 +11,7 @@ test('shares only what the owner picks', async () => {
   const saved: object[] = []
   serve(({ path, body }) => {
     expect(path).toBe('/v1/settings/home')
-    if (body.action === 'list') return { rev: 'h1', devices: {}, choices }
+    if (body.action === 'list') return { rev: 'h1', devices: { 'sensor.old_meter': 'read' }, choices }
     saved.push(body)
     return { rev: 'h2', devices: body.devices }
   })
@@ -19,7 +19,7 @@ test('shares only what the owner picks', async () => {
   await settle()
   const save = find('Save access', editor) as HTMLButtonElement
   expect(save.disabled).toBe(true)
-  expect(editor.textContent).toContain('Nothing shared')
+  expect(editor.textContent).toContain('1 shared')
   const choose = (name: string, value: string) => {
     const input = editor.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!
     input.value = value
@@ -27,8 +27,9 @@ test('shares only what the owner picks', async () => {
   }
   // A whole room with control only controls what offers actions.
   choose('All in Study', 'control')
-  expect(editor.textContent).toContain('3 shared · 1 with control')
-  expect(editor.querySelector('select[aria-label="All in No room"]')).not.toBeNull()
+  expect(editor.textContent).toContain('4 shared · 1 with control')
+  // What Home Assistant no longer has is still shared until the owner removes it.
+  choose('All in No longer in Home Assistant', '')
   ;(find('Study · 3 of 3', editor) as HTMLButtonElement).click()
   expect(editor.querySelector<HTMLSelectElement>('select[aria-label="Window"]')!.textContent).not.toContain('Control')
   choose('Window', '')
