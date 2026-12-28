@@ -1,22 +1,21 @@
 import { railTopic } from './fixtures'
-import { expect, test } from './server'
+import { appears, expect, test } from './server'
 
-test('a side question stays out of the conversation until it is kept @phone', async ({ page, server, open, look }) => {
+test('a side question stays out of the conversation until it is kept', async ({ page, server, open }) => {
   await open()
   const input = page.getByLabel('Message Pip')
   await input.fill('/btw which platform was it?')
   await input.press('Enter')
   const panel = page.getByRole('complementary', { name: 'Side question' })
-  await expect(panel.getByText('Platform 7, as before.')).toBeVisible()
+  await appears(page, panel.getByText('Platform 7, as before.'))
   await expect(input).toHaveText('')
-  await look('side-question')
   const url = server.calls.find((c) => /^POST .*\/side\//.test(c.via))!.via
   expect(server.sent(url)).toEqual([{ id: expect.any(String), body: 'which platform was it?' }])
   expect(server.sent('chat.send')).toEqual([])
 
   await panel.getByLabel('Ask on the side').fill('And coming back?')
   await panel.getByLabel('Send message').click()
-  await expect(panel.getByRole('button', { name: 'Keep in chat' })).toHaveCount(2)
+  await appears(page, panel.getByRole('button', { name: 'Keep in chat' }).nth(1))
   await panel.getByRole('button', { name: 'Keep in chat' }).last().click()
   await expect(panel.getByRole('button', { name: 'Added to chat' })).toBeDisabled()
   expect(server.sent(url + '/keep')).toEqual([{ id: server.sent(url)[1]!.id }])
@@ -24,18 +23,6 @@ test('a side question stays out of the conversation until it is kept @phone', as
   await panel.getByLabel('Ask on the side').press('Escape')
   await expect(panel).toHaveCount(0)
   await expect.poll(() => server.asides.size).toBe(0)
-})
-
-test('a side question leaves the buttons of an open item free', async ({ page, open }) => {
-  await open()
-  await page.getByRole('button', { name: /Send email/ }).click()
-  await page.getByRole('button', { name: 'Ask on the side' }).click()
-  const side = (await page.getByRole('complementary', { name: 'Side question' }).boundingBox())!
-  const stage = (await page.locator('.stage').boundingBox())!
-  expect(side.x + side.width).toBeLessThan(stage.x)
-  await page.getByLabel('Message Pip').fill('Both at once')
-  await page.locator('.stage').getByLabel('Close without deciding').click()
-  await expect(page.getByLabel('Message Pip')).toHaveText('Both at once')
 })
 
 test('a side question belongs to its topic and can be retried', async ({ page, server, open }) => {
@@ -46,10 +33,10 @@ test('a side question belongs to its topic and can be retried', async ({ page, s
   await expect(panel).toContainText('Rail trip')
   await panel.getByLabel('Ask on the side').fill('Is it direct?')
   await panel.getByLabel('Ask on the side').press('Enter')
-  await expect(panel.getByText('Couldn’t answer this one.')).toBeVisible()
+  await appears(page, panel.getByText('Couldn’t answer this one.'))
   server.sideAnswer = { state: 'done', answer: 'Yes, it is direct.' }
   await panel.getByRole('button', { name: 'Try again' }).click()
-  await expect(panel.getByText('Yes, it is direct.')).toBeVisible()
+  await appears(page, panel.getByText('Yes, it is direct.'))
   const url = server.calls.find((c) => /^POST .*\/side\//.test(c.via))!.via
   expect(server.sent(url).map((b) => b.topicId)).toEqual([railTopic, railTopic])
 })

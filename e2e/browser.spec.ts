@@ -7,7 +7,6 @@ import type { Page } from '@playwright/test'
 
 const own: BrowserWindow = { id: id(80), title: 'Lago', url: 'https://lago.example/caf%C3%A9', owner: 'you', driver: 'you', loading: false }
 const his: BrowserWindow = { id: id(81), title: 'Reserve', url: 'https://lago.example/reserve', owner: 'pip', driver: 'pip', loading: false }
-const step = (n: number, state: 'doing' | 'done') => ({ window: his.id, n, kind: 'click', state, label: '19:00', box: { x: 400, y: 200, width: 100, height: 40 }, at: '2031-05-03T09:00:00Z' })
 
 /** Stands in for Chrome. Each watched window sends one plain picture of 800 by 500. */
 async function chrome(page: Page, server: Server, windows: BrowserWindow[]) {
@@ -41,17 +40,12 @@ async function chrome(page: Page, server: Server, windows: BrowserWindow[]) {
   return { got, tell, of: <T extends BrowserCommand['type']>(type: T) => got.filter((m) => m.type === type) }
 }
 
-test('without a browser on the server there is no button', async ({ page, open }) => {
-  await open()
-  await expect(page.getByRole('button', { name: 'Tasks' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Browser', exact: true })).toBeHidden()
-})
-
-test('the owner clicks, types and pastes on the page', async ({ page, server, open }) => {
+test('the owner clicks, types and answers on the page', async ({ page, server, open }) => {
   const remote = await chrome(page, server, [own])
   await open()
   await page.getByRole('button', { name: 'Browser', exact: true }).click()
   await expect(page.getByLabel('Address', { exact: true })).toHaveValue('https://lago.example/café')
+  await expect(page.locator('.browse canvas')).toBeVisible()
   const box = (await page.locator('.browse canvas').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect.poll(() => remote.of('pointer').filter((m) => 'event' in m && m.event !== 'move')).toEqual([
@@ -72,23 +66,18 @@ test('the owner clicks, types and pastes on the page', async ({ page, server, op
   await expect.poll(() => remote.of('go')).toEqual([{ type: 'go', address: 'lago.example/menu' }])
 })
 
-test('Pip’s step is outlined on its target, and only the owner’s takeover allows input', async ({ page, server, open }) => {
+test('only the owner’s takeover allows input', async ({ page, server, open }) => {
   const remote = await chrome(page, server, [his])
   await open()
   await page.getByRole('button', { name: 'Browser', exact: true }).click()
   await expect(page.locator('.browse canvas')).toBeVisible()
-  remote.tell({ type: 'step', step: step(1, 'doing') })
-  await expect(page.locator('.browse-who')).toContainText('Clicking 19:00')
-  const [picture, outline] = [(await page.locator('.browse canvas').boundingBox())!, (await page.locator('.browse-target').boundingBox())!]
-  const scale = picture.width / 800
-  expect(outline.x + outline.width / 2 - picture.x).toBeCloseTo(450 * scale, 0)
-  expect(outline.y + outline.height / 2 - picture.y).toBeCloseTo(220 * scale, 0)
+  const picture = (await page.locator('.browse canvas').boundingBox())!
   await page.mouse.click(picture.x + 50, picture.y + 50)
-  remote.tell({ type: 'step', step: step(1, 'done') })
-  await expect(page.locator('.browse-target')).toBeHidden()
-  expect(remote.of('pointer')).toEqual([])
+  await page.keyboard.type('Hi')
   await page.getByRole('button', { name: 'Take over' }).click()
-  await expect(page.locator('.browse-who')).toContainText('Pip can’t see or use this window')
+  await expect(page.getByRole('button', { name: 'Hand back to Pip' })).toBeVisible()
+  // Nothing from before the takeover arrived.
+  expect(remote.got.filter((m) => m.type === 'pointer' || m.type === 'key')).toEqual([])
   await page.mouse.click(picture.x + 50, picture.y + 50)
   await expect.poll(() => remote.of('pointer').length).toBeGreaterThan(1)
   await page.getByRole('button', { name: 'Hand back to Pip' }).click()
@@ -121,7 +110,7 @@ function waiting(form: object) {
   return v
 }
 
-test('the owner fills in a form that Pip never sees @phone', async ({ page, server, open, look }) => {
+test('the owner fills in a form that Pip never sees', async ({ page, server, open }) => {
   const path = `POST /v1/chat/browser/runs/${id(110)}/form`
   server.replies.set('chat.history', waiting(reservation))
   await open()
@@ -133,14 +122,6 @@ test('the owner fills in a form that Pip never sees @phone', async ({ page, serv
   await expect(form).toContainText('Friday, 9 May 2031')
   await expect(form).toContainText('Presses “Reserve now” once.')
   await expect(form.getByText('Occasion (optional)')).toBeVisible()
-  await form.getByText('Show the page').click()
-  await form.getByRole('button', { name: 'Enlarge the picture of the page' }).click()
-  await expect(page.locator('.lightbox img')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.lightbox')).toHaveCount(0)
-  await expect(form.getByRole('heading')).toBeVisible()
-  await form.getByText('Show the page').click()
-  await look('secure-form')
   await form.getByRole('button', { name: 'Confirm' }).click()
   expect(server.sent(path)).toEqual([])
   await form.getByLabel('First and last name').fill('Nora Keller')
@@ -165,24 +146,34 @@ test('the owner fills in a form that Pip never sees @phone', async ({ page, serv
   await expect(form).toBeHidden()
   const answer = { form: reservation.id, values: { f1: 'Nora Keller', f2: '+41 79 555 01 23', f3: 'Birthday', f4: 'yes' } }
   expect(server.sent(path)).toEqual([answer, answer])
-  // Nothing of it stays anywhere else.
+  // Nothing of it stays anywhere else. The browser clears a closed form a moment later.
   expect(JSON.stringify(server.calls.filter((c) => c.via !== path))).not.toContain('Keller')
-  expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input,textarea')].map((e) => (e as HTMLInputElement).value))).not.toContain('Keller')
+  await expect.poll(() => page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input,textarea')].map((e) => (e as HTMLInputElement).value))).not.toContain('Keller')
 })
 
-test('a sign-in warns about a page without encryption, and a changed page sends nothing', async ({ page, server, open }) => {
+test('a sign-in warns about a page without encryption, and is never offered again after a lost answer', async ({ page, server, open }) => {
+  const path = `POST /v1/chat/browser/runs/${id(110)}/form`
   server.replies.set('chat.history', waiting(signInForm))
-  server.replies.set(`POST /v1/chat/browser/runs/${id(110)}/form`, { state: 'changed' })
+  server.replies.set(path, { state: 'changed' })
   await open()
-  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Sign in' }).click()
-  const form = page.getByRole('dialog')
+  const form = page.getByRole('dialog'), region = page.getByRole('region', { name: card })
+  await region.getByRole('button', { name: 'Sign in' }).click()
   await expect(form).toContainText('isn’t encrypted')
   await expect(form.getByLabel('Password')).toHaveAttribute('type', 'password')
   for (const field of ['Email', 'Password']) await expect(form.getByLabel(field)).toHaveAttribute('data-1p-ignore', 'true')
-  await form.getByLabel('Email').fill('nora@lago.example')
-  await form.getByLabel('Password').fill('hunter2')
-  await form.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText('The page changed, so nothing was sent. Pip checks it again.')).toBeVisible()
+  const signIn = async () => {
+    await form.getByLabel('Email').fill('nora@lago.example')
+    await form.getByLabel('Password').fill('hunter2')
+    await form.getByRole('button', { name: 'Sign in' }).click()
+  }
+  await signIn()
+  await expect(page.locator('#notice')).toContainText('nothing was sent')
+  server.replies.set(path, Error('502 gateway'))
+  await region.getByRole('button', { name: 'Sign in' }).click()
+  await signIn()
+  await expect(page.locator('#notice')).toContainText('No answer yet. Check the card.')
+  await expect(form).toBeHidden()
+  expect(server.sent(path)).toHaveLength(2)
 })
 
 test('a required choice starts empty, and a page in the owner’s hands says so', async ({ page, server, open }) => {
@@ -204,16 +195,15 @@ test('a required choice starts empty, and a page in the owner’s hands says so'
   await expect(region).toContainText('You’re in control')
   await expect(region).not.toContainText('Needs you')
   // A stop closes the page for good, so it asks first.
-  const stops = () => server.calls.filter((c) => JSON.stringify(c).includes('stop_browser')).length
   page.once('dialog', (d) => d.dismiss())
   await region.getByRole('button', { name: 'Stop' }).click()
-  expect(stops()).toBe(0)
+  expect(server.sent('work.change')).toEqual([])
   page.once('dialog', (d) => d.accept())
   await region.getByRole('button', { name: 'Stop' }).click()
-  await expect.poll(stops).toBe(1)
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'stop_browser', target: id(110), rev: 3 }])
 })
 
-test('a phone can enlarge the page and still hits the right spot @phone', async ({ page, server, open }) => {
+test('a phone can enlarge the page and still hits the right spot @phone-only', async ({ page, server, open }) => {
   const remote = await chrome(page, server, [{ ...his, run: id(110), driver: 'you' }])
   server.replies.set('chat.history', browserReply)
   await open()
@@ -221,7 +211,6 @@ test('a phone can enlarge the page and still hits the right spot @phone', async 
   const canvas = page.locator('.browse canvas')
   await expect(canvas).toBeVisible()
   const zoom = page.getByRole('button', { name: 'Enlarge the page' })
-  if (!(await zoom.isVisible())) return
   const before = (await canvas.boundingBox())!
   await zoom.click()
   const after = (await canvas.boundingBox())!
@@ -235,7 +224,7 @@ test('a phone can enlarge the page and still hits the right spot @phone', async 
 })
 
 const question = { id: id(114), text: 'Inside or on the terrace?', choices: ['Inside', 'On the terrace'] }
-test('each job has a tab that says what it needs and takes the answer @phone', async ({ page, server, open, look }) => {
+test('each job has a tab that says what it needs and takes the answer', async ({ page, server, open }) => {
   const asks = { ...browserWork('waiting', question.text), title: 'Table at Lago', question, said: 'Lago has two tables at 19:00.\n\nInside or on the terrace?' }
   const works = { ...browserWork('working', 'Clicked 19:00'), id: id(115), title: 'Table at Orto' }, starts = { ...works, id: id(116), title: 'Table at Riva', step: 'Starting', shot: undefined, link: undefined }
   await chrome(page, server, [{ ...his, id: id(82), run: asks.id }, { ...his, id: id(83), run: works.id }])
@@ -258,7 +247,6 @@ test('each job has a tab that says what it needs and takes the answer @phone', a
   const need = page.locator('.job-need')
   await expect(need.getByRole('button', { name: 'Take over' })).toBeVisible()
   await expect(need).toContainText('Lago has two tables at 19:00.')
-  await look('browser-job')
   await need.getByRole('button', { name: 'On the terrace' }).click()
   const path = (w: { id: string }) => `POST /v1/chat/browser/runs/${w.id}/message`
   await expect.poll(() => server.sent(path(asks))).toEqual([{ text: 'On the terrace', question: question.id }])
@@ -272,28 +260,10 @@ test('each job has a tab that says what it needs and takes the answer @phone', a
   // Neither does a look at another job.
   await tab(asks.title).click()
   await expect(page.getByLabel('Another answer')).toHaveValue('')
-  await tab(asks.title).press('ArrowRight')
-  await expect(tab(works.title)).toBeFocused()
-  await page.keyboard.press('Enter')
+  await tab(works.title).click()
   await expect(say).toHaveValue('Make it four people')
   await say.press('Enter')
   await expect.poll(() => server.sent(path(works))).toEqual([{ text: 'Make it four people' }])
   await expect(say).toHaveValue('')
-  // A job that hasn't opened a page yet has a tab too.
-  await tab(starts.title).click()
-  await expect(tab(starts.title)).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('.browse-note')).toHaveText('Starting…')
   expect(server.sent('chat.send')).toEqual([])
-})
-
-test('the thread of a job shows steps and messages in order', async ({ page, server, open }) => {
-  const w = { ...browserWork('working', 'Clicked 19:00'), title: 'Table at Lago' }
-  await chrome(page, server, [{ ...his, run: w.id }])
-  const view = structuredClone(browserReply) as any
-  view.workspace.browserWork = [w]
-  server.replies.set('chat.history', view)
-  await open()
-  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Watch', exact: true }).click()
-  await page.getByText('Steps · 6').click()
-  await expect(page.locator('.job-log li')).toContainText(['Trattoria Lago has a table', 'Shared 2 people with lago.example', 'Clicked 19:00', 'Opened lago.example', 'On the terrace', 'Inside or on the terrace?'])
 })

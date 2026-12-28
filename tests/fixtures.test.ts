@@ -10,10 +10,10 @@ const root = 'https://contract.invalid/v1/'
 for (const name of ['requests', 'responses', 'websocket'])
   ajv.addSchema(JSON.parse(readFileSync(`contract/${name}.schema.json`, 'utf8')), `${root}${name}.schema.json`)
 
-test.each(checked.map(([name, value], i) => [`${name} ${i}`, name, value] as const))(
-  'browser fixture %s follows the contract',
-  (_, name, value) => {
+test('the answers of the browser tests follow the contract', () => {
+  const wrong = checked.flatMap(([name, value], i) => {
     const validate = ajv.getSchema(`${root}responses.schema.json#/$defs/${name}`)!
-    expect(validate(value), ajv.errorsText(validate.errors)).toBe(true)
-  },
-)
+    return validate(value) ? [] : [`${name} ${i}: ${ajv.errorsText(validate.errors)}`]
+  })
+  expect(wrong).toEqual([])
+})

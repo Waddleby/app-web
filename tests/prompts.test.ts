@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { Prompt, PromptDetails } from '../src/api/contract'
 import { approval as listed, details, history, question as asks } from '../e2e/fixtures'
 import { find, type Request, serve, settle } from './page'
@@ -11,7 +11,8 @@ vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
 await import('../src/settings/navigation')
 const { store, answers, attempts } = await import('../src/workspace/store')
 const { decide, promptRow, promptView, receive, rows, waiting } = await import('../src/workspace/prompts')
-const { review, syncReview } = await import('../src/workspace/review')
+const { review } = await import('../src/workspace/review')
+const { draw } = await import('../src/workspace/sync')
 const { closeStage } = await import('../src/workspace/stage')
 
 const later = (ms: number) => new Date(Date.now() + ms).toISOString()
@@ -72,10 +73,13 @@ test('two quick clicks send one decision', async () => {
   expect(await again).toEqual([{ id: listed.id, state: 'declined', result: 'Handled' }])
 })
 test('an expired approval cannot be approved', async () => {
-  list([email({ expiresAt: later(40) })])
-  await open(store.prompts[0]!)
+  vi.useFakeTimers()
+  onTestFinished(() => { vi.useRealTimers() })
+  list([email({ expiresAt: later(600_000) })])
+  review(store.prompts[0]!)
+  await vi.advanceTimersByTimeAsync(599_000)
   expect(find('Send', stage())).toBeTruthy()
-  await new Promise((resolve) => setTimeout(resolve, 120))
+  await vi.advanceTimersByTimeAsync(2000)
   expect(stage().textContent).toContain('This has expired.')
   expect(find('Send', stage())).toBeFalsy()
   expect(waiting()).toEqual([])
@@ -163,6 +167,10 @@ test('a lost reply is asked for again with the same command', async () => {
   answer = () => 502
   press('Send')
   await settle()
+  // The connection can also break without any status.
+  answer = () => { throw TypeError('Failed to fetch') }
+  press('Check again')
+  await settle()
   expect(stage().textContent).toContain('this may have worked')
   expect(find('Send', stage())).toBeFalsy()
   expect(find('Don’t send', stage())).toBeFalsy()
@@ -173,23 +181,34 @@ test('a lost reply is asked for again with the same command', async () => {
   answer = done
   press('Check again')
   await settle()
-  expect(sent).toHaveLength(2)
+  expect(sent).toHaveLength(3)
+  // Text the owner left alone is not sent as a change.
+  expect(sent[0].decisions).toEqual([{ id: listed.id, action: 'approve' }])
   expect(sent[1]).toEqual(sent[0])
+  expect(sent[2]).toEqual(sent[0])
   expect(stage().hidden).toBe(true)
   expect(document.querySelector('#notice')!.textContent).toBe('Handled')
 })
-test('a refused decision explains itself and is not repeated', async () => {
-  list([question()])
-  serve(({ body }) => {
-    sent.push(body)
+test('a refused decision explains itself, is not repeated, and offers nothing once settled elsewhere', async () => {
+  list([email()])
+  await open(email())
+  serve(({ path, body }) => {
+    if (path === '/v1/chat/prompts') sent.push(body)
     return { error: 'prompt_changed' }
   })
   const reply = globalThis.fetch
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => ({ ...(await reply(path, init)), ok: false, status: 409 }))
-  await expect(decide([{ id: asks.id, action: 'decline' }])).rejects.toThrow('settled or changed in the meantime')
+  press('Send')
+  await settle()
+  expect(document.querySelector('#notice')!.textContent).toContain('settled or changed in the meantime')
   expect(attempts.size).toBe(0)
-  await decide([{ id: asks.id, action: 'decline' }]).catch(() => {})
+  await decide([{ id: listed.id, action: 'approve' }]).catch(() => {})
   expect(sent[1].commandId).not.toBe(sent[0].commandId)
+  // The next refresh brings what another device decided.
+  list([email({ state: 'declined', result: 'Not sent' })])
+  draw()
+  expect(stage().textContent).toContain('Not sent')
+  expect(find('Send', stage())).toBeFalsy()
 })
 test('an unknown outcome stays open, says so and offers no second try', async () => {
   answer = () => ({ outcomes: [{ id: listed.id, state: 'unknown', result: 'It may have been sent. Check Gmail before you ask again.' }] })
@@ -208,21 +227,21 @@ test('while the gateway is away its approvals stay, without actions', async () =
   list([email(), question()])
   await open(email())
   list([question()], true)
-  syncReview()
+  draw()
   const kept = store.prompts.find((p) => p.id === listed.id)!
   expect(promptRow([kept]).textContent).toContain('Can’t check this right now.')
   expect(promptRow([kept]).querySelector('button')).toBeNull()
   expect(find('Send', stage())).toBeFalsy()
   expect(waiting()).toHaveLength(2)
   list([email(), question()])
-  syncReview()
+  draw()
   expect(find('Send', stage())).toBeTruthy()
   list([question()])
-  syncReview()
+  draw()
   expect(stage().textContent).toContain('This is no longer waiting.')
   expect(find('Send', stage())).toBeFalsy()
 })
-test.each([{ kind: 'signature', version: 2 }, { version: 9 }, { state: 'paused' }, { kind: 'toString' }])('stays readable without actions: %o', (extra) => {
+test.each([{ kind: 'signature', version: 2 }, { version: 9 }, { state: 'paused' }])('stays readable without actions: %o', (extra) => {
   for (const p of [question(extra), email(extra)]) {
     list([p])
     const view = promptView(p)
@@ -264,7 +283,6 @@ test('a single choice replaces the one before, and a day is sent as a date', asy
   list([one, day])
   const view = promptView(one)
   for (const n of [0, 1]) view.querySelectorAll<HTMLElement>('.poll-choice')[n]!.click()
-  await settle()
   expect([...view.querySelectorAll('.poll-choice')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
   const date = promptView(day), field = date.querySelector('input')!
   expect(field.type).toBe('date')

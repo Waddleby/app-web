@@ -1,8 +1,10 @@
 // Stands in for the Waddleby server. No credentials, network or real account.
-import { type Page, type WebSocketRoute, expect, test as base } from '@playwright/test'
+import { type Locator, type Page, type WebSocketRoute, expect, test as base } from '@playwright/test'
 import * as data from './fixtures'
 
 type Json = Record<string, any>
+/** These polls only read an array, so they can look often. */
+const soon = { intervals: [20] }
 export type Call = { via: string; body: Json }
 
 export class Server {
@@ -119,7 +121,7 @@ export class Server {
     await expect.poll(() => this.sockets.length).toBeGreaterThan(0)
     const before = this.sent('chat.history').length
     for (const s of this.sockets) s.send('changed')
-    await expect.poll(() => this.sent('chat.history').length).toBeGreaterThan(before)
+    await expect.poll(() => this.sent('chat.history').length, soon).toBeGreaterThan(before)
   }
   drop() { this.socketOpen = false; for (const s of this.sockets.splice(0)) s.close({ code: 1011 }) }
 
@@ -158,6 +160,14 @@ export class Server {
 export const test = base.extend<{ server: Server; open: (hash?: string) => Promise<void>; look: (name: string) => Promise<void> }>({
   server: [async ({ page }, use) => {
     const server = new Server()
+    // Chrome encodes a canvas once the page is idle. On a busy machine that took over a second for each
+    // image, and sending three of them ran into the time limit.
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.toBlob = function (done, type, quality) {
+        const url = this.toDataURL(type, quality), at = url.indexOf(',')
+        done(new Blob([Uint8Array.from(atob(url.slice(at + 1)), (c) => c.charCodeAt(0))], { type: url.slice(5, url.indexOf(';')) }))
+      }
+    })
     await page.clock.install({ time: new Date(data.now) })
     await server.attach(page)
     const problems: string[] = []
@@ -177,7 +187,7 @@ export const test = base.extend<{ server: Server; open: (hash?: string) => Promi
       await expect(page.locator('#workspace')).toBeVisible()
       expect(server.sent('POST /v1/settings/login')).toEqual([{ password: 'fixture password', bootstrap: '' }])
       // The first refresh over the socket redraws the page. Let it finish before acting.
-      await expect.poll(() => server.sent('chat.history').length).toBeGreaterThan(0)
+      await expect.poll(() => server.sent('chat.history').length, soon).toBeGreaterThan(0)
       await page.evaluate(() => new Promise(requestAnimationFrame))
     })
   },
@@ -188,4 +198,13 @@ export const test = base.extend<{ server: Server; open: (hash?: string) => Promi
     })
   },
 })
+/** Moves the page's clock until this shows, for what the page asks or tries again within a few seconds. */
+export async function appears(page: Page, shown: Locator) {
+  let seconds = 0
+  await expect.poll(async () => {
+    if (await shown.isVisible()) return true
+    if (seconds++ < 10) await page.clock.runFor(1000)
+    return shown.isVisible()
+  }, soon).toBe(true)
+}
 export { expect }

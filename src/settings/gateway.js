@@ -36,7 +36,7 @@ const googleAPIs = {
 }
 const post = (data) => call('/gateway', 'POST', data)
 // Providers use snake_case, kebab-case or PascalCase tool names.
-export const human = name => name.replaceAll(/([a-z])([A-Z])/g, (_, a, b) => a + ' ' + b.toLowerCase()).replaceAll(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())
+const human = name => name.replaceAll(/([a-z])([A-Z])/g, (_, a, b) => a + ' ' + b.toLowerCase()).replaceAll(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())
 const accountName = a => providerTitle(a.service) + ' · ' + a.name
 
 export function gateway({ el, button, row, icon, modal, editor, dialog, notice, check, refresh, grant }) {

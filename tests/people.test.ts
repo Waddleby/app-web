@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import { find, serve, settle } from './page'
 
 const { peopleEditor, suggestions } = await import('../src/settings/people')
@@ -31,9 +31,9 @@ test('links after confirmation, fenced by the current revision, and can unlink',
   await settle()
   find('Confirm link', editor)!.click()
   await settle()
-  await vi.waitFor(() => expect(find('Unlink', editor)).toBeTruthy())
   find('Unlink', editor)!.click()
-  await vi.waitFor(() => expect(editor.textContent).toContain('No links yet.'))
+  await settle()
+  expect(editor.textContent).toContain('No links yet.')
   expect(edits).toEqual([
     { action: 'link', book: 'work.contacts', rev: 'r1', contact: 'c1', account: 'work.gmail', key: 'kim@example.org' },
     { action: 'remove', book: 'work.contacts', rev: 'r2', id: 'l1' },

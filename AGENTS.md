@@ -8,3 +8,4 @@
 - New files are strict TypeScript and take request and response types from `src/api/contract.ts`. Do not edit that file or widen a type to silence an error.
 - Leave `dist` alone outside a release. Look at every changed screenshot before accepting it.
 - Use fictional data. Keep real accounts, messages and tokens out of fixtures, traces and screenshots.
+- Commit a test only for a realistic bug we would drop work to fix. Skip wording, layout, labels and anything types prove. Extend an existing test first and test at one layer. Use Playwright only when the bug needs a browser, `@phone` only when the phone behaves differently, and a screenshot only when the picture is the point. Never wait on real time.
