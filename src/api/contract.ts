@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.5.0'
+export const contractVersion = '1.6.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -105,6 +105,10 @@ export type RepositoryAreas = {
   area: string
 }[]
 export type Identifier = string
+/**
+ * Optional features that scheduled tasks may read without the owner. Each has to be on in access. The account’s automation has to be on too.
+ */
+export type HomeUnattended = ('statistics' | 'traces' | 'logs' | 'repairs' | 'areas' | 'updates')[]
 /**
  * Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still.
  */
@@ -651,6 +655,8 @@ export interface Contract {
   GatewayState?: GatewayState
   GatewayTool?: GatewayTool
   HomeSelection?: HomeSelection
+  HomeAccess?: HomeAccess
+  HomeUnattended?: HomeUnattended
   CodingProjects?: CodingProjects
   CodingThread?: CodingThread
   CodingQuestion?: CodingQuestion
@@ -947,12 +953,43 @@ export interface HomeEdit {
   id: string
   rev?: string
   devices?: HomeSelection
+  access?: HomeAccess
+  unattended?: HomeUnattended
 }
 /**
  * Shared devices by exact entity ID. A missing device is not shared.
  */
 export interface HomeSelection {
   [k: string]: 'read' | 'control' | undefined
+}
+/**
+ * Optional features of one Home Assistant account. A missing feature is off. read lets Pip look things up. manage also lets it propose changes, each with its own approval.
+ */
+export interface HomeAccess {
+  /**
+   * Long-term statistics of shared devices.
+   */
+  statistics?: 'read'
+  /**
+   * Recorded runs of shared automations and scripts. Needs an administrator’s token.
+   */
+  traces?: 'read'
+  /**
+   * Recent warnings and errors. Needs an administrator’s token.
+   */
+  logs?: 'read'
+  /**
+   * Repair issues. Changes can only ignore an issue or show it again.
+   */
+  repairs?: 'read' | 'manage'
+  /**
+   * All areas, with shared devices and entities. Changes need an administrator’s token.
+   */
+  areas?: 'read' | 'manage'
+  /**
+   * Every update entity, also of devices that are not shared. Some updates install whatever version is newest then. Full release notes and installing need an administrator’s token.
+   */
+  updates?: 'read' | 'manage'
 }
 export interface PeopleEdit {
   action: 'list' | 'search' | 'link' | 'remove'
@@ -2797,6 +2834,12 @@ export interface CodingQuestion {
 export interface HomeDevices {
   rev: string
   devices: HomeSelection
+  access?: HomeAccess
+  unattended?: HomeUnattended
+  /**
+   * Sent with choices. Tells whether the token belongs to an administrator.
+   */
+  admin?: boolean
   choices?: {
     id: string
     name?: string

@@ -26,7 +26,7 @@ const failures: Record<string, Record<number, string>> = {
   '/home': {
     404: 'This account was removed. Refresh settings.',
     409: 'The selection changed elsewhere. Reopen Devices.',
-    422: 'Choose up to 1,000 devices.',
+    422: 'Choose up to 1,000 devices and reopen Devices.',
     424: 'Home Assistant refused the token. Add a new one under Manage account.',
     502: 'Couldn’t reach Home Assistant. Is it running?',
     0: 'Couldn’t load your devices. Please try again.',
