@@ -195,7 +195,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
     el(
       'small',
       '',
-      'OpenAI creates and saves an AI voice from these settings. Your chats aren’t used.',
+      'OpenAI creates and saves the voice. Your chats aren’t used.',
     ),
   )
   more.append(custom)
@@ -309,7 +309,7 @@ export function voicePanel(parent, draft, ui, traits, next) {
     custom.hidden = !draft.generating
     tailored.hidden = draft.generating || !included(draft.options.voice)
     cost.textContent = [...shortlist.children].every(row => included(row.dataset.id))
-      ? 'Free AI samples in English'
+      ? 'Free samples in English'
       : 'English samples are free. Other previews use API credits.'
     create.hidden = onboarding || !draft.generating || draft.catalog.pending
     picker.options[0].disabled = draft.catalog.pending

@@ -14,7 +14,7 @@ export function codingLabel(a: Pick<GatewayAccount, 'accessIssue' | 'projects' |
 export function codingEditor(account: Pick<GatewayAccount, 'id' | 'name'>, saved: () => unknown = () => {}) {
   modal('Projects · ' + account.name)
   editor.classList.add('permissions')
-  editor.append(el('p', '', 'Pip sees the threads and messages of the projects you share, including code in a message, and sends them to its model provider. It never sees commands or files, and it can’t answer or start anything.'))
+  editor.append(el('p', '', 'Pip reads the threads you share, including code in messages, and sends them to its model provider. It can’t see commands or files, answer or start anything.'))
   const status = el('p', 'blank', 'Loading your projects…')
   status.setAttribute('role', 'status')
   const cancel = button('Cancel', () => dialog.close())

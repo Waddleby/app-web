@@ -654,6 +654,93 @@ button.task-check {
   color: var(--ink);
   text-align: left;
 }
+.mine > .call-entry {
+  --muted: #ffffffd0;
+  --line: #ffffff40;
+  color: white;
+}
+#workspace .mine > .call-entry {
+  width: min(82%, 420px);
+  border-radius: 20px 20px 6px 20px;
+  background: var(--owner);
+  color: white;
+}
+#workspace .mine > button.call-entry:is(:hover, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--owner) 88%, white);
+}
+.mine > .call-group {
+  align-self: flex-start;
+}
+#workspace .call-group > :first-child {
+  border-top: 0;
+}
+/* What Pip did on its own: the answer, and right below it a preview of where it is from. */
+.session {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  width: 100%;
+}
+.session > .bubble {
+  border-radius: 20px;
+}
+#workspace .session-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(82%, 340px);
+  min-height: 44px;
+  padding: 8px 15px 9px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--fill);
+  color: var(--ink);
+  line-height: 1.35;
+  text-align: left;
+}
+#workspace .session-head:is(:hover, [aria-expanded='true']) {
+  background: var(--hover);
+}
+#workspace .session-head.has-picture {
+  display: block;
+  width: min(82%, 340px);
+  padding: 0;
+  overflow: hidden;
+}
+.session-head img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--hover);
+  object-fit: cover;
+  object-position: top;
+}
+.session-head.has-picture .session-names {
+  padding: 9px 15px 10px;
+}
+.session-head.has-picture > span {
+  display: none;
+}
+.session-head > span {
+  color: var(--muted);
+  font-size: 20px;
+}
+.session-names {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.session-names strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.session-names small {
+  color: var(--muted);
+  font-size: 14px;
+}
 /* A call and what came out of it are one thing. */
 .call-group {
   width: min(100%, 480px);
@@ -1186,7 +1273,7 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
   left: 0;
   translate: none;
 }
-.list-tools .tool:last-child::after {
+.list-tools .tool:nth-last-child(1 of :not([hidden]))::after {
   left: auto;
   right: 0;
   translate: none;

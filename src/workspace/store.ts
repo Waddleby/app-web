@@ -53,7 +53,7 @@ export const store = {
   todayProblem: '', topic: '', pane: '' as List | '', sidebar: false, kept: { sidebar: false, pane: '', captions: false } as Kept,
   generation: 0, older: [] as Message[], more: false,
   online: false, refreshTimer: undefined as ReturnType<typeof setTimeout> | undefined, lastDayCheck: 0,
-  voice: null as VoiceCall | null, voiceAvailable: false,
+  voice: null as VoiceCall | null, voiceAvailable: false, browserAvailable: false,
   debug: false,
   stage: null as Piece | null, preference: null as string | null,
 }

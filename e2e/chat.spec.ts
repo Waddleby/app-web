@@ -1,4 +1,4 @@
-import { agendaReply, approval, chatId, codeReply, codingItem, codingPrompt, details, history, homeReply, id, newerReply, picturesReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
+import { agendaReply, approval, browserReply, browserWork, chatId, codeReply, codingItem, codingPrompt, details, history, homeReply, id, newerReply, picturesReply, placesReply, promptsReply, question, questionReply, railTopic, routeReply, settledReply, threadReply, tripsReply, viewsReply, weatherReply, workPage } from './fixtures'
 import { expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -47,7 +47,7 @@ test('drafts stay with their conversation', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Chats' }).click()
   await page.getByRole('link', { name: 'Rail trip' }).click()
   await expect(page.locator('.side')).toBeHidden()
-  await expect(page.getByText('With its own tasks')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Chat with Pip' })).toBeVisible()
   await expect(page.getByLabel(composer)).toHaveText('')
   await page.getByLabel(composer).fill('Rail draft')
   await page.getByRole('button', { name: 'Back to Pip' }).click()
@@ -533,6 +533,95 @@ test('readings and states are drawn and said in words @phone', async ({ page, se
   await expect(door.getByText('for 25 min')).toBeVisible()
   await expect(door.getByRole('img', { name: 'Open from 07:10 to 07:35, Open from 10:35 to 11:00' })).toBeVisible()
   await look('home-widgets')
+})
+
+test('browser work keeps up, says when it needs the owner and can be replayed @phone', async ({ page, server, open, look }) => {
+  server.replies.set('chat.history', browserReply)
+  await open()
+  const card = page.getByRole('region', { name: 'Reserve a table at Trattoria Lago' })
+  await expect(card.getByText('Needs you')).toBeVisible()
+  await expect(card.getByRole('img', { name: 'The page as Pip sees it' })).toHaveAttribute('src', /^data:/)
+  await expect(card.getByRole('button', { name: 'Open the page' })).toBeVisible()
+  await look('browser')
+  // The message stays as it was. Only the job moved on.
+  const done = structuredClone(browserReply) as any
+  const work = { ...browserWork('done', 'Done'), title: 'Reserve a table at Trattoria Lago' }
+  done.workspace.browserWork = [work]
+  done.messages.push({ id: id(118), seq: 90, author: 'assistant', body: 'Your table is reserved for Friday at 19:00.', createdAt: '2031-05-03T09:10:00Z', browsed: { ...work, seconds: 250 } })
+  server.replies.set('chat.history', done)
+  await server.changed()
+  // The card made way for one entry with the summary. It opens the report and what happened.
+  await expect(card).toHaveCount(0)
+  const result = page.locator(`#message-${id(118)}`)
+  await expect(result).toContainText('Your table is reserved')
+  await look('browser-result')
+  await expect(result).toHaveClass('message')
+  await result.getByRole('button', { name: 'Reserve a table at Trattoria Lago, lago.example · 4 min' }).click()
+  await expect(page.locator('.replay .reading')).toContainText('Cancelling is free until noon.')
+  const steps = page.locator('.replay')
+  await expect(steps.locator('.replay-bar p')).toHaveText('Shared 2 people with lago.example')
+  await steps.getByRole('button', { name: 'Previous step' }).click()
+  await expect(steps.locator('.replay-bar p')).toHaveText('Clicked 19:00')
+  await expect(steps.locator('.browse-target')).toBeVisible()
+  await look('browser-steps')
+  await steps.getByRole('button', { name: 'Enlarge the picture' }).click()
+  await expect(page.locator('.lightbox img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.lightbox')).toHaveCount(0)
+  await expect(steps).toBeVisible()
+  // What was said stands where it happened, and only here.
+  await expect(steps.locator('.is-pip')).toContainText('Inside or on the terrace?')
+  await expect(steps.locator('.is-you')).toContainText('On the terrace')
+  await steps.getByRole('button', { name: 'Opened lago.example' }).click()
+  await expect(steps.locator('.browse-target')).toBeHidden()
+  await expect(steps.getByRole('button', { name: 'Previous step' })).toBeDisabled()
+})
+
+test('a task keeps the session it needed, and answers for itself', async ({ page, server, open }) => {
+  const view = structuredClone(browserReply) as any
+  view.workspace.browserWork = [{ ...browserWork('done', 'Done'), title: 'Prices at Lago', for: 'task' }]
+  server.replies.set('chat.history', view)
+  await open()
+  const head = page.getByRole('button', { name: 'Prices at Lago, lago.example' })
+  await expect(head.locator('img')).toHaveAttribute('src', /^data:/)
+  await expect(page.locator('.session .bubble')).toHaveCount(0)
+  await head.click()
+  await expect(page.locator('.replay .reading')).toContainText('Cancelling is free until noon.')
+})
+
+test('research is one entry with a summary that opens the whole report @phone', async ({ page, server, open, look }) => {
+  const view = structuredClone(browserReply) as any
+  view.messages[1] = { ...view.messages[1], jobs: undefined, body: 'Take the 9:12 boat. It is the only one that arrives before ten.\n\nThe later boats stop in Weggis first.\n\nhttps://boats.example/times',
+    scheduleLinks: [{ id: id(119), kind: 'research', cadence: 'once', delivery: true, detail: 'First boat to Vitznau on Saturday', outcome: 'delivered', topicId: chatId, when: '2031-05-03T08:30:00Z', searchQueries: ['boat Lucerne Vitznau Saturday'], sourceLinks: ['https://boats.example/times'], visitedSites: ['boats.example', 'lake.example'] }] }
+  view.workspace.browserWork = []
+  server.replies.set('chat.history', view)
+  await open()
+  const head = page.getByRole('button', { name: 'First boat to Vitznau on Saturday, 1 source · boats.example' }), entry = page.locator('.session')
+  await expect(entry).toContainText('Take the 9:12 boat')
+  await expect(entry).not.toContainText('Weggis')
+  await look('research')
+  await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.stage')).toContainText('The later boats stop in Weggis first.')
+  await page.locator('.stage').getByText('Sites visited · 2').click()
+  await expect(page.locator('.stage')).toContainText('lake.example')
+})
+
+test('a follow-up moves the browser card down, and Stop belongs to the job', async ({ page, server, open }) => {
+  const busy = structuredClone(browserReply) as any, { messages, workspace } = busy
+  const work = browserWork('working', 'Clicked 19:00')
+  messages[1].jobs = [work]
+  messages.push({ ...messages[1], id: id(111), seq: messages[1].seq + 1, body: 'I’ll check Sunday too.', replyTo: undefined })
+  workspace.browserWork = [work]
+  workspace.work = [{ id: id(110), kind: 'browser', topicId: chatId, title: work.title, group: 'progress', phase: 'working', line: 'Clicked 19:00', messageId: messages[1].id, actions: { stop: { action: 'stop_browser', target: id(110), rev: 4 }, final: true } }]
+  server.replies.set('chat.history', busy)
+  await open()
+  const card = page.getByRole('region', { name: work.title })
+  await expect(card).toHaveCount(1)
+  await expect(page.locator(`#message-${id(111)}`).getByText('Working', { exact: true })).toBeVisible()
+  page.once('dialog', (d) => d.accept())
+  await card.getByRole('button', { name: 'Stop' }).click()
+  await expect.poll(() => server.sent('work.change').map((c) => [c.action, c.target, c.rev])).toEqual([['stop_browser', id(110), 4]])
 })
 
 test('a sum, and the host of a page that is not the source’s own @phone', async ({ page, server, open, look }) => {

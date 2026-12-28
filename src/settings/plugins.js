@@ -64,9 +64,9 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
     modal('Add a skill')
     editor.append(
       el('strong', '', 'From a conversation'),
-      el('p', '', 'Do you repeat something often? Ask in chat to save it as a skill.'),
+      el('p', '', 'Ask in chat to save something you repeat.'),
       el('strong', '', 'From your server'),
-      el('p', '', 'Put a SKILL.md you trust in its own folder in the server’s skills directory, then refresh.'),
+      el('p', '', 'Put a SKILL.md you trust in its own folder in the skills directory, then refresh.'),
       el('small', '', 'Skills can’t approve actions or change permissions.'),
       button('Done', () => dialog.close(), 'primary'),
     )
@@ -86,7 +86,7 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
     modal(s.title, catalog.topics[s.topicId] || 'Personal skill')
     const input = field(editor, 'Instructions', 'instructions', s.body, 'textarea', '', true)
     input.rows = 6
-    editor.append(el('small', '', 'Only in this chat. It can’t approve actions.'))
+    editor.append(el('small', '', 'Only in this chat.'))
     const command = (status, answer) => ({ command: {
       chatId: state.chatId, mode: 'codex', commandId: crypto.randomUUID(), action: 'personal_skill',
       target: s.id, rev: s.rev, status, answer,

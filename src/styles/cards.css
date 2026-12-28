@@ -231,6 +231,27 @@
   .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
   .rows + .foot { margin: -14px -16px 0; padding: 11px 16px 0; border-top: 1px solid var(--line); }
 }
+.card.browser {
+  gap: 0;
+  width: min(100%, 380px);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--fill);
+  .progress { display: grid; gap: 1px; justify-items: start; padding: 12px 15px 0; }
+  .progress strong { font-size: 16px; line-height: 1.35; }
+  .progress small { font-size: 14px; }
+  .state { margin-bottom: 4px; font-size: 14px; font-weight: 650; color: var(--muted); }
+  &.is-working .state { color: var(--blue); }
+  &.is-waiting .state { padding: 2px 10px; border-radius: 12px; background: var(--yellow); color: var(--on-yellow); }
+  &.is-yours .state { padding: 2px 10px; border-radius: 12px; background: var(--pale); color: var(--pine); }
+  &.is-done .state { color: var(--green); }
+  &.is-failed .state { color: var(--danger); }
+  .view { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: var(--hover); cursor: pointer; }
+  .view img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 15px 14px; }
+  .controls button:not(.primary) { background: var(--hover); color: var(--ink); }
+}
 @media (max-width: 360px) {
   .card.weather .days li { grid-template-columns: 38px 24px 34px 30px 1fr 30px; gap: 5px; }
 }

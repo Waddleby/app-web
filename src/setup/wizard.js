@@ -284,18 +284,18 @@ export function setupChat(root, state, ui) {
     if (services.length) options.append(rows)
     else
       options.append(
-        el('p', '', 'No apps are set up on this server yet. You can go on without them.'),
+        el('p', '', 'No apps are set up on this server yet.'),
       )
   }
   let name
   if (current === 'ownerName') {
     hint(
-      'A few questions to get started. Your answers stay in this tab until you finish.',
+      'Your answers stay in this tab until you finish.',
     )
     name = field('ownerName', 'Your name', 'Your first name or nickname')
   } else if (current === 'plan') {
     hint(
-      'I answer through your ChatGPT account. You choose the other apps later.',
+      'I answer through your ChatGPT account.',
     )
     next.disabled = true
     next.textContent = 'Let’s go'
@@ -304,7 +304,7 @@ export function setupChat(root, state, ui) {
     })
   } else if (current === 'style') {
     hint(
-      'Pick a reply or write your own. I only learn the style.',
+      'I only learn the style.',
     )
     const replies = el('fieldset', 'approaches')
     replies.setAttribute('aria-label', 'How to lead a reply')
@@ -338,7 +338,6 @@ export function setupChat(root, state, ui) {
     )
     field('guidance', 'When to interrupt', 'What would you want to hear about right away?')
   } else if (current === 'voice') {
-    hint('Pick a voice for calls. You can change it later.')
     voiceUI = voicePanel(
       options,
       draft.voice,
@@ -347,18 +346,11 @@ export function setupChat(root, state, ui) {
       next,
     )
   } else if (current === 'apps') {
-    hint('After linking, choose Permissions to pick the tools. You can add more apps later.')
+    hint('After linking, pick the tools in Permissions.')
     connections()
-    options.append(
-      el(
-        'small',
-        '',
-        'Saved right away. You can change it later in Connectors.',
-      ),
-    )
     if (automatic.length)
       hint(
-        'I’ll look at the accounts you allowed. In Gmail that’s up to 10 recent senders and subjects. You approve every change.',
+        'I’ll look at the accounts you allowed. In Gmail, that’s up to 10 recent senders and subjects. You approve every change.',
       )
     else if (accounts.length)
       hint(
@@ -366,9 +358,6 @@ export function setupChat(root, state, ui) {
       )
     next.textContent = linked.length ? 'Done connecting' : 'Connect later'
   } else {
-    hint(
-      'I’ll save what you told me. You can still edit your answers above.',
-    )
     const learn = el('label', 'choice learn')
     const toggle = el('input')
     Object.assign(toggle, { type: 'checkbox', checked: draft.adaptive, name: 'adaptive' })
@@ -378,7 +367,7 @@ export function setupChat(root, state, ui) {
       el(
         'small',
         '',
-        'Learn when to reach me, and suggest preferences every two days. You review them in Memory.',
+        'Suggests preferences every two days. You review them in Memory.',
       ),
     )
     learn.append(toggle, words)

@@ -20,7 +20,7 @@ export function projectPanel(panel, project) {
       work('manage_project',{target:id,rev:project.rev,title,status:'start'}))
     editor.querySelector('input').maxLength = 240
     editor.querySelector('.primary').textContent = 'Start managing'
-    editor.querySelector('.primary').before(el('small','','Prepares steps and drafts. Actions outside Waddleby need your approval.'))
+    editor.querySelector('.primary').before(el('small','','Actions outside Waddleby need your approval.'))
   }
   if (goal) {
     item(panel,goal,project.managedPaused || store.ws.paused || store.ws.initiative === 'Quiet' ? 'Paused' : [project.blocker, (project.completedCount || 0) + ' of ' + (project.taskCount || 0) + ' tasks complete'].filter(Boolean).join(' · '),edit)
@@ -63,10 +63,10 @@ function workflow(panel, project, hint) {
     }
     if(['review','paused'].includes(chain.state)) {
       panel.append(act(chain.state==='paused'?'Resume':'Pause',()=>work('workflow',{target:chain.id,rev:chain.rev,status:chain.state==='paused'?'resume':'pause'}),'inline-link'))
-      hint('Pausing withdraws this review. You get a new one when you resume.')
+      hint('Pausing withdraws this review.')
     }
     panel.append(act('Stop workflow',()=>work('workflow',{target:chain.id,rev:chain.rev,status:'stop'}),'inline-link'))
-    hint('This stops the next steps. Actions already sent may still finish.')
+    hint('Actions already sent may still finish.')
   } else panel.append(act(proposed ? 'Review plan…' : 'New workflow…', () => editWorkflow(project, proposed ? chain : null), 'inline-link'))
 }
 
@@ -75,7 +75,7 @@ async function editWorkflow(project, draft) {
   const id = project.id
   const {apps}=await store.api.request('apps.list',{},'/apps')
   const options=apps.items.flatMap(a=>list(a.actions).map(tool=>({account:a.id,revision:a.revision,tool,write:list(a.writes).includes(tool),label:[a.title,a.label,pretty(tool)].join(' · ')})))
-  show(draft?'Review workflow':'New workflow','You approve each step. The next one starts when the app confirms.')
+  show(draft?'Review workflow':'New workflow','You approve each step.')
   if(!options.length){editor.append(el('p','','Allow an app action in Settings → Connectors.'));return}
   const tasks=store.ws.tasks.filter(t=>t.topicId===id&&t.state==='open')
   const steps=draft?draft.steps.map(s=>{

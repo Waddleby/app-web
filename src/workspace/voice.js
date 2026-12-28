@@ -62,8 +62,8 @@ export function callVoice() {
     }, 'primary'),
   )
   editor.append(
-    el('p', '', name + ' uses an AI voice. OpenAI receives your microphone audio, your name and the latest messages of this chat. Your server keeps the transcript, not the audio.'),
-    el('p', '', name + ' can start work in your chats while you talk. Changes outside Waddleby still need your approval in the chat.'),
+    el('p', '', name + ' has an AI voice. OpenAI receives your microphone audio, your name and the latest messages of this chat. Your server keeps the transcript, not the audio.'),
+    el('p', '', name + ' can start work while you talk. Changes outside Waddleby still need your approval in the chat.'),
     actions,
   )
   editor.classList.add('call-consent')

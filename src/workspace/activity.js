@@ -59,7 +59,6 @@ function activityView(content, toolbar, activity, usage) {
     const trends = list(lab.feedback?.trends)
     for (const trend of trends) item(editor, trend.kind, trend.current + ' · previously ' + trend.previous)
     if (!trends.length) editor.append(el('p', '', 'Nothing to compare yet'))
-    editor.append(el('small', '', 'Counts change when you undo feedback.'))
   }, 'inline-link'))
   const toggle = el('label', 'debug-choice', 'Debug messages')
   const box = el('input')

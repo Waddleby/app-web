@@ -72,7 +72,6 @@ export function hatch(root, draft, { el }, start) {
   const stage = el('div', 'hatching')
   stage.innerHTML = shell
   const title = el('h1', '', 'What will you call me?')
-  const hint = el('p', '', 'Every answer brings me closer to hatching.')
   const box = el('div', 'composer')
   const name = el('input')
   Object.assign(name, {
@@ -90,7 +89,7 @@ export function hatch(root, draft, { el }, start) {
   const lock = el('button', 'nest-lock', 'Lock')
   lock.type = 'button'
   lock.onclick = () => document.getElementById('lock').click()
-  form.append(stage, title, hint, box, lock)
+  form.append(stage, title, box, lock)
   root.replaceChildren(form)
   name.focus()
   name.select()
@@ -159,7 +158,7 @@ export function hatching(root, { name, color }, { el, button }) {
   art.append(el('div', 'hatch-glow'), bird, shell)
   const title = el('h1', 'hatch-title', name + ' is hatching…')
   title.tabIndex = -1
-  const hint = el('p', 'hatch-sub', 'Just a moment while everything gets ready.')
+  const hint = el('p', 'hatch-sub')
   scene.append(art, title, hint)
   root.replaceChildren(scene)
   root.className = 'incubating'
@@ -208,7 +207,7 @@ export function hatching(root, { name, color }, { el, button }) {
     const skip = new Promise(resolve => { proceed = () => resolve({stage:'background'}) })
     const later = button('Continue to chat', proceed, 'primary')
     const timeout = setTimeout(() => {
-      hint.textContent = 'Almost done. You can start chatting already.'
+      hint.textContent = 'You can start chatting already.'
       scene.append(later)
     }, 30000)
     try {
@@ -216,7 +215,7 @@ export function hatching(root, { name, color }, { el, button }) {
         const {stage} = await Promise.race([read().catch(() => ({stage:'offline'})), skip])
         if (['introduction','memory','apps','ready','deferred','incomplete','background'].includes(stage)) return stage
         if (stage === 'offline') hint.textContent = 'Reconnecting to check your preferences…'
-        else if (Date.now()-start < 30000) hint.textContent = 'Preparing your memories and preferences…'
+        else if (Date.now()-start < 30000) hint.textContent = 'Preparing your memories…'
         await Promise.race([sleep(600), skip])
       }
     } finally {

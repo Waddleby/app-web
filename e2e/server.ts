@@ -65,6 +65,10 @@ export class Server {
     if (one) return this.#open(one[1]!)
     const side = /^(\w+) \/v1\/chat\/side\/([0-9a-f-]{36})(\/keep)?$/.exec(name)
     if (side) return this.#side(side[1]!, side[2]!, !!side[3], body)
+    if (/^POST \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}\/form$/.test(name)) return { state: 'sent' }
+    if (/^POST \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}\/message$/.test(name)) return { state: 'sent' }
+    const job = /^GET \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}(?:\/pictures\/(\d+))?$/.exec(name)
+    if (job) return job[1] ? { n: Number(job[1]), data: data.drawings[data.bookingPage.id] } : data.browserRun
     switch (name) {
       case 'chat.history': return body.scope === data.railTopic ? data.topicHistory : data.history
       case 'plan.today': case 'GET /v1/chat/today': return data.plan
@@ -90,6 +94,7 @@ export class Server {
       case 'GET /v1/settings/passkeys': return data.passkeys
       case 'GET /v1/settings/setup': return { stage: 'complete' }
       case 'GET /v1/chat/voice': return data.voice
+      case 'GET /v1/chat/browser': return { enabled: false }
       case 'GET /v1/chat/usage': return data.usage
       case 'GET /v1/chat': return data.history
       case 'POST /v1/chat': return { ...data.history, messages: [] }

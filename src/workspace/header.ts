@@ -1,12 +1,14 @@
 import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
+import { openBrowser } from './browser'
 import { inspect } from './inspector'
 import { header, inspector, pane, phone, settings, sidebar, title, toolbar } from './layout'
 import { act, div, symbol } from './parts'
 import { birdState } from './presence'
 import { approvals } from './prompts'
 import { closeSidebar, openList, openSidebar } from './panes'
+import { closeStage } from './stage'
 import { type List, store } from './store'
 import { goto, topicName } from './topics'
 import { callVoice } from './voice'
@@ -33,13 +35,15 @@ const count = el('b', 'count')
 const home = tool('back', 'Back to main chat', () => goto(''))
 home.classList.add('home')
 const call = tool('phone', 'Start voice call', callVoice)
+/** Only on a server that includes the browser. */
+const browser = tool('globe', 'Browser', () => (store.stage?.key === 'browser' ? closeStage(true) : openBrowser()))
 export const details = act('', inspect, 'who')
 toggles.chats.append(waiting)
 toggles.today.append(count)
 
 const left = div('room-start'), group = div('list-tools')
 left.append(toggles.chats, home)
-group.append(toggles.today, toggles.tasks, toggles.artifacts)
+group.append(toggles.today, toggles.tasks, toggles.artifacts, browser)
 header.prepend(left)
 toolbar.append(call, group)
 title.append(details)
@@ -68,6 +72,8 @@ export function renderHeader() {
   toggles.today.setAttribute('aria-label', open ? 'For You, ' + open + ' waiting' : 'For You')
   for (const key of ['today', 'tasks', 'artifacts'] as const)
     toggles[key].setAttribute('aria-expanded', String(store.pane === key && !pane.hidden && inspector.hidden))
+  browser.hidden = !store.browserAvailable
+  browser.setAttribute('aria-expanded', String(store.stage?.key === 'browser'))
   home.hidden = !store.topic
   home.dataset.tip = 'Back to ' + name
   home.setAttribute('aria-label', home.dataset.tip)

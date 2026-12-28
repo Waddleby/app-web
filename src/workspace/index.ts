@@ -4,6 +4,7 @@ import { closeSettings } from '../settings/navigation'
 import { dialog } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { preferences } from './activity'
+import { renderHeader } from './header'
 import { closeInspector } from './inspector'
 import { content, foot, inspector, pane, phone, root, settings, syncStatus } from './layout'
 import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from './panes'
@@ -97,6 +98,12 @@ function open(state: SettingsPanel) {
       .then((r) => {
         store.voiceAvailable = !!r.enabled
         if (store.api && store.page) draw()
+      })
+      .catch(() => {})
+    http('/browser')
+      .then((r) => {
+        store.browserAvailable = r.enabled
+        if (store.page) renderHeader()
       })
       .catch(() => {})
   }
