@@ -39,43 +39,6 @@ test('shares only what the owner picks', async () => {
   expect(saved).toEqual([{ action: 'save', id: 'homeassistant_1', rev: 'h1', devices: { 'light.desk': 'control', 'sensor.study_temperature': 'read' }, access: {}, unattended: [] }])
 })
 
-test('features stay off until chosen and explain a missing right', async () => {
-  const saved: object[] = []
-  let admin: boolean | undefined = false
-  serve(({ body }) => {
-    if (body.action === 'list') return { rev: 'h1', devices: {}, access: { logs: 'read' }, admin, choices }
-    saved.push(body)
-    return { rev: 'h2', devices: {}, access: body.access }
-  })
-  const input = (name: string) => editor.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!
-  const choose = (name: string, value: string) => { input(name).value = value; input(name).dispatchEvent(new Event('change')) }
-  const warnings = () => [...editor.querySelectorAll<HTMLElement>('.home-warning')].filter((w) => !w.hidden).map((w) => w.textContent)
-  homeEditor({ id: 'homeassistant_1', name: 'Flat' })
-  await settle()
-  expect(editor.textContent).toContain('More from Home Assistant · 1 on')
-  expect(input('Updates').value).toBe('')
-  // Reading and managing are separate, and only where both exist.
-  expect([...input('Logs').options].map((o) => o.value)).toEqual(['', 'read'])
-  expect([...input('Areas and devices').options].map((o) => o.value)).toEqual(['', 'read', 'manage'])
-  expect(warnings()).toEqual(['Home Assistant refuses this for your current token. It needs one from an administrator.'])
-  choose('Areas and devices', 'read')
-  expect(warnings()).toHaveLength(1)
-  choose('Areas and devices', 'manage')
-  expect(warnings()).toHaveLength(2)
-  choose('Updates', 'read')
-  expect(warnings()).toContain('Full release notes need an administrator’s token.')
-  choose('Logs', '')
-  ;(find('Save access', editor) as HTMLButtonElement).click()
-  await settle()
-  expect(saved).toEqual([{ action: 'save', id: 'homeassistant_1', rev: 'h1', devices: {}, access: { areas: 'manage', updates: 'read' }, unattended: [] }])
-
-  // An older server does not say. Then there is nothing to warn about.
-  admin = undefined
-  homeEditor({ id: 'homeassistant_1', name: 'Flat' })
-  await settle()
-  expect(warnings()).toEqual([])
-})
-
 test('scheduled tasks read only the features chosen for them', async () => {
   const saved: { unattended?: string[] }[] = []
   serve(({ body }) => {

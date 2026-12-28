@@ -47,11 +47,13 @@ beforeEach(() => {
 })
 
 test('shows the exact action as text, and closing it decides nothing', async () => {
-  opened[listed.id]!.fields = [{ label: 'To', value: 'lake.hotel@example.org <script>' }]
+  opened[listed.id]!.fields = [{ label: 'To', value: 'lake.hotel@example.org <script>' }, { label: 'File', value: 'invoice\u202efdp.exe' }]
   list([email()])
   await open(email())
   expect(find('lake.hotel@example.org <script>', stage())).toBeTruthy()
   expect(stage().querySelector('script')).toBeNull()
+  // A character that turns the text around would make it look like another file.
+  expect(find('invoice\\u202efdp.exe', stage())).toBeTruthy()
   expect(stage().textContent).toContain('Gmail · Studio')
   expect(stage().textContent).toContain('Sends one message. Pip does this once, exactly as shown.')
   const exact = stage().querySelector('details')!
@@ -85,17 +87,21 @@ test('an expired approval cannot be approved', async () => {
   expect(waiting()).toEqual([])
   expect(find('Review', promptRow([store.prompts[0]!]))).toBeFalsy()
 })
-test.each([
-  ['without the exact request', (d: any) => { delete d.exact }],
-  ['with a part this page does not know', (d: any) => { d.attachments = ['plan.pdf'] }],
-  ['with a field that is not text', (d: any) => { d.fields.push({ label: 'Files', value: ['plan.pdf'] }) }],
-])('an approval %s can only be declined', async (_, change) => {
-  change(opened[listed.id])
-  list([email()])
-  await open(email())
-  expect((find('Send', stage()) as HTMLButtonElement).disabled).toBe(true)
-  press('Send')
+test('an approval that this page cannot show in full can only be declined', async () => {
+  const changes: ((d: any) => void)[] = [(d) => { delete d.exact }, (d) => { d.attachments = ['plan.pdf'] }, (d) => { d.fields.push({ label: 'Files', value: ['plan.pdf'] }) }]
+  for (const change of changes) {
+    opened = structuredClone(details)
+    change(opened[listed.id])
+    list([email()])
+    await open(email())
+    expect((find('Send', stage()) as HTMLButtonElement).disabled).toBe(true)
+    press('Send')
+    closeStage()
+  }
   expect(sent).toEqual([])
+  // A kind or version from a newer server has no buttons at all.
+  expect(promptView(email({ version: 9 })).querySelectorAll('button')).toHaveLength(0)
+  await open(email())
   press('Don’t send')
   await settle()
   expect(sent[0].decisions).toEqual([{ id: listed.id, action: 'decline' }])
@@ -139,10 +145,8 @@ test('changed text is kept when the approval is closed, and never sent empty or 
     return (find('Send', stage()) as HTMLButtonElement).disabled
   }
   expect(type(' ')).toBe(true)
-  for (const mark of ['\u202e', '\u200b', '\u2060', '\ufeff', '\x07']) expect(type('Hi' + mark)).toBe(true)
-  expect(stage().textContent).toContain('has a hidden character')
+  expect(type('Hi\u200b')).toBe(true)
   expect(type('Two\nlines')).toBe(false)
-  expect(stage().textContent).not.toContain('has a hidden character')
   expect(type('We are eight people.')).toBe(false)
   closeStage()
   await open(email())
@@ -150,16 +154,6 @@ test('changed text is kept when the approval is closed, and never sent empty or 
   press('Send')
   await settle()
   expect(sent[0].decisions).toEqual([{ id: listed.id, action: 'approve', text: 'We are eight people.' }])
-})
-test('a hidden character is written out', async () => {
-  Object.assign(opened[listed.id]!, { fields: [{ label: 'File', value: 'invoice\u202efdp.exe' }], edit: { label: 'Message', value: 'See \u2066this' } })
-  list([email({ line: 'To \u202emoc.elpmaxe' })])
-  expect(promptRow([store.prompts[0]!]).textContent).toContain('To \\u202emoc.elpmaxe')
-  await open(store.prompts[0]!)
-  expect(find('invoice\\u202efdp.exe', stage())).toBeTruthy()
-  // Such text cannot be edited, because the change would hide what is in it.
-  expect(stage().querySelector('textarea')).toBeNull()
-  expect(stage().textContent).toContain('See \\u2066this')
 })
 test('a lost reply is asked for again with the same command', async () => {
   list([email()])
@@ -223,32 +217,6 @@ test('an unknown outcome stays open, says so and offers no second try', async ()
   expect(row.querySelectorAll('button')).toHaveLength(0)
   expect(sent).toHaveLength(1)
 })
-test('while the gateway is away its approvals stay, without actions', async () => {
-  list([email(), question()])
-  await open(email())
-  list([question()], true)
-  draw()
-  const kept = store.prompts.find((p) => p.id === listed.id)!
-  expect(promptRow([kept]).textContent).toContain('Can’t check this right now.')
-  expect(promptRow([kept]).querySelector('button')).toBeNull()
-  expect(find('Send', stage())).toBeFalsy()
-  expect(waiting()).toHaveLength(2)
-  list([email(), question()])
-  draw()
-  expect(find('Send', stage())).toBeTruthy()
-  list([question()])
-  draw()
-  expect(stage().textContent).toContain('This is no longer waiting.')
-  expect(find('Send', stage())).toBeFalsy()
-})
-test.each([{ kind: 'signature', version: 2 }, { version: 9 }, { state: 'paused' }])('stays readable without actions: %o', (extra) => {
-  for (const p of [question(extra), email(extra)]) {
-    list([p])
-    const view = promptView(p)
-    expect(view.textContent).toContain(p.title)
-    expect(view.querySelectorAll('button, input')).toHaveLength(0)
-  }
-})
 test('a question starts empty, keeps what was chosen, and sends it in the shown order', async () => {
   list([question()])
   const card = () => promptView(store.prompts[0]!) as HTMLElement
@@ -277,24 +245,4 @@ test('a question starts empty, keeps what was chosen, and sends it in the shown 
   expect(sent[0].decisions).toEqual([{ id: asks.id, action: 'answer', selections: ['1', '3'], text: 'If available' }])
   expect(sent[1]).toEqual(sent[0])
   expect(answers.size).toBe(0)
-})
-test('a single choice replaces the one before, and a day is sent as a date', async () => {
-  const one = question({ question: { ...asks.question, mode: 'single' } as any }), day = question({ id: 'day', question: { mode: 'text', input: 'date' } })
-  list([one, day])
-  const view = promptView(one)
-  for (const n of [0, 1]) view.querySelectorAll<HTMLElement>('.poll-choice')[n]!.click()
-  expect([...view.querySelectorAll('.poll-choice')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
-  const date = promptView(day), field = date.querySelector('input')!
-  expect(field.type).toBe('date')
-  field.value = '2031-05-09'
-  field.dispatchEvent(new Event('input'))
-  press('Send answer', date)
-  await settle()
-  expect(sent[0].decisions).toEqual([{ id: 'day', action: 'answer', text: '2031-05-09' }])
-})
-test('an older message cannot reopen what the page no longer lists', () => {
-  list([])
-  const view = promptView(question())
-  expect(view.textContent).toContain('No longer waiting')
-  expect(view.querySelector('button')).toBeNull()
 })

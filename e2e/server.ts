@@ -22,8 +22,6 @@ export class Server {
 
   /** Decided prompts by their ID, and what each command got back. */
   settled = new Map<string, { state: string; result?: string }>()
-  /** The outcome of an approval, unless a test needs another one. */
-  outcomes = new Map<string, { state: string; result?: string }>()
   #commands = new Map<string, { sent: string; reply: Json }>()
   #prompts: Json[] = []
   #listed(page: Json) {
@@ -50,15 +48,13 @@ export class Server {
     const outcomes = all.map((d: Json) => {
       const options = d.prompt.question?.options ?? [], labels = (d.selections ?? []).map((v: string) => options.find((o: Json) => o.id === v).label).join(', ')
       const after = d.action === 'answer' ? { state: 'done', result: [labels, d.text].filter(Boolean).join('\n') }
-        : d.action === 'approve' ? this.outcomes.get(d.id) ?? { state: 'done', result: 'Sent at 11:00' } : { state: 'declined', result: d.prompt.kind === 'approval' ? 'Not sent' : 'Declined' }
+        : d.action === 'approve' ? { state: 'done', result: 'Sent at 11:00' } : { state: 'declined', result: d.prompt.kind === 'approval' ? 'Not sent' : 'Declined' }
       this.settled.set(d.id, after)
       return { id: d.id, ...after }
     })
     this.#commands.set(commandId, { sent, reply: { outcomes } })
     return { outcomes }
   }
-  /** The next decision arrives, but its reply is lost on the way back. */
-  loseReply = false
 
   #reply(name: string, body: Json): unknown {
     const reply = this.replies.get(name)
@@ -67,10 +63,7 @@ export class Server {
     if (one) return this.#open(one[1]!)
     const side = /^(\w+) \/v1\/chat\/side\/([0-9a-f-]{36})(\/keep)?$/.exec(name)
     if (side) return this.#side(side[1]!, side[2]!, !!side[3], body)
-    if (/^POST \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}\/form$/.test(name)) return { state: 'sent' }
-    if (/^POST \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}\/message$/.test(name)) return { state: 'sent' }
-    const job = /^GET \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}(?:\/pictures\/(\d+))?$/.exec(name)
-    if (job) return job[1] ? { n: Number(job[1]), data: data.drawings[data.bookingPage.id] } : data.browserRun
+    if (/^GET \/v1\/chat\/browser\/runs\/[0-9a-f-]{36}\/pictures\/\d+$/.test(name)) return Error('404 not_found')
     switch (name) {
       case 'chat.history': return body.scope === data.railTopic ? data.topicHistory : data.history
       case 'plan.today': case 'GET /v1/chat/today': return data.plan
@@ -78,22 +71,15 @@ export class Server {
       case 'POST /v1/chat/prompts': return this.#decide(body)
       case 'document.get': return data.documentPage
       case 'work.get': return data.workPage(Object.values(data.items).find((w) => w.id === body.id)!)
-      case 'file.get': {
-        const { id, topicId, part, thumbnail } = body, bytes = Buffer.from(data.drawings[id]!, 'base64').subarray(part * 65536, (part + 1) * 65536)
-        return { ...data.history, messages: [], part: { id, topicId, part, thumbnail, chatId: data.chatId, data: bytes.toString('base64') } }
-      }
       case 'activity.list': case 'GET /v1/chat/activity': return data.activity
-      case 'chat.send': case 'work.change': case 'memory.change': return { ...data.history, messages: [] }
+      case 'chat.send': case 'work.change': return { ...data.history, messages: [] }
       case 'GET /v1/settings/login': return data.enrollment
       case 'POST /v1/settings/login': return data.session
       case 'GET /v1/settings': return data.settings
-      case 'POST /v1/settings': case 'POST /v1/settings/devices': case 'POST /v1/settings/passkey/revoke': return undefined
+      case 'POST /v1/settings': case 'POST /v1/settings/devices': return undefined
       case 'GET /v1/settings/gateway': return data.gatewaySettings
       case 'POST /v1/settings/gateway': return { state: 'saved' }
-      case 'POST /v1/settings/journeys': return body.action === 'profiles' ? data.travelProfiles : data.travelResult
-      case 'GET /v1/settings/skills': return data.skills
       case 'GET /v1/settings/devices': return data.devices
-      case 'GET /v1/settings/passkeys': return data.passkeys
       case 'GET /v1/settings/setup': return { stage: 'complete' }
       case 'GET /v1/chat/voice': return data.voice
       case 'GET /v1/chat/browser': return { enabled: false }
@@ -104,15 +90,14 @@ export class Server {
     throw Error('Unexpected request ' + name)
   }
 
-  // An answer takes one read to arrive. A deleted panel is empty.
+  // An answer takes one read to arrive.
   asides = new Map<string, Json[]>()
-  sideAnswer: { state: string; answer?: string } = { state: 'done', answer: 'Platform **7**, as before.' }
   #side(verb: string, panel: string, keep: boolean, body: Json): unknown {
     const questions = this.asides.get(panel) ?? []
-    if (verb === 'DELETE') return void this.asides.delete(panel)
+    if (verb === 'DELETE') return undefined
     if (keep) questions.find((q) => q.id === body.id)!.kept = true
     else if (verb === 'POST') this.asides.set(panel, [...questions, { id: body.id, body: body.body, state: 'queued' }])
-    else for (const q of questions) if (q.state === 'queued') Object.assign(q, this.sideAnswer)
+    else for (const q of questions) if (q.state === 'queued') Object.assign(q, { state: 'done', answer: 'Platform **7**, as before.' })
     return { panel, questions: structuredClone(this.asides.get(panel) ?? []) }
   }
 
@@ -130,10 +115,6 @@ export class Server {
       const request = route.request(), url = new URL(request.url())
       const reply = this.#answer(`${request.method()} ${url.pathname}`, request.postDataJSON() ?? {})
       if (reply === null) return
-      if (this.loseReply && url.pathname === '/v1/chat/prompts') {
-        this.loseReply = false
-        return route.abort('connectionreset')
-      }
       if (reply instanceof Error) {
         const [status, code] = reply.message.split(' ')
         return route.fulfill({ status: Number(status) || 500, json: { error: code ?? 'fixture' } })
@@ -157,7 +138,7 @@ export class Server {
   }
 }
 
-export const test = base.extend<{ server: Server; open: (hash?: string) => Promise<void>; look: (name: string) => Promise<void> }>({
+export const test = base.extend<{ server: Server; open: (hash?: string) => Promise<void> }>({
   server: [async ({ page }, use) => {
     const server = new Server()
     // Chrome encodes a canvas once the page is idle. On a busy machine that took over a second for each
@@ -189,12 +170,6 @@ export const test = base.extend<{ server: Server; open: (hash?: string) => Promi
       // The first refresh over the socket redraws the page. Let it finish before acting.
       await expect.poll(() => server.sent('chat.history').length, soon).toBeGreaterThan(0)
       await page.evaluate(() => new Promise(requestAnimationFrame))
-    })
-  },
-  look: async ({ page }, use) => {
-    await use(async (name) => {
-      await page.mouse.move(0, 0)
-      await expect(page).toHaveScreenshot(name + '.png')
     })
   },
 })

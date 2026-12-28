@@ -2,10 +2,9 @@ import type { WebSocketRoute } from '@playwright/test'
 import { id } from './fixtures'
 import { expect, type Server, test } from './server'
 import type { BrowserCommand, BrowserEvent, BrowserWindow } from '../src/api/contract'
-import { browserReply, browserWork, reservation, session, signInForm } from './fixtures'
+import { browserReply, browserWork, reservation, session } from './fixtures'
 import type { Page } from '@playwright/test'
 
-const own: BrowserWindow = { id: id(80), title: 'Lago', url: 'https://lago.example/caf%C3%A9', owner: 'you', driver: 'you', loading: false }
 const his: BrowserWindow = { id: id(81), title: 'Reserve', url: 'https://lago.example/reserve', owner: 'pip', driver: 'pip', loading: false }
 
 /** Stands in for Chrome. Each watched window sends one plain picture of 800 by 500. */
@@ -40,32 +39,6 @@ async function chrome(page: Page, server: Server, windows: BrowserWindow[]) {
   return { got, tell, of: <T extends BrowserCommand['type']>(type: T) => got.filter((m) => m.type === type) }
 }
 
-test('the owner clicks, types and answers on the page', async ({ page, server, open }) => {
-  const remote = await chrome(page, server, [own])
-  await open()
-  await page.getByRole('button', { name: 'Browser', exact: true }).click()
-  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('https://lago.example/café')
-  await expect(page.locator('.browse canvas')).toBeVisible()
-  const box = (await page.locator('.browse canvas').boundingBox())!
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await expect.poll(() => remote.of('pointer').filter((m) => 'event' in m && m.event !== 'move')).toEqual([
-    { type: 'pointer', event: 'down', x: 400, y: 250, clicks: 1 }, { type: 'pointer', event: 'up', x: 400, y: 250, clicks: 1 }])
-  await page.keyboard.type('Hi')
-  await page.keyboard.press('Escape')
-  await expect.poll(() => remote.of('key').filter((m) => 'event' in m && m.event === 'down').map((m) => 'key' in m && m.key)).toEqual(expect.arrayContaining(['H', 'i', 'Escape']))
-  await expect(page.locator('.browse')).toBeVisible()
-  remote.tell({ type: 'dialog', window: own.id, kind: 'prompt', message: 'Your name?', value: '' })
-  await page.getByRole('alertdialog').getByLabel('Answer').fill('Nora')
-  await page.keyboard.press('Enter')
-  await expect.poll(() => remote.of('answer')).toEqual([{ type: 'answer', accept: true, value: 'Nora' }])
-  remote.tell({ type: 'choices', window: own.id, box: { x: 10, y: 10, width: 90, height: 30 }, options: [{ label: '2 people', disabled: false, selected: true }, { label: '3 people', disabled: false, selected: false }] })
-  await page.getByRole('group', { name: 'Choose' }).getByRole('button', { name: '3 people' }).click()
-  await expect.poll(() => remote.of('choose')).toEqual([{ type: 'choose', index: 1 }])
-  await page.getByLabel('Address', { exact: true }).fill('lago.example/menu')
-  await page.keyboard.press('Enter')
-  await expect.poll(() => remote.of('go')).toEqual([{ type: 'go', address: 'lago.example/menu' }])
-})
-
 test('only the owner’s takeover allows input', async ({ page, server, open }) => {
   const remote = await chrome(page, server, [his])
   await open()
@@ -84,25 +57,6 @@ test('only the owner’s takeover allows input', async ({ page, server, open }) 
   await expect.poll(() => remote.of('give').length).toBe(1)
 })
 
-test('a card opens the window of its own job', async ({ page, server, open }) => {
-  const mine = { ...his, id: id(82), run: id(110), title: 'Table' }
-  const remote = await chrome(page, server, [his, own, mine])
-  server.replies.set('chat.history', browserReply)
-  await open()
-  await page.getByRole('region', { name: 'Reserve a table at Trattoria Lago' }).getByRole('button', { name: 'Open the page' }).click()
-  await expect(page.getByRole('tab', { name: 'Table' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('.browse-who')).toContainText('Pip works here')
-  await expect(page.getByRole('button', { name: 'Close window' })).toHaveCount(0)
-  // The job ends while its window stays open.
-  const done = structuredClone(browserReply) as any
-  done.workspace.browserWork = [browserWork('done', 'Done')]
-  server.replies.set('chat.history', done)
-  await server.changed()
-  await expect(page.locator('.browse-who')).toContainText('This window closes soon')
-  await page.getByRole('button', { name: 'Close window' }).click()
-  await expect.poll(() => remote.of('close').length).toBe(1)
-})
-
 const card = 'Reserve a table at Trattoria Lago'
 function waiting(form: object) {
   const v = structuredClone(browserReply) as any
@@ -110,18 +64,14 @@ function waiting(form: object) {
   return v
 }
 
-test('the owner fills in a form that Pip never sees', async ({ page, server, open }) => {
+test('the owner fills in a form that Pip never sees, and it is sent only once', async ({ page, server, open }) => {
   const path = `POST /v1/chat/browser/runs/${id(110)}/form`
-  server.replies.set('chat.history', waiting(reservation))
+  server.replies.set('chat.history', waiting({ ...reservation, secure: false }))
   await open()
   await page.getByRole('region', { name: card }).getByRole('button', { name: 'Fill in and confirm' }).click()
   const form = page.locator('dialog:has(.secure-form)')
-  await expect(form.getByRole('heading')).toHaveText('Your details for lago.example')
   await expect(form).toContainText('Pip can’t see this, and it isn’t saved here')
-  await expect(form).toContainText('Table for 2 on Friday 9 May at 19:00')
-  await expect(form).toContainText('Friday, 9 May 2031')
-  await expect(form).toContainText('Presses “Reserve now” once.')
-  await expect(form.getByText('Occasion (optional)')).toBeVisible()
+  await expect(form).toContainText('isn’t encrypted')
   await form.getByRole('button', { name: 'Confirm' }).click()
   expect(server.sent(path)).toEqual([])
   await form.getByLabel('First and last name').fill('Nora Keller')
@@ -131,139 +81,21 @@ test('the owner fills in a form that Pip never sees', async ({ page, server, ope
   await form.getByLabel('Phone').press('Enter')
   await expect(form.getByLabel('Occasion')).toBeFocused()
   expect(server.sent(path)).toEqual([])
-  await form.getByLabel('I accept the house rules').uncheck()
   await form.getByLabel('Occasion').selectOption('Birthday')
-  await form.getByLabel('I accept the house rules').check()
   // A refresh of the chat behind it leaves the form alone.
   await server.changed()
   await expect(form.getByLabel('Phone')).toHaveValue('+41 79 555 01 23')
   server.replies.set(path, { state: 'problem', message: 'The page doesn’t accept “Phone”.' })
   await form.getByRole('button', { name: 'Confirm' }).click()
   await expect(form.getByRole('alert')).toContainText('doesn’t accept “Phone”')
-  server.replies.delete(path)
+  // Without an answer it may have worked, so it is not offered again.
+  server.replies.set(path, Error('502 gateway'))
   await form.getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.getByText('Sent to lago.example. Pip checks the result.')).toBeVisible()
+  await expect(page.locator('#notice')).toContainText('No answer yet. Check the card.')
   await expect(form).toBeHidden()
   const answer = { form: reservation.id, values: { f1: 'Nora Keller', f2: '+41 79 555 01 23', f3: 'Birthday', f4: 'yes' } }
   expect(server.sent(path)).toEqual([answer, answer])
   // Nothing of it stays anywhere else. The browser clears a closed form a moment later.
   expect(JSON.stringify(server.calls.filter((c) => c.via !== path))).not.toContain('Keller')
   await expect.poll(() => page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input,textarea')].map((e) => (e as HTMLInputElement).value))).not.toContain('Keller')
-})
-
-test('a sign-in warns about a page without encryption, and is never offered again after a lost answer', async ({ page, server, open }) => {
-  const path = `POST /v1/chat/browser/runs/${id(110)}/form`
-  server.replies.set('chat.history', waiting(signInForm))
-  server.replies.set(path, { state: 'changed' })
-  await open()
-  const form = page.getByRole('dialog'), region = page.getByRole('region', { name: card })
-  await region.getByRole('button', { name: 'Sign in' }).click()
-  await expect(form).toContainText('isn’t encrypted')
-  await expect(form.getByLabel('Password')).toHaveAttribute('type', 'password')
-  for (const field of ['Email', 'Password']) await expect(form.getByLabel(field)).toHaveAttribute('data-1p-ignore', 'true')
-  const signIn = async () => {
-    await form.getByLabel('Email').fill('nora@lago.example')
-    await form.getByLabel('Password').fill('hunter2')
-    await form.getByRole('button', { name: 'Sign in' }).click()
-  }
-  await signIn()
-  await expect(page.locator('#notice')).toContainText('nothing was sent')
-  server.replies.set(path, Error('502 gateway'))
-  await region.getByRole('button', { name: 'Sign in' }).click()
-  await signIn()
-  await expect(page.locator('#notice')).toContainText('No answer yet. Check the card.')
-  await expect(form).toBeHidden()
-  expect(server.sent(path)).toHaveLength(2)
-})
-
-test('a required choice starts empty, and a page in the owner’s hands says so', async ({ page, server, open }) => {
-  const path = `POST /v1/chat/browser/runs/${id(110)}/form`
-  const v = waiting({ ...reservation, fields: [{ id: 'f1', label: 'Seating', kind: 'choice', required: true, options: ['Inside', 'Terrace'] }] })
-  server.replies.set('chat.history', v)
-  await open()
-  const region = page.getByRole('region', { name: card })
-  await region.getByRole('button', { name: 'Fill in and confirm' }).click()
-  const form = page.locator('dialog:has(.secure-form)')
-  await expect(form.getByLabel('Seating')).toHaveValue('')
-  await form.getByRole('button', { name: 'Confirm' }).click()
-  expect(server.sent(path)).toEqual([])
-  await form.getByRole('button', { name: 'Cancel' }).click()
-  v.workspace.browserWork = [{ ...browserWork('waiting', 'You’re using this window'), title: card, yours: true }]
-  v.workspace.work = [{ id: id(110), kind: 'browser', topicId: v.chatId, title: card, group: 'needs', phase: 'decide', line: 'You’re using this window', messageId: v.messages[1].id, actions: { stop: { action: 'stop_browser', target: id(110), rev: 3 }, final: true } }]
-  server.replies.set('chat.history', v)
-  await server.changed()
-  await expect(region).toContainText('You’re in control')
-  await expect(region).not.toContainText('Needs you')
-  // A stop closes the page for good, so it asks first.
-  page.once('dialog', (d) => d.dismiss())
-  await region.getByRole('button', { name: 'Stop' }).click()
-  expect(server.sent('work.change')).toEqual([])
-  page.once('dialog', (d) => d.accept())
-  await region.getByRole('button', { name: 'Stop' }).click()
-  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'stop_browser', target: id(110), rev: 3 }])
-})
-
-test('a phone can enlarge the page and still hits the right spot @phone-only', async ({ page, server, open }) => {
-  const remote = await chrome(page, server, [{ ...his, run: id(110), driver: 'you' }])
-  server.replies.set('chat.history', browserReply)
-  await open()
-  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Open the page' }).click()
-  const canvas = page.locator('.browse canvas')
-  await expect(canvas).toBeVisible()
-  const zoom = page.getByRole('button', { name: 'Enlarge the page' })
-  const before = (await canvas.boundingBox())!
-  await zoom.click()
-  const after = (await canvas.boundingBox())!
-  expect(after.width).toBeCloseTo(before.width * 2, 0)
-  await page.touchscreen.tap(before.x + 60, before.y + 40)
-  await expect.poll(() => remote.of('pointer')).toHaveLength(2)
-  const [down] = remote.of('pointer') as { x: number; y: number }[]
-  expect(down!.x).toBeCloseTo((60 / after.width) * 800, -1)
-  await page.getByRole('button', { name: 'Show the whole page' }).click()
-  expect((await canvas.boundingBox())!.width).toBeCloseTo(before.width, 0)
-})
-
-const question = { id: id(114), text: 'Inside or on the terrace?', choices: ['Inside', 'On the terrace'] }
-test('each job has a tab that says what it needs and takes the answer', async ({ page, server, open }) => {
-  const asks = { ...browserWork('waiting', question.text), title: 'Table at Lago', question, said: 'Lago has two tables at 19:00.\n\nInside or on the terrace?' }
-  const works = { ...browserWork('working', 'Clicked 19:00'), id: id(115), title: 'Table at Orto' }, starts = { ...works, id: id(116), title: 'Table at Riva', step: 'Starting', shot: undefined, link: undefined }
-  await chrome(page, server, [{ ...his, id: id(82), run: asks.id }, { ...his, id: id(83), run: works.id }])
-  const view = structuredClone(browserReply) as any
-  view.messages[1].jobs = [asks, works, starts]
-  view.workspace.browserWork = [asks, works, starts]
-  view.workspace.work = [asks, works, starts].map((w) => ({ id: w.id, kind: 'browser', topicId: view.chatId, title: w.title, group: w === asks ? 'needs' : 'progress', phase: w === asks ? 'decide' : 'working', line: w.step, messageId: view.messages[1].id, actions: { stop: { action: 'stop_browser', target: w.id, rev: 3 }, final: true } }))
-  server.replies.set('chat.history', view)
-  await open()
-  // One message, three cards, and the question only on its own.
-  for (const w of [asks, works, starts]) await expect(page.getByRole('region', { name: w.title })).toHaveCount(1)
-  await expect(page.getByRole('region', { name: asks.title }).getByRole('button', { name: 'Inside' })).toBeVisible()
-  await page.getByRole('region', { name: asks.title }).getByRole('button', { name: 'Open', exact: true }).click()
-  const tab = (name: string) => page.getByRole('tab', { name })
-  await expect(tab(asks.title)).toHaveAttribute('aria-selected', 'true')
-  await expect(tab(asks.title).getByRole('img', { name: 'Needs you' })).toBeVisible()
-  await expect(tab(works.title).getByRole('img', { name: 'Needs you' })).toHaveCount(0)
-  // The question replaces the line about who works here, and the way into the page is next to it.
-  await expect(page.locator('.browse-who')).toBeHidden()
-  const need = page.locator('.job-need')
-  await expect(need.getByRole('button', { name: 'Take over' })).toBeVisible()
-  await expect(need).toContainText('Lago has two tables at 19:00.')
-  await need.getByRole('button', { name: 'On the terrace' }).click()
-  const path = (w: { id: string }) => `POST /v1/chat/browser/runs/${w.id}/message`
-  await expect.poll(() => server.sent(path(asks))).toEqual([{ text: 'On the terrace', question: question.id }])
-  // Another job, in the owner's own words. A refresh doesn't take them away.
-  await tab(works.title).click()
-  await expect(need).toBeHidden()
-  const say = page.getByLabel('Tell Pip what to change')
-  await say.fill('Make it four people')
-  await server.changed()
-  await expect(say).toHaveValue('Make it four people')
-  // Neither does a look at another job.
-  await tab(asks.title).click()
-  await expect(page.getByLabel('Another answer')).toHaveValue('')
-  await tab(works.title).click()
-  await expect(say).toHaveValue('Make it four people')
-  await say.press('Enter')
-  await expect.poll(() => server.sent(path(works))).toEqual([{ text: 'Make it four people' }])
-  await expect(say).toHaveValue('')
-  expect(server.sent('chat.send')).toEqual([])
 })

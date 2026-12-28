@@ -39,10 +39,10 @@ New code is TypeScript. Older views are still JavaScript. Convert one when you m
 npm run lint && npm run types
 npm test               # components against the real page markup
 npm run build
-tools/browser.sh       # behavior and screenshots, in the Linux image CI uses
+npm run e2e            # main paths in a browser
 ```
 
-`npx playwright test` runs the same browser tests on your machine, where fonts differ from the saved screenshots. The tests answer every request from [fixtures](e2e/fixtures.ts) that are validated against the contract. After reviewing an intended visual change, run `tools/browser.sh --update-snapshots=changed` and commit the images.
+The browser tests build the page themselves and leave `dist` alone. They need Chrome once, from `npx playwright install chromium`. They answer every request from [fixtures](e2e/fixtures.ts) that are validated against the contract.
 
 ## Follow an API change
 
