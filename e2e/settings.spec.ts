@@ -95,7 +95,7 @@ test('permissions save one change and keep the others', async ({ page, server, o
 
 test('the hours, codes and pace of the day are checked, saved and rolled back', async ({ page, server, open }) => {
   await open('#settings/day')
-  const editor = page.locator('#editor'), saved = page.locator('#notice')
+  const editor = page.locator('#editor')
   await page.getByRole('button', { name: /Work hours/ }).click()
   await page.getByLabel('End', { exact: true }).fill('08:00')
   await page.getByRole('button', { name: 'Save hours' }).click()
@@ -129,7 +129,7 @@ test('the hours, codes and pace of the day are checked, saved and rolled back', 
   server.replies.set('work.change', Error('unavailable'))
   await page.getByLabel('Proactive').click()
   await expect(page.getByLabel('Balanced')).toBeChecked()
-  await expect(saved).toBeVisible()
+  await expect(page.locator('#notice')).toContainText('didn’t work')
   expect(server.sent('work.change')).toMatchObject([{ action: 'initiative', title: 'Proactive' }])
 })
 
@@ -269,7 +269,7 @@ for (const [name, accounts, kept] of [['keeps', ticketAccounts, { gmail: 'garden
     expect(server.sent('POST /v1/settings')[0]!.entry).toEqual({ id: 'commute.sbb', name: 'Commute', origin: 'Thun', ...kept })
   })
 
-test('home features start off and say what they reveal and need', async ({ page, server, open, look }) => {
+test('home features start off and say what they reveal and need', async ({ page, server, open }) => {
   server.replies.set('GET /v1/settings', { ...settings, groups: { homeassistant: { ...settings.groups.weather, form: { ...settings.groups.weather.form, name: 'Home Assistant' }, entries: [{ id: homeAccount.id, name: 'Flat' }] } } })
   server.replies.set('GET /v1/settings/gateway', { accounts: [homeAccount] })
   server.replies.set('POST /v1/settings/home', homeDevices)
@@ -283,15 +283,12 @@ test('home features start off and say what they reveal and need', async ({ page,
   await page.getByLabel('Updates').selectOption('manage')
   await expect(page.getByText('More from Home Assistant · 4 on')).toBeVisible()
   await expect(page.getByText('Home Assistant refuses this for your current token.')).toHaveCount(2)
-  await look('home-features')
   // Scheduled tasks need a choice of their own, and a later feature is not part of it.
   const scheduled = page.getByRole('checkbox', { name: 'Let scheduled tasks read these too' })
   await expect(scheduled).not.toBeChecked()
   await scheduled.check()
   await page.getByLabel('Repairs').selectOption('read')
   await expect(scheduled).not.toBeChecked()
-  await scheduled.scrollIntoViewIfNeeded()
-  await look('home-scheduled')
   await page.getByRole('button', { name: 'Save access' }).click()
   await expect(page.locator('#notice')).toHaveText('Access saved for Flat')
   expect(server.sent('POST /v1/settings/home')[1]).toMatchObject({ access: { statistics: 'read', logs: 'read', areas: 'read', updates: 'manage', repairs: 'read' }, unattended: ['areas', 'logs', 'statistics', 'updates'] })

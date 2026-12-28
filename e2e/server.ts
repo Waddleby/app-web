@@ -198,9 +198,13 @@ export const test = base.extend<{ server: Server; open: (hash?: string) => Promi
     })
   },
 })
-/** Runs the timers of the page until this shows, for what the page asks or tries again after a while. */
-export const appears = (page: Page, shown: Locator) => expect.poll(async () => {
-  await page.clock.runFor(1000)
-  return shown.isVisible()
-}, soon).toBe(true)
+/** Moves the page's clock until this shows, for what the page asks or tries again within a few seconds. */
+export async function appears(page: Page, shown: Locator) {
+  let seconds = 0
+  await expect.poll(async () => {
+    if (await shown.isVisible()) return true
+    if (seconds++ < 10) await page.clock.runFor(1000)
+    return shown.isVisible()
+  }, soon).toBe(true)
+}
 export { expect }

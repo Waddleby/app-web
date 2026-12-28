@@ -45,6 +45,7 @@ test('the owner clicks, types and answers on the page', async ({ page, server, o
   await open()
   await page.getByRole('button', { name: 'Browser', exact: true }).click()
   await expect(page.getByLabel('Address', { exact: true })).toHaveValue('https://lago.example/café')
+  await expect(page.locator('.browse canvas')).toBeVisible()
   const box = (await page.locator('.browse canvas').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect.poll(() => remote.of('pointer').filter((m) => 'event' in m && m.event !== 'move')).toEqual([
@@ -145,27 +146,34 @@ test('the owner fills in a form that Pip never sees', async ({ page, server, ope
   await expect(form).toBeHidden()
   const answer = { form: reservation.id, values: { f1: 'Nora Keller', f2: '+41 79 555 01 23', f3: 'Birthday', f4: 'yes' } }
   expect(server.sent(path)).toEqual([answer, answer])
-  // Nothing of it stays anywhere else.
+  // Nothing of it stays anywhere else. The browser clears a closed form a moment later.
   expect(JSON.stringify(server.calls.filter((c) => c.via !== path))).not.toContain('Keller')
-  expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input,textarea')].map((e) => (e as HTMLInputElement).value))).not.toContain('Keller')
+  await expect.poll(() => page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input,textarea')].map((e) => (e as HTMLInputElement).value))).not.toContain('Keller')
 })
 
 test('a sign-in warns about a page without encryption, and is never offered again after a lost answer', async ({ page, server, open }) => {
   const path = `POST /v1/chat/browser/runs/${id(110)}/form`
   server.replies.set('chat.history', waiting(signInForm))
-  server.replies.set(path, Error('502 gateway'))
+  server.replies.set(path, { state: 'changed' })
   await open()
-  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Sign in' }).click()
-  const form = page.getByRole('dialog')
+  const form = page.getByRole('dialog'), region = page.getByRole('region', { name: card })
+  await region.getByRole('button', { name: 'Sign in' }).click()
   await expect(form).toContainText('isn’t encrypted')
   await expect(form.getByLabel('Password')).toHaveAttribute('type', 'password')
   for (const field of ['Email', 'Password']) await expect(form.getByLabel(field)).toHaveAttribute('data-1p-ignore', 'true')
-  await form.getByLabel('Email').fill('nora@lago.example')
-  await form.getByLabel('Password').fill('hunter2')
-  await form.getByRole('button', { name: 'Sign in' }).click()
+  const signIn = async () => {
+    await form.getByLabel('Email').fill('nora@lago.example')
+    await form.getByLabel('Password').fill('hunter2')
+    await form.getByRole('button', { name: 'Sign in' }).click()
+  }
+  await signIn()
+  await expect(page.locator('#notice')).toContainText('nothing was sent')
+  server.replies.set(path, Error('502 gateway'))
+  await region.getByRole('button', { name: 'Sign in' }).click()
+  await signIn()
   await expect(page.locator('#notice')).toContainText('No answer yet. Check the card.')
   await expect(form).toBeHidden()
-  expect(server.sent(path)).toHaveLength(1)
+  expect(server.sent(path)).toHaveLength(2)
 })
 
 test('a required choice starts empty, and a page in the owner’s hands says so', async ({ page, server, open }) => {

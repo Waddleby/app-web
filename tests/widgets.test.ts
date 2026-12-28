@@ -53,4 +53,5 @@ test('a widget of a newer server still says what it is about', () => {
   const card = draw(newerReply)
   expect(card.textContent).toContain('The index is 31, which is good for being outside.')
   expect(links(card)).toEqual(['https://air.example/'])
+  expect(card.querySelector('a')!.textContent).toContain('air.example')
 })

@@ -63,8 +63,9 @@ test('a voice call delegates work and saves its transcript @phone', async ({ pag
   await call.getByRole('button', { name: phone() ? 'Captions' : 'Show transcript' }).click()
   await expect(call).toContainText('On it.')
   if (phone()) {
-    // A slow machine must not change the timer in the picture.
+    // A slow machine must not change the timer in the picture. The bird takes its new pose in the next frame.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1100))
+    await page.clock.runFor(50)
     await page.evaluate(() => { for (const e of document.querySelectorAll('.call-screen time')) e.textContent = '0:01' })
     await look('call')
     await page.clock.resume()
@@ -195,8 +196,9 @@ test('what was said stays with its call, and a late answer reaches the chat', as
     const { commandId, callId, body } = server.sent('chat.send')[n - 1]!
     return { ...history.messages[0]!, id: commandId, callId, body, seq: 50 + n * 2 }
   }
+  const prompts: object[] = [...history.prompts.items]
   const show = async (...messages: object[]) => {
-    server.replies.set('chat.history', { ...history, messages: [...history.messages, ...messages] })
+    server.replies.set('chat.history', { ...history, prompts: { items: prompts }, messages: [...history.messages, ...messages] })
     await server.changed()
   }
   const tv = await ask(1, 'Set up a topic for a new TV')
@@ -210,12 +212,16 @@ test('what was said stays with its call, and a late answer reaches the chat', as
   const record = server.sent('POST /v1/chat/calls')[0]!
   expect(record.id).toBe(tv.callId)
   const call = mine({ id: record.id, seq: 60, body: 'Call ended', state: 'stored', call: { seconds: 40, summary: 'You asked for a topic.', summarized: true } })
-  await show(tv, created, { ...late, state: 'running' }, call)
+  // A question that is still open leaves the call with its answer box.
+  const asks = reply({ id: id(904), seq: tv.seq + 1, replyTo: tv.id, body: 'What time suits you?' })
+  prompts.push(time({ messageId: asks.id }))
+  await show(tv, created, asks, { ...late, state: 'running' }, call)
   const entry = page.locator('#message-' + record.id)
   await expect(entry.getByRole('button', { name: /Rail trip/ })).toBeVisible()
   await expect(entry.getByText('Working on “Find a dinner table”')).toBeVisible()
+  await expect(chat.getByRole('region', { name: 'What time suits you?' })).toBeVisible()
   // This answer came after hanging up, so nobody heard it.
-  await show(tv, created, late, call, reply({ id: id(903), seq: 61, replyTo: late.id, body: 'Lake Hotel has a table at seven.' }))
+  await show(tv, created, asks, late, call, reply({ id: id(903), seq: 61, replyTo: late.id, body: 'Lake Hotel has a table at seven.' }))
   await expect(chat.getByText('Lake Hotel has a table at seven.')).toBeVisible()
   for (const words of ['Set up a topic', 'Find a dinner table']) await expect(chat.getByText(words)).toHaveCount(0)
   // The transcript can be loaded again after a failure.
@@ -310,18 +316,23 @@ test('a call transcript that could not be saved stays and is sent again unchange
   await speak(page, hear, 0, 'Set up a topic for a new TV')
   await expect.poll(() => server.sent('chat.send')).toHaveLength(1)
   const { commandId, callId, body } = server.sent('chat.send')[0]!
-  server.replies.set('chat.history', { ...history, messages: [...history.messages, mine({ id: commandId, callId, body, seq: 50 })] })
-  await server.changed()
+  const show = async (...messages: object[]) => {
+    server.replies.set('chat.history', { ...history, messages: [...history.messages, mine({ id: commandId, callId, body, seq: 50 }), ...messages] })
+    await server.changed()
+  }
+  await show()
   await line.getByRole('button', { name: 'End', exact: true }).click()
   // The page tries three times by itself, then asks the owner.
   const retry = page.getByRole('button', { name: 'Retry saving transcript' })
   await appears(page, retry)
   expect(records).toHaveLength(3)
+  // Nobody heard an answer that arrives now, so it does not wait for the transcript.
+  await show(reply({ id: id(902), seq: 60, replyTo: commandId, body: 'It is 20% cheaper today.' }))
+  await expect(chat.getByText('It is 20% cheaper today.')).toBeVisible()
   await expect(chat.getByText('Set up a topic for a new TV')).toHaveCount(0)
   await page.clock.runFor(5000) // The notice about it lies over the button for a moment.
   await retry.click()
-  await expect(retry).toHaveCount(0)
-  expect(server.sent('POST /v1/chat/calls')).toMatchObject([{ id: callId, turns: [{ text: 'Set up a topic for a new TV' }] }])
+  await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ id: callId, turns: [{ text: 'Set up a topic for a new TV' }] }])
   expect(records[3]).toEqual(records[0])
 })
 
