@@ -32,9 +32,9 @@ export function display(key) {
       row(
         '',
         'Connection',
-        'Check sign-in or reconnect this server',
+        '',
         () => {
-          modal('ChatGPT', 'Your sign-in stays on this installation.')
+          modal('ChatGPT')
           chatGPT(editor, { el, button }, () => {})
           editor.append(button('Close', () => dialog.close(), 'secondary'))
         },
@@ -47,7 +47,7 @@ export function display(key) {
       heading = el('div', 'grow')
     heading.append(
       el('strong', '', app.state.identity.name),
-      el('small', '', app.state.identity.color + ' · Your assistant'),
+      el('small', '', app.state.identity.color),
     )
     top.append(
       avatar(app.state.identity.color),
@@ -92,18 +92,15 @@ export function display(key) {
     const devices = el('div')
     section('Paired devices', [devices], pair)
     deviceList(devices, ui)
-    list.append(
-      el('small', '', 'A removed device must be paired again.'),
-    )
   }
   if (key === 'security') {
     section('Password', [
-      row('', 'Change password', 'Use at least 8 characters', () => passwordEditor(ui), '›'),
+      row('', 'Change password', '', () => passwordEditor(ui), '›'),
     ])
     const saved = el('div')
     section('Passkeys', [saved], passkeys(saved))
     list.append(
-      el('small', '', 'Your password keeps working. A passkey you remove here stays in your password manager.'),
+      el('small', '', 'A passkey you remove here stays in your password manager.'),
     )
   }
   if(key==='journeys') journeys(list,{el,button,field,notice,edit})
@@ -117,7 +114,7 @@ export function display(key) {
         'Morning brief',
         app.state.morning
           ? app.state.morning.nextAt
-            ? app.state.morning.title + ' · ' + app.state.morning.at + ' · ' + app.state.timezone
+            ? [app.state.morning.title !== 'Morning brief' && app.state.morning.title, app.state.morning.at].filter(Boolean).join(' · ') + ' · ' + app.state.timezone
             : 'Paused'
           : 'Meetings, decisions and follow-ups',
         morning,
@@ -170,7 +167,6 @@ export function display(key) {
         a.text,
         () => {
           modal('Undo this change?', a.text)
-          editor.append(el('p', '', 'I’ll go back to what you had before.'))
           const command = {
             action: 'undo_adaptation',
             chatId: app.state.chatId,

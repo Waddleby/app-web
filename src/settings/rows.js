@@ -38,7 +38,7 @@ export function serviceIcon(id) {
 export function row(id, title, description, click, action) {
   const b = button('', click, 'row')
   const words = el('span', 'grow', title)
-  words.append(el('small', '', description))
+  if (description) words.append(el('small', '', description))
   if (id) b.append(serviceIcon(id))
   b.append(words, el('span', action === '＋' ? 'plus' : action ? 'good' : 'more', action || '•••'))
   return b

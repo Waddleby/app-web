@@ -3,6 +3,7 @@ import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { needsOwner, tile } from './header'
+import { openBrowser } from './browser'
 import { phone, sidebar } from './layout'
 import { act, div, symbol } from './parts'
 import { closeSidebar, leaveSidebar, lists } from './panes'
@@ -140,6 +141,15 @@ export function renderSidebar() {
   const places = div('places')
   if (phone.matches)
     for (const key of ['tasks', 'artifacts'] as List[]) places.append(row('#' + key, icon(key), lists[key]))
+  if (phone.matches && store.browserAvailable) {
+    // It opens over the chat, so it has no address of its own.
+    const browser = row('#chat', icon('globe'), 'Browser')
+    browser.onclick = (e) => {
+      e.preventDefault()
+      openBrowser()
+    }
+    places.append(browser)
+  }
   places.append(row('#settings/activity', icon('activity'), 'Activity'), row('#settings', icon('settings'), 'Settings'))
   sidebar.replaceChildren(...parts, rows, places)
   rows.scrollTop = y

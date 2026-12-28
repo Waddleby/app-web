@@ -88,6 +88,12 @@ export interface Routes {
   'POST /v1/chat/voice/preview': { body: VoicePreview; result: VoiceClip }
   'GET /v1/chat/voice': { body: undefined; result: VoiceStatus }
   'POST /v1/chat/voice': { body: VoiceOffer; result: VoiceAnswer }
+  'GET /v1/chat/browser': { body: undefined; result: BrowserStatus }
+  'GET /v1/chat/browser/runs/{id}': { body: undefined; result: BrowserRun }
+  'POST /v1/chat/browser/runs/{id}/message': { body: BrowserMessage; result: BrowserMessageReceipt }
+  'POST /v1/chat/browser/runs/{id}/form': { body: BrowserFormAnswer; result: BrowserFormResult }
+  'GET /v1/chat/browser/runs/{id}/pictures/{n}': { body: undefined; result: BrowserPicture }
+  'GET /v1/chat/browser/socket': { body: undefined; result: null }
   'GET /v1/chat/socket': { body: undefined; result: null }
 }
 
@@ -185,6 +191,7 @@ export type WorkChange =
   | DoReopenCommitment
   | DoResumeSchedule
   | DoStopWorker
+  | DoStopBrowser
   | DoManageProject
   | DoWorkflow
   | DoTaskDuration
@@ -346,6 +353,104 @@ export type DocumentPage = Page & Required<Pick<Page, 'document'>>
 export type UploadPage = Page & Required<Pick<Page, 'part'>>
 export type DownloadPage = Page & Required<Pick<Page, 'part'>>
 export type Control = 'ready' | 'changed' | 'heartbeat'
+export type BrowserCommand =
+  | {
+      type: 'watch'
+      window: string
+    }
+  | {
+      type: 'open'
+      address?: string
+    }
+  | {
+      type: 'go'
+      address: string
+    }
+  | {
+      type: 'seen' | 'back' | 'forward' | 'reload' | 'close' | 'take' | 'give' | 'copy'
+    }
+  | {
+      type: 'pointer'
+      event: 'move' | 'down' | 'up'
+      x: number
+      y: number
+      clicks?: number
+    }
+  | {
+      type: 'wheel'
+      x: number
+      y: number
+      dx: number
+      dy: number
+    }
+  | {
+      type: 'key'
+      event: 'down' | 'up'
+      key: string
+      code: string
+      shift?: boolean
+      alt?: boolean
+      /**
+       * Command on a Mac, Control elsewhere.
+       */
+      command?: boolean
+    }
+  | {
+      type: 'text'
+      text: string
+    }
+  | {
+      type: 'answer'
+      accept: boolean
+      value?: string
+    }
+  | {
+      type: 'choose'
+      index: number
+    }
+export type BrowserEvent =
+  | {
+      type: 'state'
+      windows: BrowserWindow[]
+    }
+  | {
+      type: 'step'
+      step: BrowserStep
+    }
+  | {
+      type: 'steps'
+      window: string
+      steps: BrowserStep[]
+    }
+  | {
+      type: 'opened'
+      window: string
+    }
+  | {
+      type: 'dialog'
+      window: string
+      kind: 'alert' | 'confirm' | 'prompt' | 'beforeunload'
+      message: string
+      value: string
+    }
+  | {
+      type: 'choices'
+      window: string
+      box: BrowserBox
+      options: {
+        label: string
+        disabled: boolean
+        selected: boolean
+      }[]
+    }
+  | {
+      type: 'copied'
+      text: string
+    }
+  | {
+      type: 'problem'
+      message: string
+    }
 export type ServerFrame = Control | Preview | Clear | Success | Failure
 export type ClientFrame =
   | ChatHistoryRequest
@@ -460,6 +565,9 @@ export interface Contract {
   DoReopenCommitment?: DoReopenCommitment
   DoResumeSchedule?: DoResumeSchedule
   DoStopWorker?: DoStopWorker
+  BrowserMessage?: BrowserMessage
+  BrowserFormAnswer?: BrowserFormAnswer
+  DoStopBrowser?: DoStopBrowser
   DoCancelSchedule?: DoCancelSchedule
   DoUpdateSchedule?: DoUpdateSchedule
   DoCompleteCommitment?: DoCompleteCommitment
@@ -627,6 +735,10 @@ export interface Contract {
   WidgetMap?: WidgetMap
   WidgetForecast?: WidgetForecast
   WidgetTrips?: WidgetTrips
+  BrowserWork?: BrowserWork
+  BrowserForm?: BrowserForm
+  BrowserMessageReceipt?: BrowserMessageReceipt
+  BrowserFormResult?: BrowserFormResult
   WidgetPictures?: WidgetPictures
   WidgetBlock?: WidgetBlock
   Widget?: Widget
@@ -704,6 +816,9 @@ export interface Contract {
   CostTotal?: CostTotal
   ProjectLimits?: ProjectLimits
   Routine?: Routine
+  BrowserRun?: BrowserRun
+  BrowserPicture?: BrowserPicture
+  BrowserStatus?: BrowserStatus
   VoiceStatus?: VoiceStatus
   VoiceClip?: VoiceClip
   VoiceAnswer?: VoiceAnswer
@@ -735,6 +850,11 @@ export interface Contract {
   Clear?: Clear
   Success?: Success
   Failure?: Failure
+  BrowserBox?: BrowserBox
+  BrowserWindow?: BrowserWindow
+  BrowserStep?: BrowserStep
+  BrowserCommand?: BrowserCommand
+  BrowserEvent?: BrowserEvent
   ServerFrame?: ServerFrame
   ClientFrame?: ClientFrame
   ChatHistoryRequest?: ChatHistoryRequest
@@ -1743,6 +1863,39 @@ export interface DoStopWorker {
   mode: 'codex'
   commandId: Identifier
   action: 'stop_worker'
+  target: Identifier
+  rev: number
+}
+/**
+ * Tells a browser job something, or answers its question.
+ */
+export interface BrowserMessage {
+  text: string
+  /**
+   * The question it answers. Another one in its place gives 409.
+   */
+  question?: string
+}
+/**
+ * What the owner entered. The server passes it to the page and stores none of it.
+ */
+export interface BrowserFormAnswer {
+  form: Identifier
+  /**
+   * By field id. A checked box is yes.
+   */
+  values: {
+    [k: string]: string | undefined
+  }
+}
+/**
+ * Stop a browser job and close its pages. This cannot be undone.
+ */
+export interface DoStopBrowser {
+  chatId: Identifier
+  mode: 'codex'
+  commandId: Identifier
+  action: 'stop_browser'
   target: Identifier
   rev: number
 }
@@ -3053,7 +3206,7 @@ export interface WorkDetail {
 export interface WorkItem {
   id: Identifier
   /**
-   * Currently task, prompt, commitment, schedule, monitor, worker or reviews.
+   * Currently task, prompt, commitment, schedule, monitor, worker, browser or reviews.
    */
   kind: string
   topicId: Identifier
@@ -3109,6 +3262,7 @@ export interface WorkAction {
     | 'check_monitor'
     | 'resume_monitor'
     | 'stop_worker'
+    | 'stop_browser'
     | 'cancel_reviews'
   target: Identifier
   rev: number
@@ -3620,6 +3774,11 @@ export interface Message {
   brief?: MessageBrief
   quote?: Quote
   widget?: Widget
+  /**
+   * Browser jobs that stand under this message. A follow-up moves its job to the newest message.
+   */
+  jobs?: BrowserWork[]
+  browsed?: BrowserWork1
   loginCode?: {
     code: string
     expiresAt: string
@@ -3983,6 +4142,133 @@ export interface ChatFile {
   size: number
   taskId?: string
   topicId: string
+}
+/**
+ * One job of the assistant in the shared browser. The server writes step from what happened.
+ */
+export interface BrowserWork {
+  id: Identifier
+  /**
+   * working, waiting, done, stopped or failed. Show an unknown one without actions.
+   */
+  state: string
+  step: string
+  link?: string
+  /**
+   * The latest step with a picture. Read it from /v1/chat/browser/runs/{id}/pictures/{shot}.
+   */
+  shot?: number
+  updated: string
+  title?: string
+  form?: BrowserForm
+  /**
+   * Waits for the owner's words. Answer with POST /v1/chat/browser/runs/{id}/message and its id.
+   */
+  question?: {
+    id: Identifier
+    text: string
+    choices?: string[]
+  }
+  /**
+   * What the job told the owner last, while it waits for them.
+   */
+  said?: string
+  /**
+   * The owner uses the page. The job goes on when they hand it back, so it needs nothing else.
+   */
+  yours?: boolean
+  /**
+   * Missing for a job the owner asked for. research, worker or task if Pip needed a website for that. Its report goes there, and only a task's job has a card.
+   */
+  for?: string
+  /**
+   * How long a finished session took. Only the message with its result has it.
+   */
+  seconds?: number
+}
+/**
+ * A form of a website that waits for the owner. The browser service reads it from the page, and the assistant can't word any of it. Show all of it outside the page. Send the answer to /v1/chat/browser/runs/{id}/form and keep it nowhere else.
+ */
+export interface BrowserForm {
+  id: Identifier
+  /**
+   * Who gets the details.
+   */
+  site: string
+  /**
+   * False if the page isn't encrypted. Warn before anything is typed.
+   */
+  secure: boolean
+  /**
+   * The words on the button that is pressed once.
+   */
+  button: string
+  signIn: boolean
+  fields: {
+    id: string
+    label: string
+    /**
+     * text, email, tel, number, date, password, code, area, choice or check. Show an unknown one as text.
+     */
+    kind: string
+    required: boolean
+    autocomplete?: string
+    options?: string[]
+  }[]
+  /**
+   * What the form already contains.
+   */
+  details: {
+    label: string
+    value: string
+  }[]
+  /**
+   * Lines of the page next to the form, such as a date with a price.
+   */
+  summary?: string[]
+}
+/**
+ * One job of the assistant in the shared browser. The server writes step from what happened.
+ */
+export interface BrowserWork1 {
+  id: Identifier
+  /**
+   * working, waiting, done, stopped or failed. Show an unknown one without actions.
+   */
+  state: string
+  step: string
+  link?: string
+  /**
+   * The latest step with a picture. Read it from /v1/chat/browser/runs/{id}/pictures/{shot}.
+   */
+  shot?: number
+  updated: string
+  title?: string
+  form?: BrowserForm
+  /**
+   * Waits for the owner's words. Answer with POST /v1/chat/browser/runs/{id}/message and its id.
+   */
+  question?: {
+    id: Identifier
+    text: string
+    choices?: string[]
+  }
+  /**
+   * What the job told the owner last, while it waits for them.
+   */
+  said?: string
+  /**
+   * The owner uses the page. The job goes on when they hand it back, so it needs nothing else.
+   */
+  yours?: boolean
+  /**
+   * Missing for a job the owner asked for. research, worker or task if Pip needed a website for that. Its report goes there, and only a task's job has a card.
+   */
+  for?: string
+  /**
+   * How long a finished session took. Only the message with its result has it.
+   */
+  seconds?: number
 }
 export interface BriefLink {
   id: string
@@ -4371,6 +4657,10 @@ export interface Workspace {
    * Newest state of cards that can change, such as coding threads. Prefer it to the card of a message with the same key.
    */
   widgets?: Widget[]
+  /**
+   * Newest state of browser jobs of the last day. Prefer it over the job in an older card with the same id.
+   */
+  browserWork?: BrowserWork[]
   watches?: {
     conditions: string[]
     cooldown: number
@@ -4940,6 +5230,19 @@ export interface MapAccess {
   token: string
   expires: string
 }
+export interface BrowserMessageReceipt {
+  state: 'sent'
+}
+export interface BrowserFormResult {
+  /**
+   * sent, unsure, changed, gone or problem. Only problem leaves the form open for another try. Never repeat a request after unsure.
+   */
+  state: string
+  /**
+   * What to correct, only for problem.
+   */
+  message?: string
+}
 export interface CallReceipt {
   id: string
 }
@@ -4984,6 +5287,56 @@ export interface CallTranscript {
     text: string
   }[]
   pictures?: CallPicture[]
+}
+export interface BrowserRun {
+  /**
+   * What the job and the owner told each other. It is not part of the conversation.
+   */
+  messages: {
+    author: 'pip' | 'you'
+    body: string
+    at: string
+  }[]
+  id: Identifier
+  title: string
+  /**
+   * queued, running, waiting, done, stopped or failed.
+   */
+  state: string
+  steps: {
+    n: number
+    /**
+     * As in BrowserStep of websocket.schema.json.
+     */
+    kind: string
+    state: 'done' | 'failed'
+    label: string
+    site: string
+    /**
+     * What the step acted on, in pixels of its picture.
+     */
+    box?: {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+    /**
+     * Pictures are deleted after seven days.
+     */
+    picture: boolean
+    at: string
+  }[]
+}
+export interface BrowserPicture {
+  n: number
+  /**
+   * A JPEG. Fields for passwords and codes are covered.
+   */
+  data: string
+}
+export interface BrowserStatus {
+  enabled: boolean
 }
 export interface VoiceStatus {
   /**
@@ -5060,6 +5413,54 @@ export interface Success {
 export interface Failure {
   id: Identifier
   error: string
+}
+/**
+ * In page pixels of the watched window.
+ */
+export interface BrowserBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+export interface BrowserWindow {
+  id: string
+  title: string
+  /**
+   * Empty for a window without a web page.
+   */
+  url: string
+  /**
+   * The browser job that opened it.
+   */
+  run?: string
+  /**
+   * The assistant never sees a window of the owner unless it was shared.
+   */
+  owner: 'you' | 'pip'
+  /**
+   * Who controls it now.
+   */
+  driver: 'you' | 'pip'
+  loading: boolean
+}
+/**
+ * One action of the assistant, written by the server from what happened and never by a model.
+ */
+export interface BrowserStep {
+  window: string
+  /**
+   * A later message with the same number replaces this one.
+   */
+  n: number
+  /**
+   * open, read, look, click, type, choose, scroll, back, share, which names a detail about the owner that the site got, form, which prepared a form for the owner, or send, which sent it. Show the label alone for an unknown one.
+   */
+  kind: string
+  state: 'doing' | 'done' | 'failed'
+  label: string
+  box?: BrowserBox
+  at: string
 }
 export interface ChatHistoryRequest {
   id: Identifier

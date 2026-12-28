@@ -1,0 +1,604 @@
+/* The browser fills its panel. Only the page inside the frame belongs to a website. */
+.stage-body:has(.browse) {
+  padding: 4px 12px 12px;
+  overflow: hidden;
+}
+.stage-paper:has(.browse) {
+  max-width: none;
+  height: 100%;
+}
+.stage-paper:has(.browse) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.browse {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.browse-top {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.browse-tabs {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.browse-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 220px;
+  min-width: 140px;
+  border-radius: 12px;
+}
+.browse-tab.is-current {
+  background: var(--fill);
+}
+#workspace .browse-tab > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+}
+#workspace .browse-tab.is-current > button:first-child {
+  color: var(--ink);
+}
+.browse-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browse-tab b {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--owner);
+  color: #fff;
+  font-size: 12px;
+}
+.browse-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin: 0;
+}
+.browse-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin: 0 0 0 6px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+}
+.browse-bar .is-forward svg {
+  transform: scaleX(-1);
+}
+.browse-bar button:disabled {
+  opacity: 0.4;
+}
+#workspace .browse-keyboard {
+  display: none;
+}
+.browse-who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 6px 6px 6px 16px;
+  border-radius: 22px;
+  background: var(--pale);
+}
+.browse-who span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#workspace .browse-who button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+}
+/* The page keeps its shape. It is as large as the panel allows, and what happened follows below it. */
+.browse-room {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: size;
+}
+.browse-screen {
+  position: relative;
+  width: clamp(min(100%, 560px), (100cqh - 38px) * 1.6, 100%);
+  aspect-ratio: 1.6;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.is-loading .browse-screen::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0 auto auto 0;
+  width: 35%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  animation: browse-load 1.1s ease-in-out infinite alternate;
+}
+@keyframes browse-load {
+  to {
+    transform: translateX(185%);
+  }
+}
+/* The picture sets the size. What lies above it covers exactly the same area. */
+.browse-page {
+  position: relative;
+  transform-origin: 0 0;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.browse-who kbd {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+.job-say input::placeholder {
+  opacity: 1;
+}
+.browse-page canvas {
+  display: block;
+  max-width: 100%;
+  max-height: var(--room, 100%);
+}
+.browse-over {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.browse-over.is-idle {
+  opacity: 0;
+}
+.browse-target {
+  position: absolute;
+  box-sizing: content-box;
+  margin: -5px;
+  padding: 2px;
+  border: 3px solid var(--owner);
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #fff;
+}
+.browse-target span {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: -3px;
+  max-width: 280px;
+  overflow: hidden;
+  padding: 3px 10px;
+  border-radius: 9px;
+  background: var(--owner);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browse-target.is-low span {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+.browse-cursor {
+  position: absolute;
+  color: var(--owner);
+  filter: drop-shadow(0 1px 2px #0006);
+  transition:
+    left 0.28s cubic-bezier(0.3, 0, 0.2, 1),
+    top 0.28s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.browse-cursor svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: #fff;
+  transition: transform 0.12s;
+}
+.browse-cursor.is-pressing svg {
+  transform: scale(0.86);
+}
+.browse-cursor b {
+  position: absolute;
+  top: 22px;
+  left: 18px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--owner);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#workspace .browse-keys {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  outline-offset: -2px;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  cursor: default;
+  resize: none;
+  touch-action: pan-y;
+  /* Keeps a phone from zooming in on focus. */
+  font-size: 16px;
+}
+.browse:is(.is-mine, .is-zoomed) .browse-keys {
+  touch-action: none;
+}
+.browse:not(.is-mine) .browse-keys {
+  cursor: not-allowed;
+}
+.browse-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.browse-ask {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 8px 32px #0008;
+}
+form.browse-ask {
+  inset: 24px 0 auto;
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 18px;
+}
+.browse-ask p {
+  max-height: 30vh;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.browse-ask .row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.browse-choices {
+  display: grid;
+  min-width: 160px;
+  max-width: 100%;
+  max-height: 60%;
+  padding: 6px;
+  overflow: auto;
+}
+#workspace .browse-choices button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+#workspace .browse-choices button:is(:hover, [aria-current]) {
+  background: var(--fill);
+}
+.browse-needs {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 0 1px light-dark(var(--ink), transparent);
+}
+@media (max-width: 600px) {
+  /* The names of the jobs need the room. */
+  .browse-tab b,
+  #workspace .browse-bar .is-forward {
+    display: none;
+  }
+}
+/* What a job needs, above its page. */
+.job-need {
+  display: grid;
+  gap: 8px;
+  flex: none;
+  justify-items: start;
+  max-height: 45%;
+  padding: 12px 16px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.job-need p {
+  max-height: 9em;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.job-need .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.job-state {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-size: 14px;
+  font-weight: 650;
+}
+.job-log {
+  margin: 0;
+}
+.job-log summary {
+  padding: 6px 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.job-log ol {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0 4px;
+  list-style: none;
+}
+.job-log li,
+.replay-steps li:is(.is-pip, .is-you) {
+  display: flex;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.job-log time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.job-log .is-failed span {
+  color: var(--danger);
+}
+.job-log li b,
+.replay-steps li b {
+  flex: none;
+}
+.replay-steps li:is(.is-pip, .is-you) {
+  padding: 8px 12px;
+  white-space: pre-wrap;
+}
+.job-say {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0;
+}
+.job-say input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+}
+.lightbox {
+  width: fit-content;
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+.lightbox button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-out;
+}
+.lightbox img {
+  display: block;
+  max-width: 96vw;
+  max-height: 94vh;
+}
+/* A finished job, one step after the other. */
+.replay {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+}
+.replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.replay-bar p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.replay-bar .is-forward svg {
+  transform: scaleX(-1);
+}
+.replay .browse-page {
+  border: 1px solid var(--line);
+}
+#workspace .replay .browse-page button {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.replay .browse-page .browse-target {
+  pointer-events: none;
+}
+.replay .browse-page img {
+  display: block;
+  max-width: 100%;
+}
+.replay-steps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#workspace .replay-steps button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#workspace .replay-steps button[aria-current='true'] {
+  box-shadow: inset 3px 0 var(--pine);
+  background: var(--fill);
+}
+.replay-steps time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.replay-steps .is-failed span {
+  color: var(--danger);
+}
+@media (pointer: coarse) {
+  #workspace .browse-keyboard {
+    display: grid;
+  }
+  .browse-who kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .browse-cursor,
+  .browse-cursor svg {
+    transition: none;
+  }
+  .is-loading .browse-screen::before {
+    width: 100%;
+    animation: none;
+  }
+}
+/* The step that is due stands out in the card too. */
+.card.browser .controls button.primary {
+  background: var(--pine);
+  color: var(--panel);
+}
+/* What isn't due still looks like a button. */
+#workspace .job-need .row-actions {
+  justify-content: flex-start;
+  gap: 6px;
+}
+#workspace .job-need .row-actions button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+}
+#workspace .job-need .row-actions button:not(.primary) {
+  background: var(--fill);
+  color: var(--ink);
+}
+.browse-cursor.is-low b {
+  top: auto;
+  bottom: 24px;
+}
+.browse-cursor.is-far b {
+  right: 18px;
+  left: auto;
+}
+@media (max-width: 760px) {
+  /* The job has its own field. A second one below it would send the words to the conversation. */
+  #workspace .stage:has(.browse) {
+    bottom: 0;
+  }
+  #workspace:has(.stage:not([hidden]) .browse) .room-foot {
+    display: none;
+  }
+  .stage-body:has(.browse) {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #workspace :is(.browse-top, .browse-bar, .job-say, .replay-bar) .round,
+  #workspace .job-need .row-actions button,
+  #workspace .browse-who button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #workspace .browse-tab > button:first-child,
+  #workspace .browse-choices button {
+    min-height: 44px;
+  }
+  /* Without control they do nothing, and the address needs the room. */
+  #workspace .browse-bar .round:disabled {
+    display: none;
+  }
+}
+/* The steps of a finished session, below its report. */
+.replay > .open {
+  justify-self: start;
+  color: var(--blue);
+}
+.replay-head {
+  margin: 14px 0 0;
+}

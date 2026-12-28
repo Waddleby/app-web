@@ -9,8 +9,8 @@ import { uuid } from '../ui/format'
 type Choice = DoResearchTeam['status']
 // The Apple app uses the same names and words.
 const choices: [Choice, string, string][] = [
-  ['on', 'Team', 'Several researchers split a larger question, look for gaps and check the sources again. Uses more of your AI allowance.'],
-  ['off', 'One researcher', 'Quicker and lighter. Sources are not checked a second time.'],
+  ['on', 'Team', 'Several researchers split the question and check the sources again. Uses more of your AI allowance.'],
+  ['off', 'One researcher', 'Faster. Sources aren’t checked again.'],
 ]
 const current = (): Choice => (app.state.attention.researchTeam ? 'on' : 'off')
 
@@ -18,7 +18,7 @@ export const researchLabel = () => choices.find(([value]) => value === current()
 
 export function editResearch() {
   const { rev } = app.state.attention
-  modal('Web research', 'Choose who works on larger questions. Simple ones always get one researcher.')
+  modal('Web research', 'Simple questions always get one researcher.')
   const group = el('fieldset', 'pace')
   group.setAttribute('aria-label', 'Web research')
   for (const [value, title, detail] of choices) {

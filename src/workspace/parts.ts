@@ -159,7 +159,8 @@ export function entry(label: string, value: string | undefined, save: (text: str
 }
 export function empty(text: string, help = '', parent: Element = content, symbol = 'chat') {
   const area = div('room-empty')
-  area.append(icon(symbol), el('strong', '', text), el('p', '', help))
+  area.append(icon(symbol), el('strong', '', text))
+  if (help) area.append(el('p', '', help))
   parent.append(area)
 }
 export function moreRows(parent: Element, title: string, open: () => unknown) {

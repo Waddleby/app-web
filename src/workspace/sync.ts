@@ -16,6 +16,7 @@ import { receive } from './prompts'
 import { syncReview } from './review'
 import { renderSidebar } from './sidebar'
 import { type OpenWorkspace, store } from './store'
+import { syncBrowser } from './browser'
 import { syncWork } from './work'
 
 export type Action = WorkChange['action']
@@ -42,6 +43,7 @@ export function draw() {
   syncDocument()
   syncWork()
   syncReview()
+  syncBrowser()
   store.voice?.redraw()
   scroller.scrollTop = y
   // The answer being written keeps the cursor.

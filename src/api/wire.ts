@@ -49,7 +49,7 @@ export async function http<P extends string, B extends object | undefined = unde
     },
     keepalive: path === '/calls' && new Blob([JSON.stringify(body)]).size < 60000,
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(slow[path] ?? 25000),
+    signal: AbortSignal.timeout(slow[path] ?? (path.endsWith('/form') ? 100000 : 25000)),
   })
   if (response.status === 401) {
     location.replace('/')

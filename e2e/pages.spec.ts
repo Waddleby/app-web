@@ -197,7 +197,7 @@ test('a document is edited where it is read and keeps its draft @phone', async (
   if (!phone) {
     await page.getByRole('button', { name: 'Chats' }).click()
     await page.getByRole('link', { name: 'Rail trip' }).click()
-    await expect(page.getByText('With its own tasks')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chat with Pip' })).toBeVisible()
   }
   await stage.getByRole('button', { name: 'Resume draft' }).click()
   await expect(text).toHaveValue('Socks and shirts')

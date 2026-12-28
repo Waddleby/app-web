@@ -29,7 +29,7 @@ export function newArea(name) {
 /** Edits the rule of one area. Without an area it adds a rule. */
 export function editTiming(area, rule = { mode: 'personal' }) {
   if (area) modal('Notification timing', pretty(area))
-  else modal('Add a rule', 'Choose when these updates reach you.')
+  else modal('Add a rule')
   const areas = app.state.attention.areas || {}
   let title
   if (!area) {
@@ -90,9 +90,7 @@ export function editHours() {
   const hours = app.state.attention
   modal(
     'Work hours',
-    'Your notification rules use these hours. Time zone: ' +
-      app.state.timezone +
-      '. Briefs move with them unless you set a fixed time.',
+    'Time zone: ' + app.state.timezone + '. Briefs move with these hours unless you set a fixed time.',
   )
   const box = el('div', 'work-days')
   const options = Object.entries(weekdays).map(([day, name]) => {
@@ -179,7 +177,7 @@ export function morning() {
   const slot = app.state.morning
   modal(
     'Morning brief',
-    'Sends a preview to Main Chat, without a notification. Your next brief comes as planned.',
+    'The preview goes to Main Chat, without a notification.',
   )
   if (slot)
     editor.append(
@@ -195,13 +193,6 @@ export function morning() {
             : 'Paused'),
       ),
     )
-  editor.append(
-    el(
-      'small',
-      '',
-      'Nothing in a brief is sent by itself.',
-    ),
-  )
   const command = {
     action: 'preview_morning',
     chatId: app.state.chatId,

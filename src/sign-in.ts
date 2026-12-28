@@ -24,8 +24,9 @@ export async function login(refresh: () => Promise<unknown>) {
     form.password.autocomplete = create ? 'new-password' : 'current-password'
     $('#unlock h1').textContent = hatched ? 'Welcome back' : 'Welcome to Waddleby'
     $('#unlock p').textContent = create
-      ? 'Enter the one-time password from the server console, then choose your own.'
-      : hatched ? 'Enter your password to open your workspace.' : 'Sign in to set up your assistant.'
+      ? ''
+      : hatched ? '' : 'Sign in to set up your assistant.'
+    $('#unlock p').hidden = !$('#unlock p').textContent
     $('#login button').textContent = create ? 'Create password' : 'Sign in'
     form.hidden = false
     // Never extend a session for socket heartbeats or AI updates.
@@ -68,7 +69,7 @@ export async function login(refresh: () => Promise<unknown>) {
         await refresh()
         if (create && status && supportsPasskeys()) {
           const h = el('h2', '', 'Add a passkey?'),
-            note = el('p', '', 'Sign in with your device next time. Your password still works.'),
+            note = el('p', '', 'Your password still works.'),
             skip = button('Later', () => dialog.close())
           const add = button('Add passkey', async () => {
             add.disabled = true

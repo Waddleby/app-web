@@ -1,0 +1,91 @@
+dialog:has(.secure-form) {
+  width: min(480px, calc(100% - 24px));
+}
+.secure-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.secure-note svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.secure-warning {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--on-yellow) !important;
+}
+.secure-line {
+  margin: 0;
+  color: var(--ink) !important;
+}
+.secure-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.secure-facts dt {
+  color: var(--muted);
+}
+.secure-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.secure-page button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.secure-page img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.secure-once {
+  color: var(--muted);
+}
+/* The decision stays in view, however long the form is. */
+.secure-foot {
+  position: sticky;
+  bottom: -26px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: -26px;
+  padding: 12px 0 20px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.secure-foot .error {
+  margin: 0;
+}
+.secure-form h2:focus {
+  outline: none;
+}
+/* The edge of a field has to be visible without its fill. */
+.secure-form :is(input, textarea, select) {
+  border-color: var(--muted);
+}
+.secure-form .choice {
+  align-items: center;
+  min-height: 44px;
+}
+.secure-form .choice input {
+  width: 20px;
+  height: 20px;
+}
+.secure-form .row-actions button {
+  min-height: 42px;
+  padding-inline: 20px;
+  border-radius: 21px;
+}

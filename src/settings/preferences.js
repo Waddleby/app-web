@@ -23,38 +23,34 @@ const writing = [
     'Base style and tone',
     'Base style and tone: ',
     ['Professional', 'Friendly', 'Candid', 'Quirky', 'Efficient', 'Cynical'],
-    'Set the overall voice of written replies.',
   ],
-  ['warmth', 'Warmth', 'Warmth: ', levels, 'How personal and friendly replies feel.'],
-  ['enthusiasm', 'Enthusiasm', 'Enthusiasm: ', levels, 'More energy or a calmer delivery.'],
-  ['emoji', 'Emoji', 'Emoji: ', levels, 'How often emoji appear in replies.'],
+  ['warmth', 'Warmth', 'Warmth: ', levels],
+  ['enthusiasm', 'Enthusiasm', 'Enthusiasm: ', levels],
+  ['emoji', 'Emoji', 'Emoji: ', levels],
   [
     'visuals',
     'Visual answers',
     'Visual answers: ',
     ['Simple'],
-    'Simple means plain text instead of visuals.',
+    'Simple is plain text.',
   ],
   [
     'headings',
     'Headings and lists',
     'Headings and lists: ',
     levels,
-    'More structure or more continuous prose.',
   ],
   [
     'lead',
     'Start replies with',
     'Start replies with: ',
     ['The answer', 'A recommendation', 'What changed', 'The trade-offs'],
-    'What to put first when plans change.',
   ],
   [
     'length',
     'Level of detail',
     'Level of detail: ',
     ['Brief', 'Summary and next steps', 'Detailed'],
-    'How much explanation to include.',
   ],
   [
     'guidance',
@@ -63,14 +59,6 @@ const writing = [
     'What else should I keep in mind when writing?',
   ],
 ]
-const tones = {
-  Professional: 'Polished and precise.',
-  Friendly: 'Relaxed and conversational.',
-  Candid: 'Honest and encouraging.',
-  Quirky: 'Playful and imaginative.',
-  Efficient: 'Concise and practical.',
-  Cynical: 'Skeptical, with dry humor.',
-}
 const responses = writing
 function lines(fields, values) {
   return fields.flatMap(([key, , prefix]) => {
@@ -111,7 +99,7 @@ function parse(fields, body) {
 function editBackground(note, book, ui) {
   const { modal, editor, field, el, button, canLeave, dialog, refresh, notice, problem } = ui
   if (!canLeave()) return
-  modal('About you', 'This information helps personalize Main Chat.')
+  modal('About you')
   const body = field(editor, 'Personal context', 'body', note.body, 'textarea', '', true)
   body.maxLength = 1024
   const actions = el('div', 'actions')
@@ -194,19 +182,13 @@ export async function profileForm(parent, assistant, identity, ui) {
   const values = note ? parse(fields, note.body) : {}
   if (assistant) {
     parent.parentElement.querySelector('[data-note="' + note?.id + '"]')?.remove()
-    box.append(
-      el('h3', '', 'Reply style'),
-      el('p', '', 'Default lets ' + identity.name + ' adapt to your conversation.'),
-    )
+    box.append(el('h3', '', 'Reply style'))
   } else {
     const header = el('div', 'profile-heading')
     const avatar = el('span', 'monogram')
     const names = el('div', 'grow')
     const title = el('strong')
-    names.append(
-      title,
-      el('small', '', 'Used in Main Chat.'),
-    )
+    names.append(title)
     header.append(avatar, names)
     box.append(header)
     function preview(data) {
@@ -235,16 +217,9 @@ export async function profileForm(parent, assistant, identity, ui) {
     )
     const control = el(Array.isArray(options) ? 'select' : multi ? 'textarea' : 'input')
     if (Array.isArray(options)) {
-      const description = el('small', '', hint)
       const text = el('span', '', label)
-      text.append(description)
+      if (hint) text.append(el('small', '', hint))
       row.replaceChildren(text)
-      if (key === 'tone') {
-        description.textContent = tones[values[key]] || hint
-        control.onchange = () => {
-          description.textContent = tones[control.value] || hint
-        }
-      }
       control.append(new Option('Default', ''))
       for (const option of options)
         control.append(new Option(option.charAt(0).toUpperCase() + option.slice(1), option))
@@ -283,10 +258,7 @@ export async function profileForm(parent, assistant, identity, ui) {
     http('/voice')
       .then((catalog) => {
         if (!target.isConnected || !catalog.enabled) return
-        target.append(
-          el('h3', '', 'Voice mode'),
-          el('p', '', 'For new calls on all your devices.'),
-        )
+        target.append(el('h3', '', 'Voice mode'))
         voicePanel(target, voiceDraft(catalog), ui, () =>
           Object.fromEntries(
             ['tone', 'warmth', 'enthusiasm', 'lead'].map((key) => [

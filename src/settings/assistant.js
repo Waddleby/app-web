@@ -53,10 +53,7 @@ export function appearance() {
 }
 export function personality(note) {
   const category = note?.category || 'communication'
-  modal(
-    category === 'identity' ? 'Assistant role' : 'Personality',
-    'Applies to all your chats.',
-  )
+  modal(category === 'identity' ? 'Assistant role' : 'Personality')
   field(
     editor,
     'Instructions',

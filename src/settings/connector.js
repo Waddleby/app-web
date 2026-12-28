@@ -115,7 +115,7 @@ export function edit(id, item = {}, autoLogin = false) {
     const candidates = group.hints?.[item.id]?.[f.key]
     if (f.type === 'list' && candidates?.length) {
       const options = el('div', 'account-hints')
-      options.append(el('small', '', 'From linked projects and helpful alerts'))
+      options.append(el('small', '', 'Suggestions'))
       for (const value of candidates) {
         const opt = button(
           '＋ ' + value,
@@ -147,10 +147,6 @@ export function edit(id, item = {}, autoLogin = false) {
       }
   }
   if (existing && oauth) check(editor, 'Sign in again to refresh access', 'authorize-again', false)
-  if (existing && oauth)
-    editor.append(
-      el('small', '', 'After a change, sign in again and review the permissions.'),
-    )
   let loginView = null,
     loginTimer = null,
     loginClosed = false,
