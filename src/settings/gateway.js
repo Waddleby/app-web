@@ -53,7 +53,6 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const close = button('×', () => dialog.close(), 'close')
     close.setAttribute('aria-label', 'Close permissions')
     title.append(close)
-    editor.append(el('p', '', 'Only for this account.'))
     const area = areaButton(a)
     if (area) editor.append(area)
     if (a.service === 'homeassistant') editor.append(button('Choose devices…', () => devices(a), 'secondary'))
@@ -254,19 +253,19 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     const tool = pollTools[a.service]
     const poll = selections.has(tool) && check(automation, 'Check for changes automatically', 'poll', a.poll)
     if (!poll && a.service === 'github') {
-      automation.append(el('small', '', 'Automatic checks need a classic GitHub token with the notifications or repo scope. After replacing the token, refresh the tools.'))
+      automation.append(el('small', '', 'Automatic checks need a classic GitHub token with the notifications or repo scope. Then refresh the tools.'))
     }
     if (poll && a.service === 'calendar') {
-      automation.append(el('small', '', 'Reads the next 48 hours of your main calendar. For recaps, also the last four hours.'))
+      automation.append(el('small', '', 'Reads the next 48 hours of your main calendar, and the last four for recaps.'))
     }
     if (poll && a.service === 'gmail') {
-      automation.append(el('small', '', 'Reads only the sender and subject of new emails. The first check looks at up to 10 emails from the last 48 hours.'))
+      automation.append(el('small', '', 'Reads only the sender and subject. The first check covers up to 10 emails from the last 48 hours.'))
     }
     const interval = {
-      weather:'Forecasts update every 30 minutes.',
-      holidays:'Holiday calendars update every six hours.',
-      maps:'Checked every hour. Needs a destination and an openrouteservice key.',
-      sbb:'Checked every 15 minutes, and every minute around a watched journey.',
+      weather:'Every 30 minutes.',
+      holidays:'Every six hours.',
+      maps:'Every hour. Needs a destination and an openrouteservice key.',
+      sbb:'Every 15 minutes, and every minute around a watched journey.',
     }[a.service]
     const wasFast = !!(a.poll && Date.parse(a.fastUntil) > Date.now())
     const fast = poll && check(automation, wasFast ? 'Check every minute until ' + when(a.fastUntil) : 'Check every minute for one hour', 'fast', wasFast)
@@ -297,13 +296,10 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       if (notes.selectedIndex < 0) notes.selectedIndex = 0
       group.append(notes,el('small','', notes.options.length === 1
         ? 'First allow scheduled reads in Google Meet (Read Meet transcript) or Drive (Search files, Read file content).'
-        : 'About 20 minutes after a meeting I look for its transcript or notes there. I never send follow-ups myself.'))
+        : 'I look for the transcript about 20 minutes after a meeting. I never send follow-ups myself.'))
       automation.append(group)
       if (a.eventsAvailable) {
         events = check(automation, 'Check as soon as Google finishes a transcript', 'meetEvents', !!a.meetEvents)
-        const detail = el('span')
-        detail.append(events.nextSibling, el('small','','Google tells Waddleby when a transcript is ready. The scheduled check stays on as a backup.'))
-        events.parentElement.append(detail)
       }
     }
     function constrain() {
@@ -325,7 +321,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
         hint.textContent = poll.disabled
           ? 'Set ' + human(tool) + ' to Always allow and enable scheduled reads.'
           : poll.checked
-            ? interval || 'Checks follow your activity and work hours. In quiet hours they run every 30 minutes.'
+            ? interval || 'More often while you work, every 30 minutes in quiet hours.'
             : 'You won’t get alerts for what’s already there.' 
       }
       syncHook?.()
@@ -392,11 +388,10 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
           ? notion ? 'Enable scheduled reads and allow Notion Fetch.' : 'Turn on scheduled reads and automatic checks first.'
           : !a.hook ? 'Save to get an address. Make only that address public over HTTPS.'
           : !a.signed ? notion ? 'Add the URL in Notion, enter its token here, verify it in Notion and save.' : 'Register the URL with ' + providerTitle(a.service) + ' and save its signing secret here (at least 16 characters).'
-          : notion ? 'Notion tells Waddleby about changes. Turn off and save to start over.' : 'Get changes right away.'
+          : notion ? 'Turn off and save to start over.' : ''
       }
       automation.append(node)
     }
-    if (!poll) automation.append(el('small', '', 'Background tasks use only tools set to Always allow.'))
     if (a.service === 'homeassistant') automation.append(el('small', '', 'Logs, updates and everything else under “More from Home Assistant” need their own choice there.'))
     editor.onchange = constrain
     const footer = el('div', 'actions')

@@ -10,7 +10,7 @@ type Choice = DoLoginCodes['status']
 // The Apple app uses the same names and words.
 const choices: [Choice, string, (name: string) => string][] = [
   ['hide', 'Hide', () => 'Open the email to use the code.'],
-  ['notify', 'Hide and notify me', (name) => `Shows you the code for 10 minutes, even in quiet hours. ${name} can’t read it. Needs automatic Gmail checks.`],
+  ['notify', 'Hide and notify me', (name) => `You see the code for 10 minutes, even in quiet hours. ${name} can’t read it. Needs automatic Gmail checks.`],
   ['show', 'Don’t hide', (name) => `${name} and its AI provider can read codes. Reset and sign-in links stay hidden.`],
 ]
 
@@ -18,7 +18,7 @@ export const codesLabel = () => choices.find(([value]) => value === app.state.at
 
 export function editCodes() {
   const { loginCodes, rev } = app.state.attention
-  modal('Login codes', 'Choose what happens to login codes in your Gmail.')
+  modal('Login codes in Gmail')
   const group = el('fieldset', 'pace')
   group.setAttribute('aria-label', 'Login codes')
   for (const [value, title, detail] of choices) {

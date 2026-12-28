@@ -506,3 +506,24 @@ export const settledReply = {
 }
 checked.push(['HistoryPage', promptsReply], ['HistoryPage', settledReply], ...history.prompts.items.map((prompt): [string, unknown] => ['PromptPage', { ...base, messages: [], prompt: { ...prompt, details: details[prompt.id] } }]),
   ['PromptPage', { ...base, messages: [], prompt: { ...cancelled, details: details[cancelled.id] } }])
+export const browserWork = (state: string, step: string) => ({ id: id(110), title: 'Reserve a table at Trattoria Lago', state, step, link: 'https://lago.example/reserve', shot: 2, updated: checkedAt })
+export const browserReply = {
+  ...history, messages: [history.messages[0]!, { ...history.messages[1]!, body: 'The table is free.', documents: undefined, jobs: [browserWork('waiting', 'Friday at 19:00 for two is free. Check the details before I reserve it.')] }],
+}
+export const browserRun = {
+  id: id(110), title: 'Reserve a table at Trattoria Lago', state: 'done',
+  messages: [{ author: 'pip', body: 'Inside or on the terrace?', at: '2031-05-03T08:51:00Z' }, { author: 'you', body: 'On the terrace', at: '2031-05-03T08:51:30Z' }, { author: 'pip', body: 'Trattoria Lago has a table for two on the terrace on Friday at 19:00.\n\n- Cancelling is free until noon.\n- The kitchen closes at 22:00.', at: '2031-05-03T09:10:00Z' }],
+  steps: [
+    { n: 1, kind: 'open', state: 'done', label: 'lago.example', site: 'lago.example', picture: true, at: checkedAt },
+    { n: 2, kind: 'click', state: 'done', label: '19:00', site: 'lago.example', box: { x: 57, y: 99, width: 38, height: 20 }, picture: true, at: checkedAt },
+    { n: 3, kind: 'share', state: 'done', label: '2 people with lago.example', site: 'lago.example', picture: false, at: checkedAt },
+  ],
+}
+export const reservation = {
+  id: id(112), site: 'lago.example', secure: true, button: 'Reserve now', signIn: false,
+  fields: [{ id: 'f1', label: 'First and last name', kind: 'text', required: true, autocomplete: 'name' }, { id: 'f2', label: 'Phone', kind: 'tel', required: true }, { id: 'f3', label: 'Occasion', kind: 'choice', required: false, options: ['Birthday', 'Anniversary'] }, { id: 'f4', label: 'I accept the house rules', kind: 'check', required: true }],
+  details: [{ label: 'Date', value: '2031-05-09' }, { label: 'Guests', value: '2' }, { label: 'Time', value: '19:00' }], summary: ['Table for 2 on Friday 9 May at 19:00. Free of charge.'],
+}
+export const signInForm = { id: id(113), site: 'lago.example', secure: false, button: 'Sign in', signIn: true, details: [], fields: [{ id: 'f1', label: 'Email', kind: 'email', required: true }, { id: 'f2', label: 'Password', kind: 'password', required: true }] }
+checked.push(['BrowserRun', browserRun], ['BrowserForm', reservation], ['BrowserForm', signInForm])
+checked.push(['HistoryPage', browserReply])

@@ -17,7 +17,7 @@ export function grantGoogle(account) {
   }
   const product = tools.title(service)
   const title = product + ' · ' + entry.name
-  modal(title, 'Choose what else to allow.')
+  modal(title)
   editor.firstChild.prepend(serviceIcon(service))
   editor.classList.add('google-grant')
   const choices = []
@@ -29,13 +29,11 @@ export function grantGoogle(account) {
   const refreshBase =
     account.accessIssue === 'sign_in' ||
     account.tools.some((t) => t.locked?.startsWith('Sign in again') || t.locked === 'Reconnect account')
-  if (refreshBase)
-    editor.append(el('small', '', 'Signing in again also updates the read-only tools.'))
   editor.append(
     el(
       'small',
       '',
-      'Use the same Google account. Then review the permissions and automatic checks. New tools start blocked.',
+      'Use the same Google account. New tools start blocked, so review the permissions afterwards.',
     ),
   )
   const footer = el('div', 'actions')

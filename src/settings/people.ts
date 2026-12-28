@@ -23,7 +23,7 @@ export function suggestions(contacts: Contact[], targets: Target[], links: Pick<
 }
 
 export function peopleEditor(title: (service: string) => string, book: { id: string; name: string }) {
-  modal('People · ' + book.name, 'Choose which address or account belongs to a contact.')
+  modal('People · ' + book.name)
   const root = el('div','people-editor')
   const done = button('Done', () => dialog.close(), 'secondary')
   editor.append(root, done)
@@ -77,7 +77,7 @@ export function peopleEditor(title: (service: string) => string, book: { id: str
       main.append(bar)
       const candidates = suggestions(contacts,targets,links)
       if (candidates.length) {
-        main.append(el('h3','','Suggested links'),el('small','','This address came up in a chat. Is it the same person?'))
+        main.append(el('h3','','Suggested links'),el('small','','From your chats. Is it the same person?'))
         for (const {contact,route,key} of candidates) {
           row(contact.name,routeName(route) + ' · ' + key,button('Confirm link',()=>link(contact,route,key),'secondary'))
         }

@@ -228,6 +228,7 @@ body:has(> header[hidden]):has(#unlock:not([hidden])) > main {
   align-items: center;
 }
 body > header[hidden] + main #unlock { width: 100%; margin-block: 0 }
+#unlock p[hidden] + * { margin-top: 24px }
 .welcome > p {
   max-width: 350px;
   margin: 12px auto 26px;
@@ -1218,6 +1219,7 @@ dialog #notice {position:absolute; bottom:20px;max-width:90%;z-index:3}
       display: none;
     }
 
+    #editor .webhook-disclosure .webhook-hint:empty { display: none; }
     #editor .webhook-disclosure .webhook-hint {
       font-size: 12px;
       line-height: 17px;

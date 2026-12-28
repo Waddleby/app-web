@@ -5,6 +5,7 @@ import { dialog, editor, notice } from '../ui/dialog'
 import { el, reason } from '../ui/dom'
 import { list, pretty, uuid } from '../ui/format'
 import { icon } from '../ui/icons'
+import { openBrowser } from './browser'
 import { commitmentView } from './commitments'
 import { documentView } from './documents'
 import { stage } from './layout'
@@ -149,6 +150,7 @@ function outline() {
 export function workView(id: string) {
   const w = workItem(id)
   if (!w) return notice('This is no longer in your tasks.')
+  if (w.kind === 'browser') return openBrowser({ run: w.id })
   const clear = () => {
     stage.querySelectorAll('.work-menu, .work-back').forEach((n) => n.remove())
     shownItem = undefined
@@ -392,6 +394,8 @@ export function cards(messages: Message[]) {
       if (placed.has(w.id)) return false
       // A question is answered where it is asked, and an approval has its own row.
       if (prompts.some((p) => p.id === w.promptId || p.id === w.id) || find(w.promptId)?.kind === 'approval') return void placed.add(w.id)
+      // Its own card shows more.
+      if (w.kind === 'browser') return void (list(m.jobs).some((j) => j.id === w.id) && placed.add(w.id))
       const own = w.messageId === m.id && !(m.author === 'owner' && answered.has(m.id))
       return own || (m.author === 'assistant' && !!m.replyTo && w.messageId === m.replyTo) || commitment(w)?.notice === m.id
     })

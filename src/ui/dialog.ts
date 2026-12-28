@@ -43,7 +43,7 @@ export function check(form: Element, title: string, name: string, value?: unknow
   return box
 }
 export function modal(title: string, description?: string) {
-  editor.classList.remove('permissions', 'google-grant')
+  editor.classList.remove('permissions', 'google-grant', 'secure-form')
   editor.onchange = null
   const h = el('h2', '', title)
   h.id = 'dialog-title'
@@ -59,7 +59,7 @@ dialog.oncancel = (e) => {
 }
 dialog.onclose = () => {
   if (!dialog.open) {
-    editor.classList.remove('permissions', 'google-grant')
+    editor.classList.remove('permissions', 'google-grant', 'secure-form')
     editor.onchange = null
     editor.replaceChildren()
     editor.onsubmit = null

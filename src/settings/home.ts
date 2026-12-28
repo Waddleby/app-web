@@ -47,7 +47,7 @@ export function rooms(choices: Choice[], shared: HomeSelection, query = '') {
 export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'> & Partial<Pick<GatewayAccount, 'automation'>>, saved: () => unknown = () => {}) {
   modal('Devices · ' + account.name)
   editor.classList.add('permissions')
-  editor.append(el('p', '', 'Pip sees only what you share here. With Control or Manage it can also suggest changes, and you approve each one.'))
+  editor.append(el('p', '', 'Pip sees only what you share. With Control or Manage it can suggest changes, and you approve each one.'))
   const status = el('p', 'blank', 'Loading your devices…')
   status.setAttribute('role', 'status')
   const cancel = button('Cancel', () => dialog.close())

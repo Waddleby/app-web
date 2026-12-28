@@ -105,7 +105,7 @@ function repositoryAreas(saved: { name: string; area: string }[], areas: string[
     add.hidden = rows.size >= repositoryLimit
     return name
   }
-  box.append(el('h3', '', 'Repositories'), el('small', '', 'Add the ones that differ from the rest of the account. Use owner/* for all repositories of an owner.'), add)
+  box.append(el('h3', '', 'Repositories'), el('small', '', 'Only the exceptions. Use owner/* for all repositories of an owner.'), add)
   for (const entry of saved) append(entry)
   editor.append(box)
   return () => {
@@ -133,8 +133,8 @@ export function editAccount(a: Account) {
       : input.value === noArea
         ? `${app.state.identity.name} won’t guess an area. Your corrections and linked topics still count.`
         : input.value === create
-          ? 'Add a rule for it in Your Day to choose when its updates reach you.'
-          : 'The area decides when updates reach you.' + (a.service === 'calendar' ? ' A vacation in this calendar always counts.' : '')
+          ? 'Choose when its updates reach you in Your Day.'
+          : a.service === 'calendar' ? 'A vacation in this calendar always counts.' : ''
   }
   input.addEventListener('change', explain)
   explain()
@@ -195,17 +195,15 @@ function editRule(rule: DeliveryRule) {
   }), null)
 }
 
-function section(box: Element, title: string, rows: Element[], note = '') {
+function section(box: Element, title: string, rows: Element[]) {
   if (!rows.length) return
   const line = el('div', 'section-title')
   line.append(el('h2', '', title))
   box.append(line, ...rows)
-  if (note) box.append(el('small', '', note))
 }
 
 export function linksPage(box: Element) {
   if (!app.state.linked) return void box.append(el('p', 'empty', 'Update your server to see this page.'))
-  box.append(el('p', '', `Change anything that’s wrong.`))
   section(box, 'Today', [row('', days[app.state.linked.day.mode] ?? pretty(app.state.linked.day.mode), dayReason(), editDay, 'Change')])
   section(box, 'Accounts', accounts().filter((a) => accountLink(a.id)).map((a) =>
     row(a.service, accountName(a), [areaLabel(a.id), areaReason(a.id), repositoryCount(a.id)].filter(Boolean).join(' · '), () => editAccount(a), 'Change')))
@@ -234,7 +232,7 @@ export function savedLinks() {
   section(box, 'Topic links', list(ws.links).map((l) =>
     row('', l.title, [pretty(l.kind), topicName(l.topicId), l.reference !== l.title && l.reference, l.source && sourceName(l.source), l.inactive && 'Account not connected'].filter(Boolean).join(' · '), () => {
       if (confirm(`Remove the link to “${l.title}” from ${topicName(l.topicId)}?`)) change('forget_link', { target: l.id, rev: l.rev }, 'Link removed')
-    }, 'Remove')), 'Updates that match a link go to its topic.')
+    }, 'Remove')))
   const learned = list(ws.attention?.learned).length
   const more: Element[] = []
   if (learned) more.push(row('', 'What I learned', `${learned} ${learned === 1 ? 'preference' : 'preferences'} in Your Day`, () => { location.hash = '#settings/day' }, '›'))

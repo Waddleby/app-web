@@ -83,7 +83,7 @@ export function threadPrompt(p: Prompt) {
   card.dataset.prompt = p.id
   if (p.thread) card.append(source(p.thread))
   for (const q of list(p.questions)) card.append(part(q))
-  if (!p.questions?.length) card.append(el('strong', '', 'Permission to continue'), el('small', '', 'T3 Code shows what the agent wants to do.'))
+  if (!p.questions?.length) card.append(el('strong', '', 'Permission to continue'))
   if (!decidable(p)) {
     card.append(el('p', 'thread-outcome', p.state === 'declined' ? 'Dismissed here' : outcome(p)))
     return card

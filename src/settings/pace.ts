@@ -11,9 +11,9 @@ import { work } from '../workspace/sync'
 type Pace = DoInitiative['title']
 // The Apple app uses the same names and words.
 const paces: [Pace, string, string][] = [
-  ['Quiet', 'Quiet', 'Answers when you ask. Reminders and app alerts still arrive, everything else stops.'],
+  ['Quiet', 'Quiet', 'Answers when you ask. Reminders and app alerts still arrive.'],
   ['Balanced', 'Balanced', 'Writes briefs, does research and checks projects every six hours.'],
-  ['Proactive', 'Proactive', 'Checks projects every hour, looks further and follows up on decisions.'],
+  ['Proactive', 'Proactive', 'Checks projects every hour and follows up on decisions.'],
 ]
 
 export function paceSection(box: Element) {
@@ -52,7 +52,7 @@ export function drawPace() {
       }
     }
   }
-  box.append(group, el('small', '', 'Research uses web search. Changes in your accounts always need your approval.'))
+  box.append(group, el('small', '', 'Changes in your accounts always need your approval.'))
 }
 
 export function quietLabel() {
@@ -63,7 +63,7 @@ export function quietLabel() {
 export function editQuiet() {
   const { quietStart, quietEnd, rev } = app.state.attention
   const off = quietStart === quietEnd
-  modal('Quiet hours', 'Routine updates wait for your next brief. Urgent alerts still come through.')
+  modal('Quiet hours', 'Only urgent alerts come through. The rest waits for your next brief.')
   const clock = el('div', 'time-range')
   const start = field(clock, 'From', 'start', off ? '22:00' : quietStart, 'time', '', true)
   const end = field(clock, 'To', 'end', off ? '07:00' : quietEnd, 'time', '', true)

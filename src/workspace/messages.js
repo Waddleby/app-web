@@ -4,6 +4,7 @@ import { editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty } from '../ui/format'
 import { icon } from '../ui/icons'
+import { jobCards, placeJobs } from './jobs'
 import { face, showChips } from './chips'
 import { codeCard } from './code'
 import { composer } from './composer'
@@ -15,6 +16,7 @@ import { act, div, item, show, words } from './parts'
 import { birdState, showActivity } from './presence'
 import { asked, find, openPrompt, promptRow, promptView, rows as promptRows } from './prompts'
 import { scheduleView } from './schedules'
+import { researchOf, sessionEntry } from './session'
 import { loaded, ordered, spoken } from './spoken'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
@@ -31,7 +33,8 @@ import { cards, workItem, workView } from './work'
 function outcomes(m, placed) {
   const found = list(m.topicLinks).map((id) => ({ label: topicName(id), note: 'Topic', open: () => goto(id) }))
   for (const s of list(m.scheduleLinks)) {
-    if (placed.some((w) => w.id === s.id)) continue
+    // Delivered research is its own entry.
+    if (placed.some((w) => w.id === s.id) || m.author && s === researchOf(m)) continue
     const active = !s.delivery && store.ws.schedules.find(job => job.id === s.id)
     const run = active ? { ...active, outcome: active.running ? 'running' : 'scheduled' } :
       store.ws.scheduleActivity?.find((r) => r.scheduleId === s.id && (!s.delivery || r.scheduledFor === s.when))
@@ -41,6 +44,7 @@ function outcomes(m, placed) {
   return found
 }
 const unique = (rows) => [...new Map(rows.map((v) => [v.id ?? v, v])).values()]
+let places = new Map()
 /** A call shows what it led to and what still runs. Its questions and answers are in the transcript. */
 function callResults(box, messages, place) {
   const all = (key) => unique(messages.flatMap((m) => list(m[key])))
@@ -65,12 +69,13 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   const mine = m.author === 'owner'
   const { box, bubble } = chatBubble(el, mine)
   box.id = 'message-' + m.id
+  const session = sessionEntry(m)
   if (m.call) {
-    box.classList.remove('mine')
+    // The owner started the call, so it is on their side. What came out of it is Pip's.
+    box.append(callEntry(m))
     const group = div('call-group')
-    group.append(callEntry(m))
     callResults(group, spokenHere, place)
-    box.append(group)
+    if (group.childNodes.length) box.append(group)
     return box
   }
   const prompts = asked(m)
@@ -96,6 +101,8 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
         briefAction(bubble, m.brief, v, task, promise)
       }
     }
+  } else if (session) {
+    box.append(session)
   } else if (!prompts.some((p) => p.title === m.body)) {
     words(bubble, m.body)
     const sent = mine && m.file?.kind === 'image' ? [m.file, ...list(m.moreImages)] : []
@@ -110,6 +117,7 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   const code = m.loginCode && codeCard(m.loginCode)
   if (code) box.append(code)
   if (m.widget) box.append(widgetCard(m.widget))
+  if (m.jobs) box.append(...jobCards(m, places))
   for (const { label, note, open, kind } of outcomes(m, placed)) box.append(act((kind ? label + ' · ' + note : label) + ' ›', open, 'inline-link'))
   if (m.memoriesSaved || m.memoriesSuggested)
     box.append(
@@ -194,13 +202,6 @@ export function timeline() {
     intro.append(
       companion(store.ws.identity.color, birdState()),
       el('h2', '', 'Chat with ' + store.ws.identity.name),
-      el(
-        'p',
-        '',
-        store.topic
-          ? 'With its own tasks, files and memory'
-          : 'What would you like to work on?',
-      ),
     )
     content.append(intro)
   }
@@ -218,6 +219,7 @@ export function timeline() {
   }
   // The cards of a spoken request are with its call.
   const place = cards(all)
+  places = placeJobs(all)
   const lastRead = rows.findLast(
     (m) => m.author === 'owner' && ['completed', 'running'].includes(m.state),
   )
@@ -258,10 +260,10 @@ export function timeline() {
   }
   for (const { record, saving } of unsavedCalls.values()) {
     if (record.chatId !== store.page.chatId || (record.topicId || '') !== store.topic || seen.has(record.id)) continue
-    const box = div('message'), group = div('call-group')
-    group.append(unsavedEntry(record, saving, () => saveCall(record)))
+    const box = div('message mine'), group = div('call-group')
+    box.append(unsavedEntry(record, saving, () => saveCall(record)))
     callResults(group, calls.get(record.id) ?? [], place)
-    box.append(group)
+    if (group.childNodes.length) box.append(group)
     content.append(box)
   }
   const pending = drafts.get(store.topic)
