@@ -1135,11 +1135,11 @@ export interface DoSetIdentity {
   status: string
 }
 /**
- * The note ID and book version identify the edit. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory.
+ * The note ID and book version identify the edit. decline and forget_source need the declineSuggestion feature. decline removes an unconfirmed suggestion and hides nothing. forget_source also hides the conversation it came from. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory.
  */
 export interface MemoryChange {
   area?: string
-  action: 'add' | 'edit' | 'forget'
+  action: 'add' | 'edit' | 'forget' | 'decline' | 'forget_source'
   body?: string
   category?:
     | 'general'

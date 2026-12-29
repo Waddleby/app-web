@@ -68,7 +68,7 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
         action,
         id: note?.id || uuid(),
         body,
-        category: action === 'forget' ? undefined : note?.category || 'general',
+        category: !['add', 'edit'].includes(action) ? undefined : note?.category || 'general',
       }
       await store.api.request('memory.change', change, '/memory', true)
       schedule()
@@ -98,7 +98,19 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
         )
         continue
       }
-      const edit = () => entry('Edit memory', note.body, (text) => save('edit', note, text), true)
+      // An older server hides the conversation in both cases, so it offers only Forget.
+      const guess =
+        ['suggestion', 'inferred'].includes(note.origin) &&
+        !!store.page.capabilities?.features?.includes('declineSuggestion')
+      const edit = () =>
+        entry(
+          'Edit memory',
+          note.body,
+          (text) => save('edit', note, text),
+          true,
+          'Earlier messages may still contain the old wording. To hide them from Pip, ' +
+            (guess ? 'choose Forget the source too.' : 'forget the memory.'),
+        )
       const row = item(
         parent,
         messageId ? note.body : note.concise || note.body,
@@ -140,8 +152,12 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
       }
       if (note.examples?.length)
         parent.append(disclosure('Supporting messages', note.examples.join('\n')))
+      // Up to four buttons, so they never share a line with the text.
+      const buttons = div('row-actions')
+      row.classList.add('memory-row')
+      row.append(buttons)
       if (note.disputed || note.origin === 'suggestion')
-        row.append(
+        buttons.append(
           act(
             'Confirm',
             async () => {
@@ -151,14 +167,31 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
             'inline-link',
           ),
         )
-      row.append(
+      if (guess)
+        buttons.append(
+          act('Decline', async () => {
+            await save('decline', note)
+            if (dialog.open) dialog.close()
+          }, 'inline-link'),
+        )
+      buttons.append(
         act('Edit', edit, 'inline-link'),
-        act('Forget', async () => {
-          if (confirm('Forget this memory?')) {
-            await save('forget', note)
+        act(guess ? 'Forget the source too' : 'Forget', async () => {
+          const reach = sub
+            ? ' in this topic, or in all topics if a global memory came from it'
+            : ', in all topics'
+          if (
+            confirm(
+              (guess ? 'Forget this suggestion and its source?' : 'Forget this memory?') +
+                ' Pip also stops using earlier messages, documents and meeting notes' + reach +
+                '. You still see them. Tasks, reminders, promises, project details, workflows, watches and ordered research stay. Open questions and browser sessions end. Unconfirmed suggestions go too. ' +
+                (guess ? 'To reject only the suggestion, use Decline.' : 'To change only the wording, use Edit.'),
+            )
+          ) {
+            await save(guess ? 'forget_source' : 'forget', note)
             dialog.close()
           }
-        }),
+        }, 'inline-link'),
       )
     }
     if (preview && match.length > 2) {

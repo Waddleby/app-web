@@ -398,6 +398,16 @@ div.compose-text[aria-disabled='true'] {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.memory-row {
+  flex-wrap: wrap;
+}
+.memory-row .row-main,
+.memory-row .row-actions {
+  flex: 1 0 100%;
+}
+.memory-row .row-actions {
+  justify-content: flex-start;
+}
 .workspace-row .row-main strong {
   font-size: 15px;
   font-weight: 530;
