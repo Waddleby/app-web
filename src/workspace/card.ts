@@ -1,6 +1,6 @@
 // The card of one job in the shared browser. It stays the same card from start to end: it shows the page and what
 // the job does, grows when the job needs the owner, and shrinks back after the answer.
-import type { BrowserForm, BrowserWork } from '../api/contract'
+import type { BrowserForm, BrowserWork, Prompt, WorkItem } from '../api/contract'
 import { button, el } from '../ui/dom'
 import { list } from '../ui/format'
 import { icon } from '../ui/icons'
@@ -8,9 +8,11 @@ import { openBrowser } from './browser'
 import { again, answerText, canDecide, draftOf, drafts, goingOn, shot, tell } from './job'
 import { content, room, scroller } from './layout'
 import { act, div, words } from './parts'
+import { stepOf } from './presence'
+import { review } from './review'
 import { day, secureForm } from './secure'
 import { siteOf } from './steps'
-import { store } from './store'
+import { phases, store } from './store'
 import { goto } from './topics'
 import { needs } from './work'
 
@@ -78,6 +80,34 @@ export function browserCard(title: string, shown: BrowserWork) {
   const more = need || w.expired ? needed(w) : undefined
   if (more) card.append(more)
   return card
+}
+
+/** A reply that takes long, in what the owner wrote. The step below it follows without a new drawing. */
+export function replyCard(w: WorkItem, open: () => unknown, asks?: Prompt[]) {
+  const card = el('section', 'card browser is-reply' + (asks ? ' is-waiting' : '')), line = asks ? 'Needs your approval' : replyStep(w.id), strip = div('strip'), top = button('', open, 'view')
+  card.setAttribute('aria-label', w.title)
+  card.dataset.job = w.id
+  strip.append(el('strong', '', w.title), el('span', asks ? '' : 'reply-step', line))
+  top.setAttribute('aria-label', `${w.title}. ${line}. Open the task`)
+  top.append(strip)
+  card.append(top)
+  if (asks) {
+    const p = asks[0]!, need = div('need')
+    need.append(el('p', '', asks.length > 1 ? asks.length + ' actions to review' : p.title), act('Review', () => review(p), 'primary'))
+    card.append(need)
+  }
+  return card
+}
+/** What it does right now. */
+export function replyStep(id: string) {
+  const last = phases.get(id)
+  return !store.online ? 'Working on it' : last?.writes ? 'Writing the answer' : stepOf(last?.activity).text
+}
+export function showReplySteps() {
+  for (const card of content.querySelectorAll<HTMLElement>('.card.is-reply')) {
+    const line = card.querySelector('.reply-step'), text = replyStep(card.dataset.job!)
+    if (line && line.textContent !== text) line.textContent = text
+  }
 }
 
 /** The part that the card grows by. */

@@ -2,7 +2,8 @@ import { type Pose, pose } from '../ui/bird'
 import { el } from '../ui/dom'
 import { list } from '../ui/format'
 import { icon } from '../ui/icons'
-import { statusHere } from './card'
+import { showReplySteps, statusHere } from './card'
+import { syncWork } from './work'
 import { details } from './header'
 import { content, replyStatus, root, scroller, stepLine, title } from './layout'
 import { div } from './parts'
@@ -14,7 +15,8 @@ function activeTurns(): { id: string; state?: string; callId?: string }[] {
   const id = store.topic || store.page.chatId
   return [
     ...(!store.topic && store.ws.setupTurn ? [{ id: store.ws.setupTurn, state: 'running' }] : []),
-    ...store.page.messages.filter((m) => m.author === 'owner'),
+    // A long reply left the conversation and has a card.
+    ...store.page.messages.filter((m) => m.author === 'owner' && !m.movedAt),
     ...store.prompts
       .filter((p) => p.topicId === id && !p.taskId)
       .map((p) => ({ id: p.messageId ?? p.id, state: p.continuation })),
@@ -32,7 +34,8 @@ export function birdState(): Pose {
   if (
     store.ws.schedules.some((s) => s.running) ||
     list(store.ws.activeBriefs).length ||
-    store.ws.tasks.some((t) => t.state === 'running')
+    store.ws.tasks.some((t) => t.state === 'running') ||
+    list(store.ws.work).some((w) => w.kind === 'reply')
   )
     return 'working'
   if (waiting().length) return 'needs'
@@ -56,6 +59,8 @@ export function showActivity() {
   const works = !!turn && !progress?.writes
   showBubble(!!progress?.writes)
   showStep(works ? stepOf(progress?.activity) : jobStep(), works)
+  showReplySteps()
+  syncWork()
 }
 
 interface Step { icon: string; text: string }
@@ -67,7 +72,7 @@ const steps: Record<string, [icon: string, text: string]> = {
   history: ['clock', 'Looking through earlier chats'], web: ['globe', 'Looking on the web'], app: ['apps', 'Checking a connected app'],
 }
 /** A newer server can name a source that this page does not know. */
-function stepOf(activity?: string): Step {
+export function stepOf(activity?: string): Step {
   const [icon, text] = !activity ? ['more', 'Thinking'] : Object.hasOwn(steps, activity) ? steps[activity]! : steps.app!
   return { icon, text }
 }

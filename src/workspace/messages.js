@@ -65,7 +65,7 @@ function callResults(box, messages, place) {
     box.append(row)
   }
 }
-export function message(m, receipt, place = () => [], spokenHere = []) {
+export function message(m, receipt, place = () => [], spokenHere = [], about = undefined) {
   const mine = m.author === 'owner'
   const { box, bubble } = chatBubble(el, mine)
   box.id = 'message-' + m.id
@@ -79,7 +79,8 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
     return box
   }
   const prompts = asked(m)
-  if (m.quote)
+  if (about) bubble.append(act(about.body, () => scrollMessage(about.id), 'quote'))
+  else if (m.quote)
     bubble.append(act(m.quote.text || 'Earlier message', () => scrollMessage(m.quote.id), 'quote'))
   if (m.brief) {
     bubble.append(el('strong', '', m.brief.title))
@@ -155,7 +156,8 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
     '',
     new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   )
-  if (mine && ['running', 'queued'].includes(m.state))
+  // A long reply is stopped on its own page.
+  if (mine && ['running', 'queued'].includes(m.state) && !(m.movedAt && workItem(m.id)))
     meta.append(act('Stop', () => work('stop_reply', { target: m.id, rev: m.rev })))
   if (m.canRetry) meta.append(act('Retry', () => work('retry_reply', { target: m.id, rev: m.rev })))
   messageMenu(box, {
@@ -228,9 +230,13 @@ export function timeline() {
     (m) => m.author === 'owner' && ['completed', 'running'].includes(m.state),
   )
   const lastSent = rows.findLast((m) => m.author === 'owner' && m.state === 'queued')
+  let above
   for (const m of rows) {
     if (seen.has(m.id)) continue
     seen.add(m.id)
+    // A long reply can come after other messages. Then it says what it answers.
+    const asked = m.author === 'assistant' && m.replyTo && above?.id !== m.replyTo ? all.find((v) => v.id === m.replyTo) : undefined
+    above = m
     const date = new Date(m.createdAt).toLocaleDateString(undefined, {
       month: 'short',
       day: 'numeric',
@@ -250,12 +256,22 @@ export function timeline() {
             : m === lastSent
               ? 'Sent'
               : ''
-    content.append(message(m, receipt, place, calls.get(m.id)))
+    content.append(message(m, receipt, place, calls.get(m.id), asked?.movedAt ? asked : undefined))
+    // Pip's work stands on Pip's side, below the question.
+    const going = content.lastElementChild.querySelector('.card.is-reply')
+    if (going) {
+      const row = div('message going-on')
+      // Right below the question its words would only repeat it.
+      going.classList.toggle('is-below', m === rows.at(-1) && !drafts.get(store.topic)?.sending)
+      row.append(going)
+      content.append(row)
+    }
     if (m.author === 'assistant' && m.replyTo) {
       for (const group of approvals) if (group[0].groupId === m.replyTo) showApproval(group)
     }
   }
-  for (const group of approvals) showApproval(group)
+  // While a long reply runs, its card asks, if its question is loaded.
+  for (const group of approvals) if (!content.querySelector(`.card.is-reply[data-job="${group[0].groupId}"]`)) showApproval(group)
   for (const request of voiceRetries.values()) {
     if (request.chatId !== store.page.chatId || (request.topicId || '') !== store.topic) continue
     const box = div('message mine')

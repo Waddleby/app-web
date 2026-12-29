@@ -255,6 +255,15 @@
   .strip strong { font-size: 16px; font-weight: 650; }
   .strip span { font-size: 14px; font-weight: 400; }
   &.is-waiting .strip span { color: #ffd23f; font-weight: 600; }
+  /* Without a page there is no color to stand on. */
+  &.is-reply .strip { background: none; color: var(--ink); }
+  &.is-reply:not(.is-waiting) .strip span { color: var(--muted); }
+  &.is-reply.is-waiting .strip span { color: light-dark(#8a4b00, #ffd23f); }
+  &.is-reply .need { border-top: 1px solid var(--line); }
+  /* The same height with and without the words, so nothing moves when they appear. */
+  &.is-reply .strip { min-height: 58px; align-content: center; }
+  &.is-below .strip strong { display: none; }
+  &.is-below .strip span { font-size: 16px; }
   .decided { display: flex; align-items: center; justify-content: start; gap: 8px; width: 100%; height: auto; min-height: 38px; padding: 8px 14px; border-radius: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 400; text-align: start; }
   .decided svg { width: 15px; height: 15px; color: var(--green); }
   .decided span { overflow-wrap: anywhere; }

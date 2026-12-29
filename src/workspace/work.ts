@@ -6,12 +6,12 @@ import { el, reason } from '../ui/dom'
 import { list, pretty, uuid } from '../ui/format'
 import { icon } from '../ui/icons'
 import { openBrowser } from './browser'
-import { showCard } from './card'
+import { replyCard, replyStep, showCard } from './card'
 import { commitmentView } from './commitments'
 import { documentView } from './documents'
 import { stage } from './layout'
 import { act, div, empty, entry, item, prose, show } from './parts'
-import { asked, decidable, deciding, find, promptView } from './prompts'
+import { approvals, asked, decidable, deciding, find, promptRow, promptView } from './prompts'
 import { scheduleView } from './schedules'
 import { type Sheet, closeStage, present } from './stage'
 import { store } from './store'
@@ -72,7 +72,9 @@ function mark(w: WorkItem) {
   }
   return m
 }
-const line = (w: WorkItem) => w.line || (Object.hasOwn(states, w.phase) ? states[w.phase]![1] : pretty(w.phase))
+/** What a long reply wants to do and may not without the owner. */
+const asking = (w: WorkItem) => w.kind === 'reply' ? approvals().find(([p]) => p!.groupId === w.id) : undefined
+const line = (w: WorkItem) => w.kind === 'reply' && w.group === 'progress' ? asking(w) ? 'Needs your approval' : replyStep(w.id) : w.line || (Object.hasOwn(states, w.phase) ? states[w.phase]![1] : pretty(w.phase))
 export function workRow(parent: Element, w: WorkItem) {
   const row = item(parent, w.title, line(w), () => workView(w.id)), main = row.firstElementChild!
   row.classList.add('work-row')
@@ -173,13 +175,21 @@ export function workView(id: string) {
   outline()
   syncWork()
 }
+/** How an item that left the list ended, as far as this page knows. */
+function ending(w: WorkItem) {
+  const asked = w.kind === 'reply' ? store.page?.messages.find((m) => m.id === w.id) : undefined, stopped = store.page?.messages.some((m) => m.replyTo === w.id && m.body === 'Stopped this reply.')
+  if (asked?.state === 'failed') return { phase: 'failed', line: 'Couldn’t finish. Try again in the chat.' }
+  if (stopped) return { phase: 'stopped', line: 'Stopped' }
+  if (asked && asked.state !== 'completed') return { phase: 'working', line: 'Started again in the chat' }
+  return { phase: 'done', line: w.kind === 'reply' && !asked ? 'Not running anymore' : 'Finished' }
+}
 /** Called after each refresh. The page changes only when its own item did. */
 export function syncWork() {
   const here = shownItem
   if (!here || !store.ws) return
   const latest = workItem(here.id)
   // An answered question or a finished one-time check leaves the list. Say so instead of closing the page.
-  here.item = latest ?? { ...here.item, group: 'closed', phase: 'done', line: 'Finished', nextAt: undefined, promptId: undefined, actions: {} }
+  here.item = latest ?? { ...here.item, group: 'closed', ...ending(here.item), nextAt: undefined, promptId: undefined, actions: {} }
   paint(here)
   outline()
   if (here.page === store.page) return
@@ -201,7 +211,7 @@ async function load(here: Open) {
 }
 function paint(here: Open) {
   const { item: w, area, detail, problem } = here, prompt = open(w)
-  const shown = JSON.stringify([w, detail, problem, prompt, !!prompt && deciding(prompt.id), snooze(w), commitment(w), store.ws.schedules.find((s) => s.id === w.id)])
+  const shown = JSON.stringify([w, line(w), asking(w), detail, problem, prompt, !!prompt && deciding(prompt.id), snooze(w), commitment(w), store.ws.schedules.find((s) => s.id === w.id)])
   if (shown === here.shown) return
   here.shown = shown
   const active = document.activeElement as HTMLInputElement | null, held = area.contains(active), at = active?.selectionStart ?? null
@@ -248,6 +258,8 @@ function now(w: WorkItem, detail?: WorkDetail, prompt?: Prompt) {
   block.append(mark(w), el('h2', '', line(w)))
   if (text) block.append(el('p', '', text))
   const plan = store.ws.tasks.find((t) => t.id === w.id)?.plan
+  const asks = asking(w)
+  if (asks) block.append(promptRow(asks))
   if (w.group !== 'closed' && plan?.dependencies?.length) {
     const parts = el('ul', 'work-parts')
     for (const d of plan.dependencies) {
@@ -266,6 +278,7 @@ function now(w: WorkItem, detail?: WorkDetail, prompt?: Prompt) {
   if (start) bar.append(act(w.phase === 'failed' ? 'Try again' : 'Start', () => run(start), 'secondary'))
   if (check) bar.append(act({ reopen_commitment: 'Keep waiting', resume_monitor: 'Resume' }[check.action as string] ?? 'Check now', () => run(check), 'secondary'))
   if (done && w.group !== 'progress') bar.append(act('Mark as done', () => run(done), 'secondary'))
+  if (w.kind === 'reply' && w.actions?.stop) bar.append(act('Stop', () => stop(w), 'secondary'))
   if (reopen && w.group === 'closed') bar.append(act('Reopen', () => run(reopen), 'secondary'))
   if (bar.childElementCount) block.append(bar)
   return block
@@ -306,7 +319,7 @@ function options(w: WorkItem) {
   if (later) add('Ask me now', () => work('unsnooze', { status: later.kind as 'decision', target: later.target, rev: store.ws.version }))
   else if (prompt) add('Ask me in an hour', () => work('snooze', { target: prompt.id, status: 'decision', rev: store.ws.version, at: new Date(Date.now() + 3600000).toISOString() }))
   if (done && w.group === 'progress') add('Mark as done', () => run(done))
-  if (end) {
+  if (end && w.kind !== 'reply') {
     if (choices.childElementCount) choices.append(el('hr'))
     add('Stop task', () => stop(w), 'work-stop')
   }
@@ -402,6 +415,10 @@ export function cards(messages: Message[]) {
     })
     for (const w of here) {
       placed.add(w.id)
+      if (w.kind === 'reply') {
+        box.append(replyCard(w, () => workView(w.id), asking(w)))
+        continue
+      }
       const card = workRow(box, w)
       card.classList.add('work-card')
       card.classList.toggle('is-open', w.id === shownItem?.id)
