@@ -4,7 +4,7 @@ import { list, pretty, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
 import { act, div, empty, item, show } from './parts'
-import { approvals, find, promptRow } from './prompts'
+import { approvals, find, missed, promptRow } from './prompts'
 import { reviewRoutine } from './schedules'
 import { store } from './store'
 import { work } from './sync'
@@ -37,6 +37,7 @@ export function briefAction(parent, brief, row, task, promise) {
     if (store.topic === destination) { composer(); $('#compose-text').focus() }
   }, 'inline-link'))
 }
+let showEnded = false
 export function today(content) {
   const day = store.page.today
   const banner = div('day-title')
@@ -57,6 +58,17 @@ export function today(content) {
     content.append(turn)
   }
   let count = mine.length + reviews.length + blockers.length
+  const ended = missed()
+  if (ended.length) {
+    count += ended.length
+    // One line for all of them, so that they never push away what still waits.
+    const past = el('details', 'work-yours work-fold'), head = el('summary')
+    past.open = showEnded
+    past.ontoggle = () => { if (past.isConnected) showEnded = past.open }
+    head.append(el('span', '', ended.length === 1 ? '1 request expired. Nothing was done.' : ended.length + ' requests expired. Nothing was done.'), icon('down'))
+    past.append(head, ...ended.map((p) => promptRow([p])))
+    content.append(past)
+  }
   function section(label, rows, render) {
     if (!rows.length) return
     count += rows.length

@@ -3,9 +3,9 @@ import type { Prompt, PromptDecision, PromptDetails } from '../api/contract'
 import { Failure } from '../api/wire'
 import { notice } from '../ui/dialog'
 import { el, reason } from '../ui/dom'
-import { list, when } from '../ui/format'
+import { list } from '../ui/format'
 import { act, div } from './parts'
-import { decidable, decide, expired, find, known, links, outcome, rows, titleOf, visible } from './prompts'
+import { askAgain, deadline, decidable, decide, expired, find, known, links, outcome, renewable, rows, titleOf, visible } from './prompts'
 import { present } from './stage'
 import { attempts, store } from './store'
 import { reload } from './sync'
@@ -36,7 +36,16 @@ function whole(d?: PromptDetails) {
   return !!d && Object.keys(d).every((key) => parts.includes(key)) && Array.isArray(d.fields) && d.fields.every((f) => text(f.label) && text(f.value)) && text(d.effect) &&
     !!d.exact?.account && !!d.exact.tool && text(d.exact.arguments) && (!d.edit || text(d.edit.value)) && !!d.approve?.label && !!d.decline?.label
 }
-const deadline = (at: string) => (new Date(at).toDateString() === new Date().toDateString() ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : when(at))
+/** The server repeats its warnings in this field for a page that does not know them. */
+const repeated = 'Check first'
+/** What fixed rules on the server found unusual. It informs and blocks nothing. */
+function warnings(p: Prompt) {
+  const all = list(p.warnings)
+  if (!all.length) return ''
+  const box = el('section', 'approval-warnings')
+  box.append(el('strong', '', repeated), ...all.map((w) => el('p', '', visible(w.text))))
+  return box
+}
 
 function heading(p: Prompt, title: HTMLElement) {
   const head = div('card-head'), names = div('')
@@ -55,7 +64,9 @@ function entry(p: Prompt, title: HTMLElement | undefined, changed: () => void): 
     box.append(note)
     return e
   }
-  if (list(d.fields).length) box.append(facts(d.fields.map((f) => ({ label: visible(f.label), text: visible(f.value) }))))
+  const marked = list(p.warnings).length > 0
+  box.append(warnings(p))
+  if (list(d.fields).length) box.append(facts(d.fields.filter((f) => !marked || f.label !== repeated).map((f) => ({ label: visible(f.label), text: visible(f.value) }))))
   const exact = el('details', 'fold'), name = el('summary', '', 'Exact request')
   if (d.edit) {
     const label = el('label', 'approval-text', visible(d.edit.label)), original = d.edit.value
@@ -210,7 +221,11 @@ export function review(p: Prompt) {
     for (const e of entries) {
       const now = find(e.prompt.id), on = left.includes(e)
       const why = !on ? reasonFor(e, now) : !e.whole ? 'This page can’t show all of it, so you can’t approve it here.' : e.wording() ? '' : 'The text is empty or has a hidden character, so you can’t approve it.'
-      if (e.note.textContent !== why) e.note.replaceChildren(why, ...(now && !on ? [links(now)] : []))
+      const again = !!now && !on && renewable(now), said = why + again
+      if (e.note.dataset.said !== said) {
+        e.note.dataset.said = said
+        e.note.replaceChildren(why, ...(now && !on ? [links(now)] : []), ...(again ? [act('Ask again', () => askAgain(now), 'secondary')] : []))
+      }
       e.note.classList.toggle('is-unknown', !on && ['unknown', 'changed'].includes(now?.state ?? ''))
       e.box.classList.toggle('is-over', !on)
       for (const input of e.box.querySelectorAll<HTMLInputElement>('input, textarea')) input.disabled = !on || (input.value === 'approve' && input.type === 'radio' && !e.whole)
@@ -221,7 +236,7 @@ export function review(p: Prompt) {
     if (ends[0]) timer = setTimeout(update, Math.min(Date.parse(ends[0]) - Date.now(), 2 ** 30) + 50)
     status.textContent = attempt?.sent ? 'On its way. This can take a minute.'
       : attempt ? 'No answer from the server, so this may have worked. Check again sends the same decision, which never runs twice.'
-      : ends[0] ? (left.some((e) => e.prompt.workflow) ? 'Step of a workflow · ' : '') + 'Expires at ' + deadline(ends[0]) : ''
+      : ends[0] ? (left.some((e) => e.prompt.workflow) ? 'Step of a workflow · ' : '') + 'Waits until ' + deadline(ends[0]) : ''
     if (drawn !== 'open') return
     const decided = decisions(), approved = list(decided).filter((d) => d.action === 'approve')
     yes.disabled = !decided?.length
