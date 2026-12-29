@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.9.0'
+export const contractVersion = '1.10.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -740,6 +740,7 @@ export interface Contract {
   Evidence?: Evidence
   ContextHit?: ContextHit
   Lab?: Lab
+  ScreeningMode?: ScreeningMode
   BusyTrial?: BusyTrial
   LimitTrial?: LimitTrial
   TimingTrial?: TimingTrial
@@ -3793,6 +3794,14 @@ export interface Lab {
   feedback: FeedbackSummary
   flagged: number
   limits?: LimitTrial[]
+  /**
+   * The newest events that scorer.risks counts, at most 100. Only on the first page.
+   */
+  misses?: LabEvent[]
+  /**
+   * How screening ran in this period, oldest first. Two entries mean that the counts mix both. Missing if the screening model was not asked. Only on the first page.
+   */
+  modes?: ScreeningMode[]
   medianMs?: number
   next?: string
   observations: number
@@ -3805,6 +3814,10 @@ export interface Lab {
   silent?: {
     [k: string]: number | undefined
   }
+  /**
+   * Start of the period. Only on the first page.
+   */
+  since?: string
   timing?: TimingTrial
   tokens: number
 }
@@ -3879,6 +3892,15 @@ export interface LabEvent {
   state: string
   toolBytes: number
   vote: string
+}
+/**
+ * With shadow, votes are recorded and change nothing. With filter, they are applied. Counts the requests to the screening model, also those without an answer.
+ */
+export interface ScreeningMode {
+  first: string
+  last: string
+  mode: 'shadow' | 'filter'
+  requests: number
 }
 /**
  * What the learned notification threshold changed, or would have changed while mode is observe. Right and wrong compare each change with the owner's own reaction.

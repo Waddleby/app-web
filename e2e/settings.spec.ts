@@ -1,4 +1,4 @@
-import { codingAccount, codingProjects, loginSettings, settings } from './fixtures'
+import { codingAccount, codingProjects, labPage, loginSettings, settings } from './fixtures'
 import { expect, test } from './server'
 
 test('a connector form sends typed values and keeps saved secrets', async ({ page, server, open }) => {
@@ -54,4 +54,25 @@ test('coding projects are shared only after the owner picks them', async ({ page
   await page.getByRole('button', { name: 'Save projects' }).click()
   await expect(page.locator('#notice')).toHaveText('Projects saved for Studio Mac')
   expect(server.sent('POST /v1/settings/coding')[1]).toEqual({ action: 'save', id: codingAccount.id, rev: 'c1', projects: ['mcp:p2'] })
+})
+
+// The owner decides from this page whether screening may drop updates.
+test('the Decision Lab shows what screening would have dropped and each potential miss', async ({ page, server, open }) => {
+  await open('#settings/activity')
+  await page.getByRole('button', { name: /^Decision Lab/ }).click()
+  const lab = page.getByRole('region', { name: 'Screening against Wren' })
+  const number = (label: string) => lab.locator('.lab-numbers > div').filter({ has: page.locator('dt', { hasText: label }) }).locator('.lab-number')
+  await expect(number('Updates in this period')).toHaveText('10')
+  await expect(number('Screening would drop')).toHaveText('5')
+  await expect(number('Potential misses')).toHaveText('2')
+  await expect(number('Not verified')).toHaveText('1')
+  await expect(number('Fewer groups for Wren')).toHaveText('1')
+  await expect(lab.getByText('Two screening modes ran in this period')).toBeVisible()
+  const misses = lab.locator('details')
+  await expect(misses).toHaveCount(labPage.lab.misses.length)
+  await misses.last().locator('summary').click()
+  await expect(misses.last()).toContainText('This needed timely attention.')
+  await misses.first().locator('summary').click()
+  await misses.first().getByRole('button', { name: 'Undo missed update' }).click()
+  await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'clear_missed', target: labPage.lab.misses[0]!.id }])
 })

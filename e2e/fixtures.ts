@@ -311,3 +311,17 @@ export const reservation = {
 }
 checked.push(['BrowserForm', reservation])
 checked.push(['HistoryPage', browserReply], ['HistoryPage', dealsReply])
+const labEvent = (n: number, state: string, reason: string, vote: string, more = {}) => ({
+  id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, source: 'github', resource: '', at: `2031-05-02T10:${10 + n}:00Z`, state, reason, pattern: '', examples: 0, vote,
+  critical: false, priority: false, marked: false, canMark: state === 'silent', group: 0, elapsedMs: 82_000, instructionBytes: 0, contextBytes: 0, toolBytes: 0, ...more,
+})
+const missed = labEvent(3, 'silent', 'no_update', 'digest', { marked: true }), told = labEvent(2, 'delivered', 'timely', 'ignore')
+/** What the server answers to the example in its TestDecisionLabDatabase. */
+export const labPage = { ...base, messages: [], lab: {
+  days: 7, since: '2031-04-26T09:00:00Z', observations: 10, replaced: 1, direct: 0, flagged: 1, compared: 7, scored: 6, calls: 0, reported: 0, tokens: 0, screening: 0,
+  baseline: { kept: 7, groups: 3, risks: 0, unverified: 0 }, adaptive: { kept: 6, groups: 2, risks: 0, unverified: 1 }, scorer: { kept: 2, groups: 2, risks: 2, unverified: 1 },
+  modes: [{ mode: 'shadow', requests: 2, first: '2031-05-02T09:00:00Z', last: '2031-05-02T10:00:00Z' }, { mode: 'filter', requests: 1, first: '2031-05-02T11:00:00Z', last: '2031-05-02T11:00:00Z' }],
+  misses: [missed, told], recent: [labEvent(4, 'delivered', 'timely', 'wake'), missed, told, labEvent(1, 'silent', 'no_update', 'ignore')],
+  feedback: { helpful: 0, dismissed: 0, usefulSkills: 0, pausedSkills: 0, replies: 0, tokens: 0, reported: 0 }, evaluation: { version: 1, passed: 0, cases: [] },
+} }
+checked.push(['LabPage', labPage])
