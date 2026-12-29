@@ -68,7 +68,7 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
         action,
         id: note?.id || uuid(),
         body,
-        category: action === 'forget' ? undefined : note?.category || 'general',
+        category: !['add', 'edit'].includes(action) ? undefined : note?.category || 'general',
       }
       await store.api.request('memory.change', change, '/memory', true)
       schedule()
@@ -158,19 +158,32 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
             'inline-link',
           ),
         )
+      // An older server hides the conversation in both cases, so it offers only Forget.
+      const guess =
+        ['suggestion', 'inferred'].includes(note.origin) &&
+        !!store.page.capabilities?.features?.includes('declineSuggestion')
+      if (guess)
+        row.append(
+          act('Decline', async () => {
+            await save('decline', note)
+            if (dialog.open) dialog.close()
+          }, 'inline-link'),
+        )
       row.append(
         act('Edit', edit, 'inline-link'),
-        act('Forget', async () => {
+        act(guess ? 'Forget the source too' : 'Forget', async () => {
           const reach = sub
             ? ' in this topic, or in all topics if a global memory came from it'
             : ', in all topics'
           if (
             confirm(
-              'Forget this memory? Pip also stops using earlier messages, documents and meeting notes' + reach +
-                '. You still see them. Tasks, reminders and promises stay. To change only the wording, use Edit.',
+              (guess ? 'Forget this suggestion and its source?' : 'Forget this memory?') +
+                ' Pip also stops using earlier messages, documents and meeting notes' + reach +
+                '. You still see them. Tasks, reminders, promises, project details, workflows, watches and ordered research stay. ' +
+                (guess ? 'To reject only the suggestion, use Decline.' : 'To change only the wording, use Edit.'),
             )
           ) {
-            await save('forget', note)
+            await save(guess ? 'forget_source' : 'forget', note)
             dialog.close()
           }
         }),
