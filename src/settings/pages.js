@@ -1,7 +1,6 @@
 import { appearance, personality } from './assistant'
 import { edit } from './connector'
 import { codesLabel, editCodes } from './codes'
-import { editResearch, researchLabel } from './research'
 import { editHours, editTiming, hoursLabel, morning, timingModes } from './day'
 import { actions } from './form'
 import { journeys } from './journeys'
@@ -138,8 +137,6 @@ export function display(key) {
     if (app.state.attention.quietStart) daily.push(row('', 'Quiet hours', quietLabel(), editQuiet))
     section('Your hours', daily)
     if (app.state.attention.loginCodes) section('Privacy', [row('', 'Login codes', codesLabel(), editCodes)])
-    // Missing on a server that does not offer the choice yet.
-    if (app.state.attention.researchTeam !== undefined) section('Research', [row('', 'Web research', researchLabel(), editResearch)])
     const rules = Object.entries(app.state.attention.areas || {}).filter(
       ([, r]) => r.mode !== 'anytime' && timingModes[r.mode],
     )
