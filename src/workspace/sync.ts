@@ -70,6 +70,10 @@ export function historyPage(before?: number, topic = store.topic) {
   if (before) params.before = before
   return store.api.request('chat.history', params, '?' + new URLSearchParams(params as Record<string, string>))
 }
+/** The server notifies the phone about an answer that arrives after the owner left. */
+export function tellPresence(here = document.visibilityState === 'visible') {
+  if (store.page?.capabilities?.features?.includes('presence')) store.api?.present(here)
+}
 export function schedule() {
   clearTimeout(store.refreshTimer)
   if (!root.hidden) store.refreshTimer = setTimeout(() => reload(), 120)
@@ -105,6 +109,7 @@ export async function reload(bottom = false) {
     const active = document.activeElement as HTMLInputElement | null
     const pos = active?.selectionStart ?? null
     store.page = { ...snapshot, today: plan?.today }
+    tellPresence()
     store.todayProblem = plan?.problem ?? ''
     // After a failure the next check is due at once.
     if (plan) store.lastDayCheck = plan.problem ? 0 : Date.now()

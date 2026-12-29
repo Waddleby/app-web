@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.13.0'
+export const contractVersion = '1.14.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -385,6 +385,10 @@ export type DocumentPage = Page & Required<Pick<Page, 'document'>>
 export type UploadPage = Page & Required<Pick<Page, 'part'>>
 export type DownloadPage = Page & Required<Pick<Page, 'part'>>
 export type Control = 'ready' | 'changed' | 'heartbeat'
+/**
+ * A text frame of the client, only with the workspace feature presence. It has no reply.
+ */
+export type Presence = 'front' | 'away'
 export type BrowserCommand =
   | {
       type: 'watch'
@@ -886,6 +890,7 @@ export interface Contract {
   UploadPage?: UploadPage
   DownloadPage?: DownloadPage
   Control?: Control
+  Presence?: Presence
   Preview?: Preview
   Clear?: Clear
   Success?: Success

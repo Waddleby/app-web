@@ -185,9 +185,10 @@ test('images from a failed send are kept, and sent once', async ({ page, server,
 for (const load of ['slow', 'failing']) test(`the step of the last chat goes during a ${load} load`, async ({ page, server, open }) => {
   const asked = { id: id(24), seq: 44, rev: 1, author: 'owner', state: 'running', createdAt: now, body: 'Any mail about Friday?' }
   const missing = load === 'slow' ? null : Error('500 fixture')
-  server.replies.set('GET /v1/chat', missing)
   server.replies.set('chat.history', (q: { scope: string }) => q.scope === railTopic ? missing : { ...history, messages: [...history.messages, asked] })
   await open()
+  // The first page can load over HTTP, before the socket is ready.
+  server.replies.set('GET /v1/chat', missing)
   for (const s of server.sockets) s.send(JSON.stringify({ event: 'chat.preview', replyTo: asked.id, text: '', phase: 'reading', activity: 'mail' }))
   const step = page.locator('#who-step'), spoken = page.getByRole('status').filter({ hasText: 'Reading your mail' })
   await appears(page, step.getByText('Reading your mail'))

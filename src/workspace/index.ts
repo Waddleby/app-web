@@ -16,12 +16,14 @@ import { closeSide } from './side'
 import { renderSidebar, searchTopics } from './sidebar'
 import { closeStage } from './stage'
 import { type List, type OpenPage, answers, attempts, images, phases, store, textDrafts } from './store'
-import { draw, reload, schedule } from './sync'
+import { draw, reload, schedule, tellPresence } from './sync'
 
 window.addEventListener('pagehide', () => {
   store.voice?.end()
+  tellPresence(false)
   store.api?.close()
 })
+document.addEventListener('visibilitychange', () => tellPresence())
 document.addEventListener('keydown', (e) => {
   if (root.hidden || dialog.open || document.querySelector('.trace-sheet[open]')) return
   if (e.key === 'Escape' && !inspector.hidden) {
