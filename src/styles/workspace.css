@@ -222,7 +222,10 @@ body.in-workspace > :is(main, header) {
 }
 .typing::before,.typing::after {content:"";position:absolute;background:inherit;border-radius:50%;bottom:-1px;left:0;width:8px;height:8px}
 .typing::after {bottom:-6px;left:-5px;width:4px;height:4px}
-.typing i {width:8px;height:8px;background:currentColor;border-radius:50%;opacity:.55}
+.typing {align-items:center}
+.reply-status {position:absolute;clip-path:inset(50%);width:1px;height:1px;margin:0;overflow:hidden;white-space:nowrap}
+.typing span:not(:empty) {margin-left:6px;font-size:14px;line-height:1.2}
+.typing i {flex:none;width:8px;height:8px;background:currentColor;border-radius:50%;opacity:.55}
 @media (prefers-reduced-motion:no-preference) {
   .typing:not(.queued) i {animation:typing-lift 1.3s ease-in-out infinite}
   .typing:not(.queued) i:nth-child(2) {animation-delay:.16s}

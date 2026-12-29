@@ -17,6 +17,9 @@ export const stage = el('section', 'stage')
 stage.hidden = true
 export const syncStatus = el('small', 'sync')
 titleBox.append(syncStatus)
+export const replyStatus = el('p', 'reply-status')
+replyStatus.setAttribute('role', 'status')
+room.append(replyStatus)
 /** Settings and Activity, in the place of the sidebar. */
 export const settings = $<HTMLDialogElement>('#settings')
 root.append(settings, sidebar, room, pane, stage)
