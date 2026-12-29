@@ -4,6 +4,7 @@ import { dialog } from '../ui/dialog'
 import { reason } from '../ui/dom'
 import { uuid } from '../ui/format'
 import { preferences } from './activity'
+import { arrive, holdCard, placeHint } from './card'
 import { composer } from './composer'
 import { syncDocument } from './documents'
 import { renderHeader } from './header'
@@ -14,6 +15,7 @@ import { renderPane } from './panes'
 import { act, empty } from './parts'
 import { receive } from './prompts'
 import { syncReview } from './review'
+import { syncForm } from './secure'
 import { renderSidebar } from './sidebar'
 import { type OpenWorkspace, store } from './store'
 import { syncBrowser } from './browser'
@@ -31,9 +33,16 @@ export async function work<A extends Action>(action: A, fields = {} as Fields<A>
   schedule()
   return params.commandId
 }
+/** What the owner reads keeps its place, also when a card above it grows. */
+function holdPlace() {
+  const top = scroller.getBoundingClientRect().top, first = [...content.children].find((n) => n.id && n.getBoundingClientRect().bottom > top)
+  if (!first) return () => {}
+  const { id } = first, at = first.getBoundingClientRect().top
+  return () => { scroller.scrollTop += (document.getElementById(id)?.getBoundingClientRect().top ?? at) - at }
+}
 export function draw() {
   if (!store.page || !store.ws) return
-  const y = scroller.scrollTop, active = document.activeElement as HTMLInputElement | null, at = active?.selectionStart ?? null
+  const y = scroller.scrollTop, hold = holdCard(), stay = holdPlace(), active = document.activeElement as HTMLInputElement | null, at = active?.selectionStart ?? null
   const place = [content, pane].find((part) => part.contains(active)), writing = place && active!.closest<HTMLElement>('.question')?.dataset.prompt
   content.replaceChildren()
   renderHeader()
@@ -46,6 +55,10 @@ export function draw() {
   syncBrowser()
   store.voice?.redraw()
   scroller.scrollTop = y
+  stay()
+  hold()
+  syncForm()
+  placeHint()
   // The answer being written keeps the cursor.
   const field = writing && !dialog.open && [...place!.querySelectorAll<HTMLElement>('.question')].find((n) => n.dataset.prompt === writing)?.querySelector('input')
   if (!field) return
@@ -108,6 +121,8 @@ export async function reload(bottom = false) {
     )
       composer()
     if (stick) scroller.scrollTop = scroller.scrollHeight
+    arrive()
+    placeHint()
     if (active?.classList.contains('artifact-filter')) {
       const field = document.querySelector<HTMLInputElement>('.artifact-filter')
       field?.focus({ preventScroll: true })

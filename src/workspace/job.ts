@@ -22,21 +22,38 @@ export async function tell(id: string, text: string, question?: string) {
   await http(`/browser/runs/${id}/message` as '/browser/runs/{id}/message', { text, ...(question ? { question } : {}) })
   reload()
 }
+/** Declining and asking again came with the same server. */
+export const canDecide = () => list(store.page?.capabilities?.features).includes('browserDecisions')
+const decide = async (id: string, body: { action: 'again' } | { action: 'decline'; form: string }) => {
+  await http(`/browser/runs/${id}/decide` as '/browser/runs/{id}/decide', body)
+  reload()
+}
+export const again = (id: string) => decide(id, { action: 'again' })
+export const decline = (id: string, form: string) => decide(id, { action: 'decline', form })
 export function stopJob(w: BrowserWork) {
-  const actions = list(store.ws.work).find((v) => v.id === w.id)?.actions, stop = actions?.stop
+  const find = () => list(store.ws.work).find((v) => v.id === w.id)?.actions, actions = find()
   // Its page closes for good, so ask first, like for any other task that can't be reopened.
-  return stop && act('Stop', () => (!actions?.final || confirm(`Stop “${w.title || 'this job'}”? Its page closes, and you can’t reopen it.`)) && work('stop_browser', { target: stop.target, rev: stop.rev }))
+  return actions?.stop && act('Stop', () => {
+    if (actions.final && !confirm(`Stop “${w.title || 'this job'}”? Its page closes, and you can’t reopen it.`)) return
+    // The button can be older than the job.
+    const stop = find()?.stop ?? actions.stop!
+    return work('stop_browser', { target: stop.target, rev: stop.rev })
+  })
 }
 /** The buttons that move a waiting job on. */
 export function answers(w: BrowserWork) {
   const { form, question } = w
+  if (w.expired) return canDecide() ? [act('Ask again', () => again(w.id), 'primary')] : []
   if (form) return [act(formVerb(form), () => secureForm(w, w.shot ? shot(w.id, w.shot) : undefined), 'primary')]
   return question?.choices?.map((c) => act(c, () => tell(w.id, c, question.id), 'primary')) ?? []
 }
 
-type Entry = { at: string; author?: 'pip' | 'you'; text: string; failed?: boolean }
+type Entry = { at: string; author?: 'pip' | 'you'; text: string; failed?: boolean; more?: string[] }
+type Said = BrowserRun['messages'][number]
+/** What the owner approved or declined, as it stood on the page. */
+export const decision = ({ decision: d }: Said) => !d || d.kind === 'answer' ? [] : [...(d.button ? [`“${d.button}”`] : []), ...list(d.summary), ...list(d.details).map((v) => (v.label ? v.label + ': ' : '') + v.value), ...(d.unsure ? ['It’s unclear whether this was sent.'] : [])]
 export function entries(steps: Pick<BrowserStep, 'at' | 'kind' | 'state' | 'label'>[], messages: BrowserRun['messages']): Entry[] {
-  return [...steps.map((s) => ({ at: s.at, text: stepText(s), failed: s.state === 'failed' })), ...messages.map((m) => ({ at: m.at, author: m.author, text: m.body }))]
+  return [...steps.map((s) => ({ at: s.at, text: stepText(s), failed: s.state === 'failed' })), ...messages.map((m) => ({ at: m.at, author: m.author, text: m.body, more: decision(m) }))]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 export function entry(e: Entry) {
@@ -44,12 +61,15 @@ export function entry(e: Entry) {
   row.append(el('time', '', new Date(e.at).toLocaleTimeString([], { timeStyle: 'short' })))
   if (e.author) row.append(el('b', '', e.author === 'you' ? 'You' : store.ws.identity.name))
   row.append(e.author === 'pip' ? prose(div('said'), e.text) : words(el('span'), e.text))
+  if (e.more?.length) row.append(...e.more.map((line) => el('small', '', line)))
   return row
 }
 
 // What the owner started to write, for each job and question, until it is sent.
-const drafts = new Map<string, string>()
-const draftOf = (w?: BrowserWork) => w ? w.id + (w.question?.id ?? '') : ''
+export const drafts = new Map<string, string>()
+export const draftOf = (w?: BrowserWork) => w ? w.id + (w.question?.id ?? '') : ''
+
+export const answerText = (w: BrowserWork) => list(w.question?.choices).length ? 'Write your own answer' : 'Your answer'
 
 /** Everything about one job that isn't on its page. It stays in place, so what the owner types survives a refresh. */
 export function jobPanel(named: (w: BrowserWork) => string) {
@@ -105,15 +125,14 @@ export function jobPanel(named: (w: BrowserWork) => string) {
       row.append(...answers(w))
       if (take) row.append(take)
       if (stop) row.append(stop)
-      need.replaceChildren(el('span', 'job-state', states.waiting), ...(w.said || !w.form ? [words(el('p'), w.said || w.step)] : []), row)
+      need.replaceChildren(el('span', 'job-state', w.expired ? 'Expired' : states.waiting), ...(w.said || !w.form ? [words(el('p'), w.said || w.step)] : []), row)
     }
     needed = asks ? needs : ''
     const all = entries(steps.length ? steps : run?.steps ?? [], run?.id === w.id ? run.messages : [])
     log.hidden = !all.length
     sum.textContent = `Steps · ${all.length}`
     rows.replaceChildren(...all.slice(-80).reverse().map(entry))
-    const free = w.question && !w.question.choices?.length
-    input.placeholder = w.question ? (free ? 'Your answer' : 'Another answer') : w.yours ? `Tell ${name} how to go on` : goingOn(w) ? `Tell ${name} what to change` : 'Ask for something else on this page'
+    input.placeholder = w.question ? answerText(w) : w.yours ? `Tell ${name} how to go on` : goingOn(w) ? `Tell ${name} what to change` : 'Ask for something else on this page'
     input.setAttribute('aria-label', `${input.placeholder}, ${title}`)
     form.hidden = w.state === 'stopped'
   }

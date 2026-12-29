@@ -4,9 +4,11 @@ import type { BrowserForm, BrowserWork } from '../api/contract'
 import { http } from '../api/wire'
 import { dialog, editor, modal, notice, problem } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
+import { list } from '../ui/format'
 import { icon } from '../ui/icons'
 import { enlarge } from '../ui/lightbox'
-import { div } from './parts'
+import { canDecide, decline } from './job'
+import { act, div } from './parts'
 import { store } from './store'
 import { reload } from './sync'
 
@@ -36,10 +38,22 @@ function control(f: Field) {
 export const day = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Date.parse(v) ? new Date(v).toLocaleDateString([], { dateStyle: 'full', timeZone: 'UTC' }) : v
 export const formVerb = (f: BrowserForm) => f.signIn ? 'Sign in' : f.fields.length ? 'Fill in and confirm' : 'Check and confirm'
 
+let sync = () => {}
+/** Called after each refresh, because the job can have moved on. */
+export const syncForm = () => sync()
 export function secureForm(w: BrowserWork, picture?: Promise<string>) {
   const f = w.form
   if (!f) return
   const name = store.ws.identity.name
+  let sending = false
+  /** The page can change while this is open. An old form is never sent, so it closes. */
+  sync = () => {
+    if (sending || !foot.isConnected || !dialog.open) return
+    const now = list(store.ws.browserWork).find((v) => v.id === w.id)
+    if (!now || now.form?.id === f.id) return
+    dialog.close()
+    notice(now.form ? `The page changed, so nothing was sent. Review it again.` : 'This was settled or has expired. Check the card.')
+  }
   const heading = modal(f.signIn ? 'Sign in to ' + f.site : f.fields.length ? 'Your details for ' + f.site : 'Confirm for ' + f.site)
   editor.classList.add('secure-form')
   const promise = el('p', 'secure-note')
@@ -76,6 +90,11 @@ export function secureForm(w: BrowserWork, picture?: Promise<string>) {
   const foot = div('secure-foot'), row = div('row-actions'), verb = f.signIn ? 'Sign in' : 'Confirm'
   const send = button(verb, submit, 'primary'), cancel = button('Cancel', () => dialog.close(), 'secondary')
   row.append(cancel, send)
+  if (canDecide()) cancel.after(act('Decline', async () => {
+    await decline(w.id, f.id)
+    dialog.close()
+    notice(`Declined. Nothing was sent to ${f.site}.`)
+  }, 'secondary'))
   foot.append(el('small', 'secure-once', `Presses “${f.button}” once.`), row)
   editor.append(foot)
   // Return goes to the next field. Only the button sends.
@@ -91,7 +110,7 @@ export function secureForm(w: BrowserWork, picture?: Promise<string>) {
     if (!f || send.disabled || !editor.reportValidity()) return
     foot.querySelector('.error')?.remove()
     const values = Object.fromEntries(inputs.map((input, i) => [f.fields[i]!.id, input instanceof HTMLInputElement && input.type === 'checkbox' ? (input.checked ? 'yes' : '') : input.value]))
-    send.disabled = true
+    sending = send.disabled = true
     send.textContent = 'Sending…'
     cancel.textContent = 'Close'
     // The owner can close this while it is sent, and may look at another form by then.
@@ -115,6 +134,7 @@ export function secureForm(w: BrowserWork, picture?: Promise<string>) {
       if (here()) dialog.close()
       notice('No answer yet. Check the card. ' + reason(err))
     } finally {
+      sending = false
       if (open) {
         send.disabled = false
         send.textContent = verb

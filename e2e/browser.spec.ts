@@ -68,7 +68,7 @@ test('the owner fills in a form that Pip never sees, and it is sent only once', 
   const path = `POST /v1/chat/browser/runs/${id(110)}/form`
   server.replies.set('chat.history', waiting({ ...reservation, secure: false }))
   await open()
-  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Fill in and confirm' }).click()
+  await page.getByRole('region', { name: card }).getByRole('button', { name: 'Review' }).click()
   const form = page.locator('dialog:has(.secure-form)')
   await expect(form).toContainText('Pip can’t see this, and it isn’t saved here')
   await expect(form).toContainText('isn’t encrypted')
@@ -98,4 +98,26 @@ test('the owner fills in a form that Pip never sees, and it is sent only once', 
   // Nothing of it stays anywhere else. The browser clears a closed form a moment later.
   expect(JSON.stringify(server.calls.filter((c) => c.via !== path))).not.toContain('Keller')
   await expect.poll(() => page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input,textarea')].map((e) => (e as HTMLInputElement).value))).not.toContain('Keller')
+})
+
+test('declining names the form that was reviewed, and a form that changed can’t be confirmed', async ({ page, server, open }) => {
+  const path = `POST /v1/chat/browser/runs/${id(110)}/decide`, first = waiting({ ...reservation, fields: [] })
+  first.capabilities = { ...first.capabilities, features: ['browserDecisions'] }
+  server.replies.set('chat.history', first)
+  await open()
+  const review = page.getByRole('region', { name: card }).getByRole('button', { name: 'Review' }), form = page.locator('dialog:has(.secure-form)')
+  await review.click()
+  await expect(form).toContainText('Presses “Reserve now” once.')
+  const second = structuredClone(first)
+  Object.assign(second.workspace.browserWork[0].form, { id: id(113), button: 'Reserve for CHF 50' })
+  server.replies.set('chat.history', second)
+  await server.changed()
+  await expect(form).toBeHidden()
+  await expect(page.locator('#notice')).toContainText('nothing was sent')
+  await review.click()
+  server.replies.set(path, { state: 'sent' })
+  await form.getByRole('button', { name: 'Decline' }).click()
+  await expect(form).toBeHidden()
+  expect(server.sent(path)).toEqual([{ action: 'decline', form: id(113) }])
+  expect(server.sent(`POST /v1/chat/browser/runs/${id(110)}/form`)).toEqual([])
 })

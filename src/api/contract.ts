@@ -91,6 +91,7 @@ export interface Routes {
   'GET /v1/chat/browser': { body: undefined; result: BrowserStatus }
   'GET /v1/chat/browser/runs/{id}': { body: undefined; result: BrowserRun }
   'POST /v1/chat/browser/runs/{id}/message': { body: BrowserMessage; result: BrowserMessageReceipt }
+  'POST /v1/chat/browser/runs/{id}/decide': { body: BrowserDecision; result: BrowserMessageReceipt }
   'POST /v1/chat/browser/runs/{id}/form': { body: BrowserFormAnswer; result: BrowserFormResult }
   'GET /v1/chat/browser/runs/{id}/pictures/{n}': { body: undefined; result: BrowserPicture }
   'GET /v1/chat/browser/socket': { body: undefined; result: null }
@@ -597,6 +598,7 @@ export interface Contract {
   DoResumeSchedule?: DoResumeSchedule
   DoStopWorker?: DoStopWorker
   BrowserMessage?: BrowserMessage
+  BrowserDecision?: BrowserDecision
   BrowserFormAnswer?: BrowserFormAnswer
   DoStopBrowser?: DoStopBrowser
   DoCancelSchedule?: DoCancelSchedule
@@ -1954,6 +1956,16 @@ export interface BrowserMessage {
    * The question it answers. Another one in its place gives 409.
    */
   question?: string
+}
+/**
+ * Declines the form that waits, or asks again after a request expired.
+ */
+export interface BrowserDecision {
+  action: 'decline' | 'again'
+  /**
+   * The form that the owner saw. Only for decline.
+   */
+  form?: string
 }
 /**
  * What the owner entered. The server passes it to the page and stores none of it.
@@ -4353,6 +4365,26 @@ export interface BrowserWork {
    */
   said?: string
   /**
+   * What the current step is for, in words of the model. Show it as a description beside step, and never as part of a form.
+   */
+  doing?: string
+  /**
+   * The main color of the page, dark enough for white words.
+   */
+  tint?: string
+  /**
+   * The page can show details of the owner. The job then has no shot. Show a lock on the card.
+   */
+  private?: boolean
+  /**
+   * What the owner decided last in this job, in one line.
+   */
+  decided?: string
+  /**
+   * Nobody answered in time. The page is closed and nothing was sent. Offer to ask again with POST /v1/chat/browser/runs/{id}/decide.
+   */
+  expired?: string
+  /**
    * The owner uses the page. The job goes on when they hand it back, so it needs nothing else.
    */
   yours?: boolean
@@ -4406,9 +4438,13 @@ export interface BrowserForm {
     value: string
   }[]
   /**
-   * Lines of the page next to the form, such as a date with a price.
+   * Lines of the page next to the form, such as a date with a price, and what the owner should know before they confirm.
    */
   summary?: string[]
+  /**
+   * Confirming opens the address in details, on another site and without the login from before. No button of the page is pressed.
+   */
+  opens?: boolean
 }
 /**
  * One job of the assistant in the shared browser. The server writes step from what happened.
@@ -4440,6 +4476,26 @@ export interface BrowserWork1 {
    * What the job told the owner last, while it waits for them.
    */
   said?: string
+  /**
+   * What the current step is for, in words of the model. Show it as a description beside step, and never as part of a form.
+   */
+  doing?: string
+  /**
+   * The main color of the page, dark enough for white words.
+   */
+  tint?: string
+  /**
+   * The page can show details of the owner. The job then has no shot. Show a lock on the card.
+   */
+  private?: boolean
+  /**
+   * What the owner decided last in this job, in one line.
+   */
+  decided?: string
+  /**
+   * Nobody answered in time. The page is closed and nothing was sent. Offer to ask again with POST /v1/chat/browser/runs/{id}/decide.
+   */
+  expired?: string
   /**
    * The owner uses the page. The job goes on when they hand it back, so it needs nothing else.
    */
@@ -4487,6 +4543,26 @@ export interface BrowserWork2 {
    * What the job told the owner last, while it waits for them.
    */
   said?: string
+  /**
+   * What the current step is for, in words of the model. Show it as a description beside step, and never as part of a form.
+   */
+  doing?: string
+  /**
+   * The main color of the page, dark enough for white words.
+   */
+  tint?: string
+  /**
+   * The page can show details of the owner. The job then has no shot. Show a lock on the card.
+   */
+  private?: boolean
+  /**
+   * What the owner decided last in this job, in one line.
+   */
+  decided?: string
+  /**
+   * Nobody answered in time. The page is closed and nothing was sent. Offer to ask again with POST /v1/chat/browser/runs/{id}/decide.
+   */
+  expired?: string
   /**
    * The owner uses the page. The job goes on when they hand it back, so it needs nothing else.
    */
@@ -5541,6 +5617,28 @@ export interface BrowserRun {
     author: 'pip' | 'you'
     body: string
     at: string
+    /**
+     * Set if these words settled a question or a form. It has the form as it stood on the page and never what the owner entered.
+     */
+    decision?: {
+      /**
+       * answer, signIn, approve, decline or site, which allowed another site. Show an unknown one as its line.
+       */
+      kind: string
+      line?: string
+      question?: string
+      site?: string
+      button?: string
+      details?: {
+        label: string
+        value: string
+      }[]
+      summary?: string[]
+      /**
+       * Nobody knows whether the form was sent.
+       */
+      unsure?: boolean
+    }
   }[]
   id: Identifier
   title: string
@@ -5703,7 +5801,7 @@ export interface BrowserStep {
    */
   n: number
   /**
-   * open, read, look, click, type, choose, scroll, back, share, which names a detail about the owner that the site got, form, which prepared a form for the owner, or send, which sent it. Show the label alone for an unknown one.
+   * open, read, look, click, type, choose, scroll, back, share, which names a detail about the owner that the site got, form, which prepared a form for the owner, send, which sent it, or block, which stopped something, such as a page of another site after a sign-in. Show the label alone for an unknown one.
    */
   kind: string
   state: 'doing' | 'done' | 'failed'
