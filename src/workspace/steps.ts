@@ -1,7 +1,7 @@
 import type { BrowserStep } from '../api/contract'
 
-const doing: Record<string, string> = { open: 'Opening', read: 'Reading', look: 'Looking at', click: 'Clicking', type: 'Typing in', choose: 'Choosing', scroll: 'Scrolling', back: 'Going back', share: 'Sharing', form: 'Preparing', send: 'Sending with' }
-const done: Record<string, string> = { open: 'Opened', read: 'Read', look: 'Looked at', click: 'Clicked', type: 'Typed in', choose: 'Chose', scroll: 'Scrolled', back: 'Went back', share: 'Shared', form: 'Prepared', send: 'Sent with' }
+const doing: Record<string, string> = { open: 'Opening', read: 'Reading', look: 'Looking at', click: 'Clicking', type: 'Typing in', choose: 'Choosing', scroll: 'Scrolling', back: 'Going back', share: 'Sharing', form: 'Preparing', send: 'Sending with', switch: 'Switching to', close: 'Closing' }
+const done: Record<string, string> = { open: 'Opened', read: 'Read', look: 'Looked at', click: 'Clicked', type: 'Typed in', choose: 'Chose', scroll: 'Scrolled', back: 'Went back', share: 'Shared', form: 'Prepared', send: 'Sent with', switch: 'Switched to', close: 'Closed' }
 /** What happened, in the words of the server's record. */
 export function stepText({ kind, state, label }: Pick<BrowserStep, 'kind' | 'state' | 'label'>) {
   const verb = (state === 'done' ? done : doing)[kind]
