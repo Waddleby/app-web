@@ -7,7 +7,7 @@ import { list } from '../ui/format'
 import { openBrowser } from './browser'
 import { outside } from './cards'
 import { act, div, prose, symbol } from './parts'
-import { endedEntry, sessionClosed, stoppedEntry } from './session'
+import { endedEntry, finishedEntry, sessionClosed, stoppedEntry } from './session'
 import { present } from './stage'
 import { answers, entry, goingOn, shot, states, stopJob } from './job'
 import { siteOf, stepText } from './steps'
@@ -24,15 +24,15 @@ export function placeJobs(messages: Message[]) {
   return last
 }
 /**
- * The cards of a message, without those that moved on. A card is there while its job goes on. Then its
- * result is the entry of the whole session.
+ * The cards of a message, without those that moved on. Once its job is over, a card is one small line. The
+ * result is a message of its own.
  */
 export const jobCards = (m: Message, places: Map<string, string>) =>
   list(m.jobs).filter((w) => (places.get(w.id) ?? m.id) === m.id).flatMap((v) => {
     const w = current(v)
     // A task gets the report and answers for itself. Its session stays where the card was.
     if (w.for === 'task' && ['done', 'failed'].includes(w.state)) return [endedEntry(w, w.title || 'Browser')]
-    return ['done', 'failed'].includes(w.state) ? [] : w.state === 'stopped' ? [stoppedEntry(w.id, w.title || 'Browser', w.link)] : [browserCard(v.title || 'Browser', v)]
+    return ['done', 'failed'].includes(w.state) ? [finishedEntry(w, w.title || 'Browser')] : w.state === 'stopped' ? [stoppedEntry(w.id, w.title || 'Browser', w.link)] : [browserCard(v.title || 'Browser', v)]
   })
 
 // Only the newest picture of a card stays. A replay loads its own.

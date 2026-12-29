@@ -1827,6 +1827,8 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
   th { font-size: 14px; }
   :is(th, td) { padding-block: 6px; }
   :is(th, td):not(:last-child) { padding-right: 18px; }
+  /* The name of a row stays in view on a phone while the rest moves. */
+  :is(th, td):first-child { position: sticky; left: 0; max-width: 40vw; background: var(--under); }
 }
 .stage-paper > :is(input, .fold, .sheet-window) {
   width: 100%;

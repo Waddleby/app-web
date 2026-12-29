@@ -9,6 +9,10 @@ import { closeStage, present } from './stage'
 import { siteOf } from './steps'
 import { store } from './store'
 
+// The pinned contract doesn't have these yet.
+export type Result = BrowserWork & { sites?: string[] }
+export const resultOf = (m: Message) => (m as Message & { session?: Result }).session
+
 /** The first paragraph in words. Older results have their whole report in the message. */
 export function opening(body: string) {
   const plain = body.split('\n').filter((line) => !/^\s*(\||https?:\/\/\S+\s*$)/.test(line)).join('\n').trim()
@@ -71,6 +75,16 @@ export function sessionEntry(m: Message) {
 export function endedEntry(w: BrowserWork, title: string, m?: Message) {
   const about = [w.state === 'failed' ? 'Didn’t work' : '', siteOf(w.link ?? '') || 'Browser', w.seconds ? took(w.seconds) : ''].filter(Boolean).join(' · ')
   return entry(title, about, m ? opening(m.body) : '', () => replay(w.id, title, w.link, m), 'job:' + w.id, w.shot ? page(w.id, w.shot) : undefined)
+}
+/** Below a complete result: the way into the session it comes from. */
+export function resultEntry(w: Result, m: Message) {
+  const sites = list(w.sites), from = sites.length > 1 ? `${sites.length} sites` : sites[0] || siteOf(w.link ?? '')
+  const about = [w.state === 'failed' ? 'Didn’t work' : w.state === 'stopped' ? 'Stopped' : '', from, w.seconds ? took(w.seconds) : ''].filter(Boolean).join(' · ')
+  return entry('Browser session', about, '', () => replay(w.id, w.title || 'Browser session', w.link, m), 'job:' + w.id)
+}
+/** What is left of a card once its job is over. The result is a message of its own. */
+export function finishedEntry(w: BrowserWork, title: string) {
+  return entry(title, w.state === 'failed' ? 'Didn’t work' : 'Finished', '', () => replay(w.id, title, w.link), 'job:' + w.id)
 }
 /** A job that the owner stopped has no result, so its entry stands where its card was. */
 export function stoppedEntry(id: string, title: string, link?: string) {
