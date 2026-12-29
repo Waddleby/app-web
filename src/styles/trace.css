@@ -63,6 +63,7 @@ dialog.trace-sheet {
   .btn-primary { background: var(--bg-bubble-out); color: var(--ink-msg-out); }
   .btn-primary:hover { background: var(--bg-bubble-out-hover); }
   .summary-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 6px 10px; background: var(--bg-card); border: 1px solid var(--border-head); border-radius: var(--radius-input); font-size: 11.5px; line-height: 16px; }
+  .cost-note { color: var(--ink-meta); font-size: 11.5px; line-height: 16px; }
   .summary-item { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-meta); }
   .summary-item strong { font-weight: 500; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
   .summary-item .mono { font-family: var(--font-mono); font-size: 11px; }
