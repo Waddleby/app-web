@@ -2,6 +2,7 @@ import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { openBrowser } from './browser'
+import { statusHere } from './card'
 import { inspect } from './inspector'
 import { header, inspector, pane, phone, settings, sidebar, title, toolbar } from './layout'
 import { act, div, symbol } from './parts'
@@ -83,7 +84,10 @@ export function renderHeader() {
   details.classList.toggle('is-topic', !!store.topic)
   details.setAttribute('aria-label', label + ', conversation details')
   details.setAttribute('aria-expanded', String(!inspector.hidden))
-  const text = el('span', 'who-name')
+  // What a browser job of this conversation does or needs.
+  const text = el('span', 'who-name'), status = store.voice ? '' : statusHere()
   text.append(el('span', '', label), icon('down'))
+  if (status) text.append(el('small', '', status))
+  text.classList.toggle('has-status', !!status)
   details.replaceChildren(store.topic ? tile(label) : companion(color, birdState()), text)
 }

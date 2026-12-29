@@ -1,22 +1,19 @@
-// Jobs of the assistant in the shared browser: a card that keeps up, and what happened step by step.
-import type { BrowserRun, BrowserWork, Message } from '../api/contract'
+// Jobs of the assistant in the shared browser: where their cards stand, and what happened step by step.
+import type { BrowserRun, Message } from '../api/contract'
 import { http } from '../api/wire'
 import { enlarge } from '../ui/lightbox'
 import { button, el, reason } from '../ui/dom'
 import { list } from '../ui/format'
-import { openBrowser } from './browser'
+import { browserCard, current } from './card'
 import { outside } from './cards'
-import { act, div, prose, symbol } from './parts'
+import { div, prose, symbol } from './parts'
 import { brokenEntry, endedEntry, resultOf, sessionClosed } from './session'
 import { present } from './stage'
-import { answers, entry, goingOn, shot, states, stopJob } from './job'
-import { siteOf, stepText } from './steps'
+import { decision, entry, shot } from './job'
+import { stepText } from './steps'
 import { store } from './store'
 
 const secure = (link = '') => URL.canParse(link) && new URL(link).protocol === 'https:'
-/** A card keeps up with its job for as long as the server knows it. */
-export const current = (w: BrowserWork) => list(store.ws?.browserWork).find((v) => v.id === w.id) ?? w
-
 /** Where each job has its newest card. A follow-up moves the card down. */
 export function placeJobs(messages: Message[]) {
   const last = new Map<string, string>()
@@ -34,51 +31,6 @@ export const jobCards = (m: Message, places: Map<string, string>) =>
     if (w.for === 'task' && ['done', 'failed'].includes(w.state)) return [endedEntry(w, w.title || 'Browser')]
     return w.state === 'done' ? [] : ['failed', 'stopped'].includes(w.state) ? [brokenEntry(w, w.title || 'Browser')] : [browserCard(v.title || 'Browser', v)]
   })
-
-// Only the newest picture of a card stays. A replay loads its own.
-const seen = new Map<string, { n: number; url: string }>()
-
-/** The page as the assistant sees it, and what the job does or needs. */
-export function browserCard(title: string, shown: BrowserWork) {
-  const w = current(shown), known = !!states[w.state], card = el('section', 'card browser' + (known ? ' is-' + (w.yours ? 'yours' : w.state) : ''))
-  const name = store.ws.identity.name, going = goingOn(w)
-  card.setAttribute('aria-label', title)
-  const words = div('progress')
-  words.append(el('span', 'state', w.yours ? 'You’re in control' : states[w.state] ?? 'Update'), el('strong', '', title))
-  // The last step of a finished job only repeats its state.
-  if (!w.yours && !w.form && w.step !== states[w.state]) words.append(el('span', '', w.question?.text ?? w.step))
-  const link = secure(w.link) ? w.link! : '', site = siteOf(w.link ?? '')
-  if (site) words.append(el('small', '', site + (link ? '' : ' · not encrypted')))
-  const show = () => (going ? openBrowser({ run: w.id }) : replay(w.id, title))
-  // The same shape as the preview it turns into. Only what the job needs is added.
-  if (w.shot) {
-    const n = w.shot, open = button('', show, 'view'), img = el('img'), before = seen.get(w.id)
-    open.setAttribute('aria-label', going ? 'Watch ' + name + ' work' : 'Show what ' + name + ' did')
-    img.alt = w.yours ? 'The page before you took over' : 'The page as ' + name + ' sees it'
-    // The last picture stays until the next one is here.
-    if (before) img.src = before.url
-    if (before?.n !== n) shot(w.id, n).then((url) => {
-      seen.set(w.id, { n, url })
-      img.src = url
-    }, () => { if (!before) open.remove() })
-    open.append(img)
-    card.append(open)
-  }
-  card.append(words)
-  const row = div('controls')
-  if (going) {
-    const next = answers(w), stop = stopJob(w)
-    // Without a button for it, the next step is on the page or needs words.
-    const theirs = w.state === 'waiting' && !next.length
-    row.append(...next, act(theirs ? (w.question ? 'Answer' : 'Open the page') : w.state === 'waiting' ? 'Open' : 'Watch', show, theirs ? 'primary' : ''))
-    if (stop) row.append(stop)
-  } else if (known) {
-    row.append(act('What ' + name + ' did', () => replay(w.id, title)))
-    if (link) row.append(outside('View the page', link, 'open'))
-  }
-  if (row.childNodes.length) card.append(row)
-  return card
-}
 
 /** Shows a job again, one step after the other. The record comes from the server and not from a model. */
 export async function replay(id: string, title: string, page = '', result?: Message) {
@@ -138,7 +90,7 @@ export async function replay(id: string, title: string, page = '', result?: Mess
   // What was said stands between the steps, where it happened.
   let said = 0
   const speak = (until: number) => {
-    for (; thread[said] && Date.parse(thread[said]!.at) < until; said++) rows.append(entry({ at: thread[said]!.at, author: thread[said]!.author, text: thread[said]!.body }))
+    for (; thread[said] && Date.parse(thread[said]!.at) < until; said++) rows.append(entry({ at: thread[said]!.at, author: thread[said]!.author, text: thread[said]!.body, more: decision(thread[said]!) }))
   }
   for (const [i, s] of steps.entries()) {
     speak(Date.parse(s.at))

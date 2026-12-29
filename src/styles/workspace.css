@@ -1441,6 +1441,31 @@ dialog:has(.sheet-window) { width: min(94vw, 960px); max-width: 94vw; }
 .who-name svg {
   width: 14px;
 }
+/* What the browser does for this conversation, below the name. */
+.who-name.has-status {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) auto 1fr;
+  gap: 0;
+}
+.who-name.has-status > span {
+  grid-column: 2;
+  margin-inline-end: 5px;
+}
+.who-name small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  max-width: 220px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who.is-topic .who-name small {
+  text-align: start;
+}
 #workspace .who:not(.is-topic) {
   flex-direction: column;
   margin-top: -8px;

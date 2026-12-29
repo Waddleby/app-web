@@ -113,6 +113,7 @@
   background: var(--pale);
 }
 .browse-who span {
+  margin-inline-end: auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -543,11 +544,6 @@ form.browse-ask {
     width: 100%;
     animation: none;
   }
-}
-/* The step that is due stands out in the card too. */
-.card.browser .controls button.primary {
-  background: var(--pine);
-  color: var(--panel);
 }
 /* What isn't due still looks like a button. */
 #workspace .job-need .row-actions {

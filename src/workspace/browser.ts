@@ -3,7 +3,7 @@ import { type Live, live, type Picture } from '../api/live'
 import { notice } from '../ui/dialog'
 import { button, el } from '../ui/dom'
 import { icon } from '../ui/icons'
-import { goingOn, jobOf, jobPanel } from './job'
+import { goingOn, jobOf, jobPanel, stopJob } from './job'
 import { act, div, symbol } from './parts'
 import { present, type Sheet } from './stage'
 import { onPage, readable, siteOf, stepText } from './steps'
@@ -166,9 +166,11 @@ function build(sheet: Sheet): Live {
     // What a job needs comes first and once. The way into the page is next to it then.
     const asks = panel.show(about(), chosen ? [] : steps, pips && !mine ? take : undefined)
     who.hidden = !pips || (asks && !mine)
+    const job = about(), stop = job && goingOn(job) ? stopJob(job) : undefined
     if (pips && w) {
       const now = steps.at(-1)
-      const text = mine ? `You’re in control. ${name} can’t see or use this window.` : now?.state === 'doing' ? stepText(now) : ended(w) ? 'This window closes soon.' : `${name} works here`
+      const doing = about()?.doing, live = now?.state === 'doing' ? stepText(now) : ''
+      const text = mine ? `You’re in control. ${name} can’t see or use this window.` : live || doing ? [doing, live].filter(Boolean).join(' · ') : ended(w) ? 'This window closes soon.' : `${name} works here`
       const next = text + mine + asks
       if (next !== told) {
         const focused = who.contains(document.activeElement), [said] = who.children
@@ -180,7 +182,7 @@ function build(sheet: Sheet): Live {
         else {
           told = next
           mode = `${mine}${asks}`
-          who.replaceChildren(line, ...(mine ? [el('kbd', '', 'Shift+Esc leaves the page')] : []), ...(mine ? [act('Hand back to ' + name, () => link.send({ type: 'give' }), 'primary')] : asks ? [] : [take]))
+          who.replaceChildren(line, ...(mine ? [el('kbd', '', 'Shift+Esc leaves the page')] : []), ...(mine ? [act('Hand back to ' + name, () => link.send({ type: 'give' }), 'primary')] : asks ? [] : [take]), ...(!asks && stop ? [stop] : []))
           if (focused) who.querySelector('button')?.focus({ preventScroll: true })
         }
       }

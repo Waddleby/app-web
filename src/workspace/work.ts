@@ -6,6 +6,7 @@ import { el, reason } from '../ui/dom'
 import { list, pretty, uuid } from '../ui/format'
 import { icon } from '../ui/icons'
 import { openBrowser } from './browser'
+import { showCard } from './card'
 import { commitmentView } from './commitments'
 import { documentView } from './documents'
 import { stage } from './layout'
@@ -150,7 +151,7 @@ function outline() {
 export function workView(id: string) {
   const w = workItem(id)
   if (!w) return notice('This is no longer in your tasks.')
-  if (w.kind === 'browser') return openBrowser({ run: w.id })
+  if (w.kind === 'browser') return w.group === 'needs' && w.topicId ? showCard(w.id, w.topicId) : openBrowser({ run: w.id })
   const clear = () => {
     stage.querySelectorAll('.work-menu, .work-back').forEach((n) => n.remove())
     shownItem = undefined
