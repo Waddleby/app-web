@@ -2,9 +2,8 @@ import { companion } from '../ui/bird'
 import { el } from '../ui/dom'
 import { icon } from '../ui/icons'
 import { openBrowser } from './browser'
-import { statusHere } from './card'
 import { inspect } from './inspector'
-import { header, inspector, pane, phone, settings, sidebar, title, toolbar } from './layout'
+import { header, inspector, pane, phone, settings, sidebar, stepLine, title, toolbar } from './layout'
 import { act, div, symbol } from './parts'
 import { birdState } from './presence'
 import { approvals } from './prompts'
@@ -39,6 +38,10 @@ const call = tool('phone', 'Start voice call', callVoice)
 /** Only on a server that includes the browser. */
 const browser = tool('globe', 'Browser', () => (store.stage?.key === 'browser' ? closeStage(true) : openBrowser()))
 export const details = act('', inspect, 'who')
+// These stay too, so the step below the name can come and go calmly.
+const picture = el('span', 'who-picture'), named = el('span', 'who-name'), called = el('span')
+named.append(called, icon('down'), stepLine)
+details.append(picture, named)
 toggles.chats.append(waiting)
 toggles.today.append(count)
 
@@ -84,10 +87,6 @@ export function renderHeader() {
   details.classList.toggle('is-topic', !!store.topic)
   details.setAttribute('aria-label', label + ', conversation details')
   details.setAttribute('aria-expanded', String(!inspector.hidden))
-  // What a browser job of this conversation does or needs.
-  const text = el('span', 'who-name'), status = store.voice ? '' : statusHere()
-  text.append(el('span', '', label), icon('down'))
-  if (status) text.append(el('small', '', status))
-  text.classList.toggle('has-status', !!status)
-  details.replaceChildren(store.topic ? tile(label) : companion(color, birdState()), text)
+  called.textContent = label
+  picture.replaceChildren(store.topic ? tile(label) : companion(color, birdState()))
 }

@@ -1,4 +1,4 @@
-import { approval, chatId, history, railTopic } from './fixtures'
+import { approval, chatId, history, id, now, railTopic } from './fixtures'
 import { appears, expect, test } from './server'
 
 const composer = 'Message Pip'
@@ -180,4 +180,21 @@ test('images from a failed send are kept, and sent once', async ({ page, server,
   expect(second).toEqual(first)
   expect(first).toMatchObject({ file: { name: 'room.png' }, moreImages: [{ name: 'plan.png' }] })
   expect([...new Set(server.sent('file.put').map((p) => p.id))]).toEqual([first!.commandId, first!.moreImages[0].id])
+})
+
+for (const load of ['slow', 'failing']) test(`the step of the last chat goes during a ${load} load`, async ({ page, server, open }) => {
+  const asked = { id: id(24), seq: 44, rev: 1, author: 'owner', state: 'running', createdAt: now, body: 'Any mail about Friday?' }
+  const missing = load === 'slow' ? null : Error('500 fixture')
+  server.replies.set('GET /v1/chat', missing)
+  server.replies.set('chat.history', (q: { scope: string }) => q.scope === railTopic ? missing : { ...history, messages: [...history.messages, asked] })
+  await open()
+  for (const s of server.sockets) s.send(JSON.stringify({ event: 'chat.preview', replyTo: asked.id, text: '', phase: 'reading', activity: 'mail' }))
+  const step = page.locator('#who-step'), spoken = page.getByRole('status').filter({ hasText: 'Reading your mail' })
+  await appears(page, step.getByText('Reading your mail'))
+  await expect(spoken).toHaveCount(1)
+  await page.getByRole('button', { name: 'Chats' }).click()
+  await page.getByRole('link', { name: 'Rail trip' }).click()
+  await page.clock.runFor(3000)
+  await expect(step).toHaveText('')
+  await expect(spoken).toHaveCount(0)
 })

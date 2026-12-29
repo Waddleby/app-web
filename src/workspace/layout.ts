@@ -17,6 +17,10 @@ export const stage = el('section', 'stage')
 stage.hidden = true
 export const syncStatus = el('small', 'sync')
 titleBox.append(syncStatus)
+/** What the assistant does right now, below the name. The button describes itself with it, so it is no live region. */
+export const stepLine = el('small', 'who-step')
+stepLine.id = 'who-step'
+stepLine.ariaHidden = 'true'
 export const replyStatus = el('p', 'reply-status')
 replyStatus.setAttribute('role', 'status')
 room.append(replyStatus)
