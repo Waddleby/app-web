@@ -1,6 +1,7 @@
 import { voiceDraft, voicePanel } from './voices'
 import { call } from '../api/access'
 import { http } from '../api/wire'
+import { forgetsChat } from './form'
 
 // Keep the profile readable in USER.md and SOUL.md. Only edit a note if
 // the complete text can be represented by the form without losing anything.
@@ -107,7 +108,7 @@ function editBackground(note, book, ui) {
   const remove = button(
     'Remove',
     () => {
-      if (confirm('Remove this detail from your profile?')) submit('forget')
+      if (confirm('Remove this detail from your profile? ' + forgetsChat)) submit('forget')
     },
     'danger',
   )
@@ -296,7 +297,9 @@ export async function profileForm(parent, assistant, identity, ui) {
     }
     const body = encode()
     const action = !body ? 'forget' : note ? 'edit' : 'add'
-    if (action === 'forget' && !confirm('Remove these saved preferences?')) return
+    // Returning plain choices to their defaults keeps the conversation.
+    const effect = assistant && !values.guidance ? '' : ' ' + forgetsChat
+    if (action === 'forget' && !confirm('Remove these saved preferences?' + effect)) return
     for (const field of [...controls, save, cancel]) field.disabled = true
     try {
       await http('/memory', { chatId: book.book, version: book.version, id, category, action, body })

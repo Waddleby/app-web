@@ -154,7 +154,8 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
       row.append(
         act('Edit', edit, 'inline-link'),
         act('Forget', async () => {
-          if (confirm('Forget this memory?')) {
+          const reach = sub ? 'earlier messages in this topic' : 'all earlier messages'
+          if (confirm('Forget this memory? Pip also stops using ' + reach + '. You still see them. To change only the wording, use Edit.')) {
             await save('forget', note)
             dialog.close()
           }

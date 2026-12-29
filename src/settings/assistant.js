@@ -1,4 +1,4 @@
-import { actions, confirmRemoval } from './form'
+import { actions, confirmRemoval, forgetsChat } from './form'
 import { app } from './state'
 import { editor, field, modal } from '../ui/dialog'
 import { avatar, button, el } from '../ui/dom'
@@ -72,7 +72,7 @@ export function personality(note) {
     note &&
       button(
         'Remove',
-        () => confirmRemoval('Remove these instructions?', { memory: { ...memory, action: 'forget' } }),
+        () => confirmRemoval('Remove these instructions?', { memory: { ...memory, action: 'forget' } }, forgetsChat),
         'danger',
       ),
   )

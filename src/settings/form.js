@@ -64,7 +64,8 @@ export function actions(form, label, callback, extra, success = 'Settings saved'
     }
   }
 }
-export function confirmRemoval(title, body) {
-  modal(title, 'Your history stays.')
+export const forgetsChat = 'Pip also stops using all earlier messages. You still see them.'
+export function confirmRemoval(title, body, effect = 'Your history stays.') {
+  modal(title, effect)
   actions(editor, 'Confirm removal', () => body)
 }
