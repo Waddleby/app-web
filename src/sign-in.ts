@@ -1,4 +1,5 @@
 import { call, onSignInAgain, ownerSession, passkey, signIn, supportsPasskeys, touch } from './api/access'
+import { app } from './settings/state'
 import { egg } from './setup/hatch'
 import { dialog, editor, notice, problem } from './ui/dialog'
 import { $, button, el, reason } from './ui/dom'
@@ -19,7 +20,8 @@ function signInAgain(withPasskey: boolean, done: () => Promise<unknown>) {
     try {
       await run()
       box.close()
-      notice('You’re signed in. Choose again what you wanted to do.')
+      notice('You’re signed in. ' + (app.closedUnsaved ? 'Unsaved settings were closed. ' : '') + 'Choose again what you wanted to do.')
+      app.closedUnsaved = false
       done().catch((err) => notice(reason(err)))
     } catch (err) {
       problem(form, reason(err))

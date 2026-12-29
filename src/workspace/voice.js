@@ -68,6 +68,9 @@ const endings = {
   expired: 'The call reached OpenAI’s time limit.',
   content: 'OpenAI’s safety filter ended the call.',
 }
+// The server decides with the same rule what keeps this page open. A caption such as ♪, [noise] or (music) is not speech.
+const sound = /\[[^\]]*(\]|$)|\([^)]*(\)|$)|<[^>]*(>|$)|\*[^*]*(\*|$)/g
+const words = (text) => text.replace(sound, '').match(/[\p{L}\p{N}]/gu)?.length ?? 0
 /** The provider's own name for an error, and never its message, which can repeat what was said. */
 const errorName = (event) => [event.error?.code, event.error?.type].find((v) => /^[a-z_]{1,64}$/.test(v ?? '')) ?? 'unknown'
 /** What the owner has to settle with OpenAI. Limits come with the same type as empty credits, so the code goes first. */
@@ -138,7 +141,7 @@ async function startCall(topic) {
     channel = peer.createDataChannel('oai-events')
   const record = { id: uuid(), chatId, topicId: topic || undefined, turns: [] }
   const seen = new Set()
-  let started, ended = false, handoffTimer, handover, inputRevision = 0, lastOffset = -1
+  let started, ended = false, handoffTimer, handover, spokenUntil = 0, inputRevision = 0, lastOffset = -1
   const pendingWork = new Map(), delegated = new Set()
   // The server is in the call too. It passes requests on and returns every result, so this page must not.
   let managed = false, answering = false, running = false
@@ -393,8 +396,8 @@ async function startCall(topic) {
         const {start_ms: start, end_ms: stop, delta} = event
         if (started === undefined || !Number.isInteger(start) || !Number.isInteger(stop) ||
             start < 0 || stop < start || typeof delta !== 'string' || !delta) return
-        active = performance.now()
         const owner = event.type === 'session.input_transcript.delta'
+        if (!owner) active = performance.now()
         // A speaker's final punctuation can arrive during the next response.
         if (/^[.?!…。？！]+$/u.test(delta.trim())) {
           const prior = record.turns.findLast(line => line.owner === owner)
@@ -404,7 +407,6 @@ async function startCall(topic) {
         }
         if (owner) {
           inputRevision++
-          if (managed && heardByServer) spoke()
           const prior = wordsToSend.at(-1)
           wordsToSend.push({text:(prior && start-prior.end>=1400 ? '\n' : '')+delta,end:stop})
           while (wordsToSend.length && wordsToSend[0].end < start - 32000) wordsToSend.shift()
@@ -412,7 +414,13 @@ async function startCall(topic) {
         const last = record.turns.at(-1)
         if (last?.owner === owner && start - last.end < 1400) last.text += delta
         else record.turns.push({ owner, startMs: start, text: delta })
-        Object.defineProperty(record.turns.at(-1), 'end', { value: stop, configurable: true })
+        const line = record.turns.at(-1)
+        Object.defineProperty(line, 'end', { value: stop, configurable: true })
+        if (owner && stop > spokenUntil && words(line.text) > words(line.text.slice(0, -delta.length))) {
+          spokenUntil = stop
+          active = performance.now()
+          if (managed && heardByServer) spoke()
+        }
         draw()
       }
       if (

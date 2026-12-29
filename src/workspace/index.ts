@@ -48,6 +48,7 @@ export const client = { preferences, reload, open }
 const callAddress = () => (store.callTopic ? '#chat/' + store.callTopic : '#chat')
 /** Leaves only the conversation of the call. Drafts stay, and everything else loads again after signing in. */
 onLimit(() => {
+  app.closedUnsaved = settings.open && !!(settings.querySelector('[data-dirty=true]') || (dialog.open && dialog.querySelector('input, textarea, select')))
   for (const box of document.querySelectorAll<HTMLDialogElement>('dialog[open]:not(#settings, .sign-in-again)')) box.close()
   closeSide()
   if (store.stage) {
