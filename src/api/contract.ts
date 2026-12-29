@@ -957,7 +957,7 @@ export interface Journey {
 }
 export interface PromptDecision {
   id: Identifier
-  action: 'answer' | 'approve' | 'decline' | 'dismiss'
+  action: 'answer' | 'approve' | 'decline' | 'dismiss' | 'again'
   /**
    * Offered IDs in display order. Send one for single.
    */
@@ -3595,6 +3595,10 @@ export interface Prompt {
    */
   expiresAt?: string
   /**
+   * When the server reminds a device once if nobody decided. Not another deadline.
+   */
+  remindAt?: string
+  /**
    * The same names as in a widget.
    */
   symbol?: string
@@ -3623,6 +3627,20 @@ export interface Prompt {
    * A step of a workflow, which asks even for a read.
    */
   workflow?: boolean
+  /**
+   * Only while an approval is pending. What fixed rules found unusual. It informs and never blocks. The first field of details repeats the texts under the label Check first.
+   */
+  warnings?: {
+    /**
+     * recipient, lookalike, many, sensitive, elsewhere or earlier. Show the text of an unknown one as well.
+     */
+    code: string
+    text: string
+  }[]
+  /**
+   * Only for an approval that expired or changed. Nothing ran, and the owner can ask for the same again.
+   */
+  again?: boolean
   question?: PromptQuestion
   thread?: CodingThread
   /**
@@ -5363,6 +5381,10 @@ export interface PromptOutcomes {
      */
     state: string
     result?: string
+    /**
+     * The new pending approval after again. Without it there is none, and result says why.
+     */
+    next?: string
   }[]
 }
 export interface Adjustment {

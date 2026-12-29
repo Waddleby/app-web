@@ -1,9 +1,9 @@
 // Everything that waits for the owner, and what became of it. Chat, For You, Tasks and calls show the same prompt by its ID.
 import type { Message, Page, Prompt, PromptDecision, PromptOutcomes } from '../api/contract'
 import { Failure, http } from '../api/wire'
-import { dialog, editor } from '../ui/dialog'
+import { dialog, editor, notice } from '../ui/dialog'
 import { $, el } from '../ui/dom'
-import { list, pretty, uuid } from '../ui/format'
+import { list, pretty, uuid, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
 import { act, div, show } from './parts'
@@ -29,6 +29,10 @@ export function find(id?: string) {
 export function decidable(p: Prompt) {
   return known(p) && p.state === 'pending' && !expired(p) && !store.held.has(p.id) && !!find(p.id)
 }
+/** It ended without doing anything, and the server can make a new request of it. */
+export function renewable(p: Prompt) {
+  return known(p) && p.kind === 'approval' && !!p.again && !store.held.has(p.id) && !!find(p.id)
+}
 /** What waits, without what the owner put off. */
 export function waiting() {
   return store.prompts.filter((p) => p.state === 'pending' && !expired(p) && !list(store.ws.snoozes).some((s) => s.target === p.id && Date.parse(s.until) > Date.now()))
@@ -43,8 +47,13 @@ export function rows(items: Prompt[]) {
   }
   return [...groups.values()]
 }
+/** In the order of the server, which puts first what ends first. */
 export function approvals() {
   return rows(waiting().filter((p) => p.kind === 'approval'))
+}
+/** Requests that ran out while the owner was away. */
+export function missed() {
+  return store.prompts.filter((p) => p.state === 'expired' && renewable(p))
 }
 /** What a message asked. The list of the page is newer than the message. */
 export function asked(m: Message) {
@@ -90,7 +99,8 @@ export function decide(decisions: PromptDecision[]): Promise<PromptOutcomes['out
       done()
       store.prompts = store.prompts.map((p) => {
         const outcome = outcomes.find((o) => o.id === p.id)
-        return outcome ? { ...p, state: outcome.state, result: outcome.result } : p
+        // Asking again leaves the old request as it is until the next list.
+        return outcome && decisions[0]!.action !== 'again' ? { ...p, state: outcome.state, result: outcome.result } : p
       })
       for (const id of ids) answers.delete(id)
       return outcomes
@@ -112,6 +122,15 @@ export function decide(decisions: PromptDecision[]): Promise<PromptOutcomes['out
   return sent
 }
 
+/** Makes a new request of one that ended, and opens it. It decides nothing. */
+export async function askAgain(p: Prompt) {
+  const [outcome] = await decide([{ id: p.id, action: 'again' }])
+  await reload()
+  const next = find(outcome?.next)
+  if (next && decidable(next)) review(next)
+  else if (!outcome?.next) notice(visible(outcome?.result) || 'Couldn’t ask again. Ask ' + store.ws.identity.name + ' in the chat.')
+}
+
 // The same characters as in the gateway, which refuses changed text that has one. Every control character except tabs and line breaks counts.
 const hidden = /(?![\t\n\r])[\p{Cc}\u061c\u200b\u200e\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/gu
 /** Hidden characters can make a name or address look like another one, so they are written out. */
@@ -129,6 +148,13 @@ export function outcome(p: Prompt) {
   if (store.held.has(p.id)) return 'Can’t check this right now.'
   if (expired(p)) return fallback.expired!
   return find(p.id) ? '' : 'No longer waiting'
+}
+/** An approval ends today or tomorrow. The words fit after "until". */
+export function deadline(at: string) {
+  const end = new Date(at), time = end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), next = new Date()
+  if (end.toDateString() === next.toDateString()) return time
+  next.setDate(next.getDate() + 1)
+  return end.toDateString() === next.toDateString() ? 'tomorrow, ' + time : when(at)
 }
 export function titleOf(p: Prompt) {
   return p.state === 'unknown' ? `Couldn’t confirm “${visible(p.title)}”` : visible(p.title)
@@ -164,7 +190,11 @@ export function promptRow(group: Prompt[]) {
   if (line) words.append(el('span', '', line))
   const account = accounts(group)
   if (account) words.append(el('small', '', account))
-  if (!open) words.append(el('small', 'outcome is-' + p.state, outcome(p)), links(p))
+  if (open) {
+    const unusual = group.reduce((n, v) => n + list(v.warnings).length, 0), ends = group.map((v) => v.expiresAt).filter((v) => v !== undefined).sort()[0]
+    if (unusual) words.append(el('small', 'prompt-warning', several ? 'Has something to check first' : visible(list(p.warnings)[0]!.text)))
+    if (ends) words.append(el('small', '', (several ? 'The first ends ' : 'Waits until ') + deadline(ends)))
+  } else words.append(el('small', 'outcome is-' + p.state, outcome(p)), links(p))
   const body = div('prompt-body')
   body.append(words)
   card.append(symbolTile(several ? 'tasks' : p.symbol), body)
@@ -172,6 +202,11 @@ export function promptRow(group: Prompt[]) {
     const go = act('Review', () => review(p), 'go')
     go.setAttribute('aria-label', 'Review ' + title)
     body.append(go)
+  } else if (renewable(p)) {
+    const again = act('Ask again', () => askAgain(p), 'secondary')
+    again.setAttribute('aria-label', 'Ask again: ' + title)
+    again.disabled = deciding(p.id)
+    body.append(again)
   } else card.append(sign(p))
   return card
 }

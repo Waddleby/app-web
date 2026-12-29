@@ -116,7 +116,7 @@ test('an approval shows what it sends, keeps a change and runs only when approve
   await open('#today')
   const stage = page.locator('.stage'), pane = page.locator('.pane')
   await pane.getByRole('button', { name: 'Review Send email' }).click()
-  for (const text of ['Gmail · Studio', 'lea@studio.example', 'lake.hotel@example.org', 'Garden room on Friday', 'Sends one message. Pip does this once, exactly as shown.', 'Expires at 12:00'])
+  for (const text of ['Gmail · Studio', 'lea@studio.example', 'lake.hotel@example.org', 'Garden room on Friday', 'Sends one message. Pip does this once, exactly as shown.', 'Waits until 12:00'])
     await expect(stage.getByText(text, { exact: true })).toBeVisible()
   await stage.getByText('Exact request').click()
   await expect(stage.getByText('send_message')).toBeVisible()

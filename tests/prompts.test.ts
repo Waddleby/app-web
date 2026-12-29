@@ -106,6 +106,37 @@ test('an approval that this page cannot show in full can only be declined', asyn
   await settle()
   expect(sent[0].decisions).toEqual([{ id: listed.id, action: 'decline' }])
 })
+test('a warning is shown once and blocks nothing', async () => {
+  const text = 'You have never written to lake.hotel@example.org.'
+  opened[listed.id]!.fields!.unshift({ label: 'Check first', value: text })
+  const odd = email({ warnings: [{ code: 'from_a_newer_server', text }] })
+  list([odd])
+  expect(promptRow([odd]).textContent).toContain(text)
+  await open(odd)
+  expect(stage().textContent!.split(text)).toHaveLength(2)
+  press('Send')
+  await settle()
+  expect(sent[0].decisions).toEqual([{ id: listed.id, action: 'approve' }])
+})
+test('asking again makes a new request, opens it and approves nothing', async () => {
+  const over = email({ state: 'expired', expiresAt: undefined, result: 'Expired at 10:31. Nothing was sent.', again: true }), next = email({ id: 'next' })
+  opened.next = structuredClone(opened[listed.id]!)
+  list([over])
+  const row = promptRow([over])
+  expect(row.textContent).toContain('Nothing was sent.')
+  answer = () => {
+    list([next])
+    return { outcomes: [{ id: listed.id, state: 'expired', next: 'next' }] }
+  }
+  store.page.prompts = { items: [next] }
+  press('Ask again', row)
+  await settle()
+  expect(sent.map((s) => s.decisions)).toEqual([[{ id: listed.id, action: 'again' }]])
+  expect(find('Send', stage())).toBeTruthy()
+  // An older server does not offer it.
+  list([email({ state: 'expired', expiresAt: undefined })])
+  expect(find('Ask again', promptRow([store.prompts[0]!]))).toBeFalsy()
+})
 test('a group is one row, and one request can approve one action, decline one and leave one out', async () => {
   const [a, b, c] = [email(), email({ id: 'b', title: 'Delete event', account: 'Google Calendar · Studio' }), email({ id: 'c' })]
   opened.b = structuredClone(opened[listed.id]!)

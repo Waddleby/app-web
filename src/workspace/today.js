@@ -4,7 +4,7 @@ import { list, pretty, when } from '../ui/format'
 import { icon } from '../ui/icons'
 import { composer } from './composer'
 import { act, div, empty, item, show } from './parts'
-import { approvals, find, promptRow } from './prompts'
+import { approvals, find, missed, promptRow } from './prompts'
 import { reviewRoutine } from './schedules'
 import { store } from './store'
 import { work } from './sync'
@@ -57,6 +57,13 @@ export function today(content) {
     content.append(turn)
   }
   let count = mine.length + reviews.length + blockers.length
+  const ended = missed()
+  if (ended.length) {
+    count += ended.length
+    const past = el('section', 'work-yours')
+    past.append(el('h2', '', 'Expired. Nothing was done.'), ...ended.map((p) => promptRow([p])))
+    content.append(past)
+  }
   function section(label, rows, render) {
     if (!rows.length) return
     count += rows.length
