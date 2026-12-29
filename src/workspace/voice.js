@@ -140,7 +140,7 @@ async function startCall(topic) {
   let heard = 0, interrupted = false, playing = false, greeting, opener
   let connected = false, muted = false, away, active = performance.now(), worked = 0, warned = false, bill
   const results = new Set()
-  let mic = track.getAudioTracks()[0], sender
+  let mic = track.getAudioTracks()[0], sender, asking = false
   /** A headset was unplugged, or the owner stopped the microphone in the browser. Only they turn it on again. */
   function gone() {
     if (ended) return
@@ -149,19 +149,27 @@ async function startCall(topic) {
     notice('Your microphone stopped. Unmute to use it again.')
     draw()
   }
+  /** One request at a time. Whatever the owner chose while the browser asked counts once it is there. */
   async function replug() {
+    if (asking) return
+    asking = true
+    let next
     try {
-      const [next] = (await navigator.mediaDevices.getUserMedia({ audio: true })).getAudioTracks()
-      if (ended || mic) return next.stop()
+      next = (await navigator.mediaDevices.getUserMedia({ audio: true })).getAudioTracks()[0]
+      next.enabled = false
+      await sender.replaceTrack(next)
+      if (ended) return next.stop()
       mic = next
       mic.enabled = !muted
       mic.onended = gone
-      await sender.replaceTrack(mic)
     } catch {
+      next?.stop()
       if (ended) return
       muted = true
       notice('No microphone. Connect one, then unmute.')
       draw()
+    } finally {
+      asking = false
     }
   }
   function draw() {

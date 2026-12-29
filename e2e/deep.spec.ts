@@ -124,8 +124,21 @@ test('a call outlives an error and a short drop with the microphone as it was, a
   await page.evaluate(() => { const w = window as any; w.asked = false; w.track.enabled = false; w.track.onended() })
   await expect(call).toContainText('Microphone muted')
   expect(await page.evaluate(() => (window as any).asked)).toBe(false)
-  await call.getByRole('button', { name: 'Unmute' }).click()
+  // The owner changes their mind while the browser asks. A second request would be refused.
+  await page.evaluate(() => {
+    const devices = navigator.mediaDevices, ask = devices.getUserMedia
+    let asked = false
+    devices.getUserMedia = async () => {
+      if (asked) throw new DOMException('', 'NotAllowedError')
+      asked = true
+      await new Promise((done) => { (window as any).allow = done })
+      return ask({ audio: true })
+    }
+  })
+  for (const name of ['Unmute', 'Mute', 'Unmute']) await call.getByRole('button', { name, exact: true }).click()
+  await page.evaluate(() => (window as any).allow())
   await expect.poll(microphone).toEqual([true, false])
+  await expect(call).toContainText('Listening')
   await call.getByRole('button', { name: 'Mute', exact: true }).click()
   await network('disconnected')
   await expect(call).toContainText('Reconnecting…')
