@@ -117,7 +117,11 @@ function open(state: SettingsPanel) {
       (msg) => {
         if (!msg.replyTo) phases.clear()
         else if (!msg.phase) phases.delete(msg.replyTo)
-        else phases.set(msg.replyTo, msg)
+        else {
+          // Between the last word and the saved reply the server is finishing. Some turns finish without writing.
+          const writes = msg.phase === 'writing' || (msg.phase === 'finishing' && !!phases.get(msg.replyTo)?.writes)
+          phases.set(msg.replyTo, { ...msg, writes })
+        }
         showActivity()
       },
       (v) => {

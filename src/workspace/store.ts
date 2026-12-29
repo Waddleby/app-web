@@ -76,7 +76,7 @@ export function saveLayout() {
 }
 
 /** The last progress of each running turn. */
-export const phases = new Map<string, Progress>()
+export const phases = new Map<string, Progress & { writes?: boolean }>()
 export const textDrafts = new Map<string, { text: string; rev: number }>()
 export const drafts = new Map<string, Draft>()
 /** What the owner chose or wrote for a question and has not sent. */

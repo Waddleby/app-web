@@ -1,7 +1,10 @@
 import { type Pose, pose } from '../ui/bird'
 import { el } from '../ui/dom'
 import { list } from '../ui/format'
-import { content, replyStatus, root, scroller, title } from './layout'
+import { icon } from '../ui/icons'
+import { statusHere } from './card'
+import { details } from './header'
+import { content, replyStatus, root, scroller, stepLine, title } from './layout'
 import { div } from './parts'
 import { waiting } from './prompts'
 import { drafts, phases, store } from './store'
@@ -44,50 +47,71 @@ export function showActivity() {
   const heard = (m: { callId?: string }) => !!m.callId && m.callId === store.voice?.id
   // A task shows its own card. Without a connection nobody knows whether the turn still runs.
   const turn = store.online ? activeTurns().find((m) => m.state === 'running' && !heard(m) && !store.ws.tasks.some((t) => t.turnId === m.id)) : undefined
-  showProgress(turn?.id)
+  const progress = turn && phases.get(turn.id)
+  showBubble(!!progress?.writes)
+  showStep(turn && !progress?.writes ? stepOf(progress?.activity) : jobStep(), !!turn)
 }
 
-const looking: Record<string, string> = {
-  mail: 'Reading your mail', calendar: 'Reading your calendar', contacts: 'Looking through your contacts', files: 'Reading your files',
-  home: 'Checking your home', weather: 'Checking the weather', routes: 'Checking the route', tasks: 'Reading your tasks',
-  messages: 'Reading your messages', work: 'Checking your work apps', news: 'Reading your news', notes: 'Looking through your notes',
-  history: 'Looking through earlier chats', web: 'Looking on the web', app: 'Checking a connected app',
+interface Step { icon: string; text: string }
+const steps: Record<string, [icon: string, text: string]> = {
+  mail: ['mail', 'Reading your mail'], calendar: ['calendar', 'Reading your calendar'], contacts: ['account', 'Looking through your contacts'],
+  files: ['document', 'Reading your files'], home: ['home', 'Checking your home'], weather: ['day', 'Checking the weather'],
+  routes: ['journeys', 'Checking the route'], tasks: ['tasks', 'Reading your tasks'], messages: ['chat', 'Reading your messages'],
+  work: ['apps', 'Checking your work apps'], news: ['text', 'Reading your news'], notes: ['memory', 'Looking through your notes'],
+  history: ['clock', 'Looking through earlier chats'], web: ['globe', 'Looking on the web'], app: ['apps', 'Checking a connected app'],
 }
-/** The bubble is drawn again with every refresh, so screen readers follow this one element. */
+/** A newer server can name a source that this page does not know. */
+function stepOf(activity?: string): Step {
+  const [icon, text] = !activity ? ['more', 'Thinking'] : Object.hasOwn(steps, activity) ? steps[activity]! : steps.app!
+  return { icon, text }
+}
+/** What a browser job of this conversation does or needs. An answer in the chat comes first. */
+function jobStep(): Step | undefined {
+  const text = store.online ? statusHere() : ''
+  return text ? { icon: 'window', text } : undefined
+}
+// A quick answer needs no sign of work, and no step changes before it can be read.
+const steady = 1000, calm = 10000
+let shown: { place: string; since: number; text: string; changed: number } | undefined
+let spoken = 0
+let later: ReturnType<typeof setTimeout> | undefined
+/** The one line below the name, for answers and for jobs in the browser. */
+function showStep(step: Step | undefined, answer: boolean) {
+  clearTimeout(later)
+  const now = Date.now()
+  if (!answer) say('')
+  if (!step || store.voice) shown = undefined
+  else {
+    if (shown?.place !== store.topic) shown = { place: store.topic, since: now, text: '', changed: 0 }
+    const wait = Math.max(shown.since, step.text === shown.text ? 0 : shown.changed) + steady - now
+    if (wait > 0) later = setTimeout(showActivity, wait)
+    else if (step.text !== shown.text) {
+      Object.assign(shown, { text: step.text, changed: now })
+      stepLine.replaceChildren(icon(step.icon), el('span', '', step.text))
+      // Screen readers hear the start and then a step now and then. The card of a job speaks for itself.
+      if (answer && (!replyStatus.textContent || now - spoken >= calm)) {
+        spoken = now
+        say(store.ws.identity.name + ': ' + step.text)
+      }
+    }
+  }
+  const visible = !!shown?.text
+  stepLine.parentElement?.classList.toggle('has-step', visible)
+  if (visible) details.setAttribute('aria-describedby', stepLine.id)
+  else details.removeAttribute('aria-describedby')
+}
+/** The page is drawn again with every refresh, so screen readers follow this one element. */
 function say(text: string) {
   if (replyStatus.textContent !== text) replyStatus.textContent = text
 }
-// A quick answer needs no sign of work, and no text changes before it can be read.
-const steady = 1000
-let shown: { turn: string; since: number; text: string; changed: number } | undefined
-let later: ReturnType<typeof setTimeout> | undefined
-function showProgress(turn?: string) {
-  clearTimeout(later)
-  let bubble = content.querySelector<HTMLElement>('.typing')
-  if (!turn) {
-    shown = undefined
-    bubble?.remove()
-    say('')
-    return
-  }
-  const now = Date.now()
-  if (shown?.turn !== turn) shown = { turn, since: now, text: '', changed: 0 }
-  const { phase = '', activity: source } = phases.get(turn) ?? {}, writing = ['writing', 'finishing'].includes(phase)
-  const text = !source || writing ? '' : Object.hasOwn(looking, source) ? looking[source]! : looking.app!
-  const wait = Math.max(shown.since, text === shown.text ? 0 : shown.changed) + steady - now
-  if (wait > 0) later = setTimeout(showActivity, wait)
-  if (now - shown.since < steady) return void bubble?.remove()
-  if (wait <= 0 && text !== shown.text) Object.assign(shown, { text, changed: now })
-  say(store.ws.identity.name + (shown.text ? ': ' + shown.text : ' is working'))
-  if (bubble?.dataset.text === shown.text) return
-  const stick = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 72
-  if (!bubble) {
-    bubble = div('typing')
-    bubble.ariaHidden = 'true'
-    bubble.append(el('i'), el('i'), el('i'), el('span'))
-    content.append(bubble)
-  }
-  bubble.dataset.text = shown.text
-  bubble.lastElementChild!.textContent = shown.text
+/** Only while the reply itself is being written, and never with a text. */
+function showBubble(writing: boolean) {
+  const bubble = content.querySelector('.typing')
+  if (!writing) return void bubble?.remove()
+  if (bubble) return
+  const stick = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 72, dots = div('typing')
+  dots.ariaHidden = 'true'
+  dots.append(el('i'), el('i'), el('i'))
+  content.append(dots)
   if (stick) scroller.scrollTop = scroller.scrollHeight
 }
