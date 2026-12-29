@@ -69,6 +69,8 @@ export interface Progress { replyTo?: string; phase?: string; activity?: string 
 interface Pending { resolve(value: any): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout> }
 export interface Socket {
   close(): void
+  /** Says whether the page is visible. Only for a server with the feature `presence`. An older one closes the socket. */
+  present(front: boolean): void
   /** Sends over the socket, or over HTTP at `path` while it reconnects. Set `write` to POST the params. */
   request<M extends keyof Methods>(method: M, params: Methods[M]['params'], path: string, write?: boolean): Promise<Methods[M]['result']>
 }
@@ -76,6 +78,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
   let socket: WebSocket,
     ready = false,
     ended = false,
+    front = false,
     retry: ReturnType<typeof setTimeout> | undefined,
     heartbeat: ReturnType<typeof setTimeout> | undefined,
     attempt = 0
@@ -90,6 +93,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       heartbeat = setTimeout(() => socket.close(), 38000)
       if (data === 'ready') {
         ready = true
+        front = false
         attempt = 0
         status(true)
         update()
@@ -136,6 +140,11 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       clearTimeout(retry)
       clearTimeout(heartbeat)
       socket.close()
+    },
+    present(now) {
+      if (!ready || front === now) return
+      front = now
+      socket.send(now ? 'front' : 'away')
     },
     async request(method, params, path, write = false): Promise<any> {
       if (!ready || socket.readyState !== 1) {
