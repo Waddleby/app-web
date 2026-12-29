@@ -65,7 +65,7 @@ export function actions(form, label, callback, extra, success = 'Settings saved'
   }
 }
 export const forgetsChat =
-  'Pip also stops using all earlier messages, documents and meeting notes, in all topics. You still see them. Tasks, reminders, promises, project details, workflows, watches and ordered research stay.'
+  'Pip also stops using all earlier messages, documents and meeting notes, in all topics. You still see them. Tasks, reminders, promises, project details, workflows, watches and ordered research stay. Unconfirmed suggestions go too.'
 export const keepsWording =
   'Earlier messages may still contain the old wording. To hide them from Pip, remove the text instead.'
 export function confirmRemoval(title, body, effect = 'Your history stays.') {
