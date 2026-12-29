@@ -1,4 +1,4 @@
-// How updates were judged: what the screening model voted, next to what Wren decided. The server counts, and nothing
+// How updates were judged: what the screening model voted, next to what the assistant decided. The server counts, and nothing
 // here changes a setting. The Apple app shows the same report.
 import type { Evaluation, Lab, LabEvent, LabQuery, ScreeningMode, Trial } from '../api/contract'
 import { app } from '../settings/state'
@@ -13,7 +13,7 @@ const periods: [LabQuery['days'], string][] = [[1, '24 hours'], [7, '7 days'], [
 // The setup generator uses the same names.
 const modes: Record<ScreeningMode['mode'], [string, string]> = {
   shadow: ['Compare only', 'The model voted, but its votes held nothing back.'],
-  filter: ['Skip what’s clearly routine', 'Updates that the model clearly voted out never reached Wren.'],
+  filter: ['Skip what’s clearly routine', 'Updates that the model clearly voted out were never checked.'],
 }
 const sources: Record<string, string> = { homeassistant: 'Home Assistant', github: 'GitHub', history: 'Earlier conversation' }
 let days: LabQuery['days'] = 7
@@ -50,7 +50,7 @@ export function decisionLab(pane: Element, tools: Element) {
   body.setAttribute('aria-live', 'off')
   tools.replaceChildren(act('Refresh report', () => read()))
   pane.replaceChildren(
-    el('p', '', 'Compares what the screening model voted with what Wren decided. Wren is the part of ' + me() + ' that sorts your updates.'),
+    el('p', '', 'Compares what the screening model voted with what ' + me() + ' decided when sorting your updates.'),
     note('info', 'This page only compares past decisions. It changes no setting and asks no model. The one thing with an effect is marking an update as missed.'),
     choice, body,
   )
@@ -150,7 +150,7 @@ function fold(key: string, build: (inside: HTMLElement) => void, ...head: (Node 
 const clean = (used: ScreeningMode[]) => new Date(Math.min(...used.map((m) => Date.parse(m.last))) + days * 86_400_000).toISOString()
 /** The answer first: what screening would have dropped, and what that would have cost. */
 function screening(box: Element, lab: Lab) {
-  const part = section(box, 'Screening against Wren', lab.since ? 'Updates since ' + when(lab.since) + '.' : '')
+  const part = section(box, 'Screening compared with ' + me(), lab.since ? 'Updates since ' + when(lab.since) + '.' : '')
   const used = list(lab.modes)
   if (!used.length) part.append(note('info', 'The screening model wasn’t asked in this period. It is off, or no update needed it.'))
   for (const m of used) {
@@ -172,11 +172,11 @@ function screening(box: Element, lab: Lab) {
   part.append(numbers)
   if (!lab.scored) return void part.append(el('p', '', 'There are no screening votes to compare yet.'))
   const { scorer, baseline } = lab
-  tell('Screening would drop', count(lab.compared - scorer.kept), 'Wren would not see these updates. That is the work screening saves.')
+  tell('Screening would drop', count(lab.compared - scorer.kept), me() + ' would not see these updates. That is the work screening saves.')
   tell('Potential misses', count(scorer.risks), 'Screening would drop these, but they turned out useful: they reached you, went into a brief or were kept as context, or you marked them. Fewer is better.'
     + (used.some((m) => m.mode === 'filter') ? ' This includes updates that screening itself put into a brief or kept as context.' : ''), scorer.risks ? 'is-risk' : '')
-  tell('Not verified', count(scorer.unverified), 'Screening would drop these too, but there is no finished check by Wren. A miss could hide here.')
-  tell('Fewer groups for Wren', count(baseline.groups - scorer.groups), 'Wren checks related updates together. It would have ' + some(scorer.groups, 'group') + ' to check instead of ' + count(baseline.groups) + '. Large groups can take more than one check.')
+  tell('Not verified', count(scorer.unverified), 'Screening would drop these too, but there is no finished check of them. A miss could hide here.')
+  tell('Fewer groups to check', count(baseline.groups - scorer.groups), me() + ' checks related updates together. There would be ' + some(scorer.groups, 'group') + ' to check instead of ' + count(baseline.groups) + '. Large groups can take more than one check.')
   if (!scorer.risks) return
   const misses = list(lab.misses), all = div('lab-events')
   part.append(el('h3', '', 'Potential misses'), all)
@@ -187,18 +187,18 @@ function screening(box: Element, lab: Lab) {
 
 function filters(box: Element, lab: Lab) {
   if (!lab.compared) return void section(box, 'Compare filters', 'Comparisons start when new routine updates finish processing.')
-  const part = section(box, 'Compare filters', 'The bars show how many updates each filter lets through to Wren.')
+  const part = section(box, 'Compare filters', 'The bars show how many updates each filter lets through to ' + me() + '.')
   const trial = (title: string, meaning: string, t: Trial) => {
     const row = div('lab-trial'), head = div('lab-trial-head'), bar = el('progress')
     const kept = count(t.kept) + ' of ' + count(lab.compared)
     head.append(el('strong', '', title), el('span', '', kept))
     Object.assign(bar, { max: lab.compared, value: t.kept })
-    bar.setAttribute('aria-label', title + ': updates that reach Wren')
+    bar.setAttribute('aria-label', title + ': updates that reach ' + me())
     row.append(head, el('small', '', meaning), bar,
       el('small', t.risks ? 'is-risk' : '', [some(t.risks, 'potential miss', 'potential misses'), count(t.unverified) + ' not verified', some(t.groups, 'group')].join(' · ')))
     part.append(row)
   }
-  trial('Review every group', 'No filter. Wren checks everything.', lab.baseline)
+  trial('Review every group', 'No filter. ' + me() + ' checks everything.', lab.baseline)
   trial('Learn local patterns', 'Your server skips readings that are usual for the time of day.', lab.adaptive)
   if (lab.scored) trial('Apply screening votes', 'Updates that the screening model votes out are skipped.', lab.scorer)
 }
@@ -274,7 +274,7 @@ function why(e: LabEvent) {
     case 'familiar': return 'As usual for this time of day.'
     case 'triage_noise': return 'The quick check found only routine changes.'
     case 'triage_context': return me() + ' kept this for context without interrupting you.'
-    case 'triage_digest': return 'Screening saved this for a brief. Wren did not check it.'
+    case 'triage_digest': return 'Screening saved this for a brief without a further check.'
     case 'no_update': return me() + ' found no useful next step.'
     case 'timely': return 'This needed timely attention.'
     case 'quiet_hours': case 'background': case 'learned_brief': case 'frequency': return 'Saved for a brief so it wouldn’t interrupt you.'

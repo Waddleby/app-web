@@ -1,6 +1,7 @@
 import { codingLabel } from './coding'
 import { pollingLabel } from './gateway'
 import { call } from '../api/access'
+import { workOf } from '../ui/format'
 
 const title = name => name.replaceAll('-', ' ').replace(/^./, c => c.toUpperCase())
 const status = { proposed: 'Review', enabled: 'Enabled', paused: 'Paused' }
@@ -80,7 +81,7 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
     const details = el('details', 'procedure')
     details.append(el('summary', '', 'View instructions'), el('pre', '', g.body))
     editor.append(el('small', '', (g.local ? 'Installed on your server' : 'Built into Waddleby') + ' · ' +
-      g.roles.map(title).join(', ')), details, button('Done', () => dialog.close(), 'primary'))
+      g.roles.map(workOf).join(', ')), details, button('Done', () => dialog.close(), 'primary'))
   }
   function personal(s) {
     modal(s.title, catalog.topics[s.topicId] || 'Personal skill')
