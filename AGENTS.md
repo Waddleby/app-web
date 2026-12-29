@@ -6,6 +6,7 @@
 - Write text with `textContent`. The server sends no HTML. The page runs under a policy that blocks inline scripts and other origins.
 - Put shared state in `workspace/store.ts` or `settings/state.ts`. Import what you use. Views import each other, so use function declarations across modules and do no work on import beyond wiring existing elements.
 - New files are strict TypeScript and take request and response types from `src/api/contract.ts`. Do not edit that file or widen a type to silence an error.
-- Leave `dist` alone outside a release. Look at every changed screenshot before accepting it.
-- Use fictional data. Keep real accounts, messages and tokens out of fixtures, traces and screenshots.
-- Commit a test only for a realistic bug we would drop work to fix. Skip wording, layout, labels and anything types prove. Extend an existing test first and test at one layer. Use Playwright only when the bug needs a browser, `@phone` only when the phone behaves differently, and a screenshot only when the picture is the point. Never wait on real time.
+- Leave `dist` alone outside a release.
+- Use fictional data. Keep real accounts, messages and tokens out of fixtures and traces.
+- A test stays only if its failure means real harm that nothing else catches: sign-in, permissions, approvals, secrets, link safety and escaping; messages, drafts, uploads or reconnects that lose, repeat or misdirect something; the backend contract; or the one main path of chat, topics, calls and settings that change access.
+- Do not test layout, pictures, wording, small rendering logic, unlikely edge cases, a second case of a covered risk, or a bug only because it once happened. No new test is the normal result. Never wait on real time.
