@@ -1,3 +1,4 @@
+import { locksIn, spoke } from '../api/access'
 import { http } from '../api/wire'
 import { dialog, editor, notice } from '../ui/dialog'
 import { el, reason } from '../ui/dom'
@@ -48,6 +49,12 @@ export async function saveCall(record, heard = unsavedCalls.get(record.id)?.hear
   if (unsavedCalls.has(record.id)) draw()
   else if (record.chatId === store.page.chatId) await reload(true)
 }
+let saving
+/** Hangs up and saves the transcript, but never holds up the owner for long. */
+export async function finishCall() {
+  store.voice?.end()
+  await Promise.race([saving, new Promise((done) => setTimeout(done, saving ? 4000 : 0))])
+}
 // A forgotten call costs money and keeps the microphone on, so it ends by itself. A television nearby counts as talk,
 // which is why there is a longest call too.
 const quietLimit = 5 * 60_000, longest = 60 * 60_000
@@ -61,6 +68,9 @@ const endings = {
   expired: 'The call reached OpenAI’s time limit.',
   content: 'OpenAI’s safety filter ended the call.',
 }
+// The server decides with the same rule what keeps this page open. A caption such as ♪, [noise] or (music) is not speech.
+const sound = /\[[^\]]*(\]|$)|\([^)]*(\)|$)|<[^>]*(>|$)|\*[^*]*(\*|$)/g
+const words = (text) => text.replace(sound, '').match(/[\p{L}\p{N}]/gu)?.length ?? 0
 /** The provider's own name for an error, and never its message, which can repeat what was said. */
 const errorName = (event) => [event.error?.code, event.error?.type].find((v) => /^[a-z_]{1,64}$/.test(v ?? '')) ?? 'unknown'
 /** What the owner has to settle with OpenAI. Limits come with the same type as empty credits, so the code goes first. */
@@ -107,6 +117,7 @@ async function begin(topic) {
   try {
     await startCall(topic)
   } catch (err) {
+    if (err?.code === 'sign_in_again') return
     if (err?.name === 'NotAllowedError')
       await callProblem('Your microphone is blocked', 'Allow the microphone for this site in your browser settings, then try again.', topic, 'Try again')
     else if (err?.name === 'NotFoundError')
@@ -117,6 +128,8 @@ async function begin(topic) {
 async function startCall(topic) {
   const {chatId, mode, capabilities} = store.page
   const features = list(capabilities?.features), linked = features.includes('callRequests')
+  // The server counts the words it hears itself. An older one locks this page after 30 minutes without a click.
+  const heardByServer = features.includes('callSession')
   const track = await navigator.mediaDevices.getUserMedia({ audio: true })
   // Another call, another owner or a locked page can happen while the browser asks for the microphone.
   if (store.voice || root.hidden || store.owner.chatId !== chatId) {
@@ -128,7 +141,7 @@ async function startCall(topic) {
     channel = peer.createDataChannel('oai-events')
   const record = { id: uuid(), chatId, topicId: topic || undefined, turns: [] }
   const seen = new Set()
-  let started, ended = false, handoffTimer, handover, inputRevision = 0, lastOffset = -1
+  let started, ended = false, handoffTimer, handover, spokenUntil = 0, inputRevision = 0, lastOffset = -1
   const pendingWork = new Map(), delegated = new Set()
   // The server is in the call too. It passes requests on and returns every result, so this page must not.
   let managed = false, answering = false, running = false
@@ -290,6 +303,8 @@ async function startCall(topic) {
       warned = true
       tell('instructions', null, 'This call ends in one minute because of its time limit. Say so in one short sentence. The caller can call again.')
     }
+    // Afterwards the transcript could not be saved anymore.
+    if (started !== undefined && locksIn() < 60_000) return end('Nobody used this page for 30 minutes, so the call ended.')
     if (now - Math.max(active, worked) >= quietLimit) return end('Nobody spoke for five minutes, so the call ended.')
     draw()
   }
@@ -316,7 +331,7 @@ async function startCall(topic) {
     view.close()
     store.voice = null
     if (started === undefined) showActivity()
-    else saveCall(record, heard)
+    else saving = saveCall(record, heard)
     renderHeader()
     if (!why) return
     if (started === undefined) callProblem('Couldn’t connect to ' + store.ws.identity.name, why === lostCall ? 'Check your connection, then try again.' : why, topic, 'Try again')
@@ -346,6 +361,7 @@ async function startCall(topic) {
     end: () => end(),
   })
   const clock = setInterval(check, 1000)
+  store.callTopic = topic
   store.voice = { id: record.id, before: new Set(store.prompts.map((p) => p.id)), topic, end: () => end(), sync, questions, waiting, redraw: draw }
   showActivity()
   renderHeader()
@@ -380,8 +396,8 @@ async function startCall(topic) {
         const {start_ms: start, end_ms: stop, delta} = event
         if (started === undefined || !Number.isInteger(start) || !Number.isInteger(stop) ||
             start < 0 || stop < start || typeof delta !== 'string' || !delta) return
-        active = performance.now()
         const owner = event.type === 'session.input_transcript.delta'
+        if (!owner) active = performance.now()
         // A speaker's final punctuation can arrive during the next response.
         if (/^[.?!…。？！]+$/u.test(delta.trim())) {
           const prior = record.turns.findLast(line => line.owner === owner)
@@ -398,7 +414,13 @@ async function startCall(topic) {
         const last = record.turns.at(-1)
         if (last?.owner === owner && start - last.end < 1400) last.text += delta
         else record.turns.push({ owner, startMs: start, text: delta })
-        Object.defineProperty(record.turns.at(-1), 'end', { value: stop, configurable: true })
+        const line = record.turns.at(-1)
+        Object.defineProperty(line, 'end', { value: stop, configurable: true })
+        if (owner && stop > spokenUntil && words(line.text) > words(line.text.slice(0, -delta.length))) {
+          spokenUntil = stop
+          active = performance.now()
+          if (managed && heardByServer) spoke()
+        }
         draw()
       }
       if (

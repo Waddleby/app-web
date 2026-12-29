@@ -155,6 +155,109 @@ test('a call outlives an error and a short drop with the microphone as it was, a
   await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ turns: [{ owner: true, text: 'Hello.' }] }])
 })
 
+/** Something is heard every four minutes, and nobody touches the page. */
+async function talkFor(page: Page, hear: Hear, minutes: number, first = 0, sounds = ['And then?']) {
+  for (let at = 0; at < minutes; at += 4) {
+    await hear(...sounds.map((sound, i) => said('input', first + at * 60_000 + i * 2000, sound)))
+    await page.clock.fastForward(4 * 60_000)
+  }
+}
+
+const music = ['♪', '[music]', '(soft ', 'music)', '—']
+
+test('speech keeps the page open for the call, and the rest asks to sign in again', async ({ page, server, open }) => {
+  const hear = await fakeCall(page, server)
+  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls', 'callSession'] }
+  // What the server returns while only the call keeps the page open.
+  const { chatId, mode, messages, prompts, workspace: { identity, version } } = history
+  const limited = {
+    chatId, mode, messages, capabilities, more: false, memory: { book: '', version: 0, notes: [] },
+    prompts: { items: prompts.items.map((p: any) => ({ ...p, line: undefined, account: undefined })) },
+    workspace: { identity, version, hiddenTips: [], snoozes: [], initiative: '', paused: false, schedules: [], scheduleActivity: [], topics: [], tasks: [] },
+  }
+  let unattended = false
+  server.replies.set('chat.history', () => (unattended ? limited : { ...history, capabilities }))
+  server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
+  await open()
+  const call = await startCall(page)
+  await hear({ type: 'session.started' })
+  await page.evaluate(() => { location.hash = 'settings/assistant' })
+  await expect(page.getByText('Keep replies short')).toBeVisible()
+  await talkFor(page, hear, 28)
+  await expect(page.getByText('Keep replies short')).toBeVisible()
+  unattended = true
+  await talkFor(page, hear, 12, 30 * 60_000)
+  // Only the conversation of the call is left, on the screen and in the page.
+  await expect(call).toContainText('Listening')
+  await expect(page.locator('#settings')).toBeHidden()
+  await expect(page.getByText('Great. Find a room too.')).toBeVisible()
+  const left = await page.evaluate(() => document.body.textContent)
+  expect(left).not.toContain('Keep replies short')
+  expect(left).not.toContain('Rail trip')
+  // The server refuses an approval now, and the page must neither lock nor repeat it after signing in.
+  const refused = Error('401 sign_in_again')
+  server.replies.set('prompt.get', refused)
+  server.replies.set('POST /v1/chat/prompts', refused)
+  await page.getByRole('button', { name: 'Review' }).first().click()
+  const box = page.getByRole('dialog', { name: 'Sign in again' })
+  server.replies.set('POST /v1/settings/login', Error('401 wrong'))
+  await box.getByLabel('Password').fill('wrong password')
+  await box.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(box.getByRole('alert')).toBeVisible()
+  server.replies.delete('POST /v1/settings/login')
+  server.replies.delete('prompt.get')
+  await box.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(box).toBeHidden()
+  expect(server.sent('POST /v1/chat/prompts')).toEqual([])
+  await expect(call).toContainText('Listening')
+  expect(await page.evaluate(() => (window as any).stopped)).toBeUndefined()
+  // Everything is back, and locking saves the call before it signs out.
+  unattended = false
+  await page.evaluate(() => { location.hash = 'settings/assistant' })
+  await expect(page.getByText('Keep replies short')).toBeVisible()
+  await page.getByLabel('Close settings').click()
+  // Music is no speech, so the call ends and is saved.
+  await talkFor(page, hear, 8, 50 * 60_000, music)
+  await expect(page.getByText('Nobody spoke for five minutes')).toBeVisible()
+  await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
+  await page.getByRole('dialog').getByText('Close', { exact: true }).click()
+  await startCall(page)
+  await hear({ type: 'session.started' })
+  server.calls = []
+  await page.evaluate(() => { location.hash = 'settings/assistant' })
+  await page.getByRole('button', { name: 'Lock Waddleby' }).click()
+  await expect.poll(() => server.sent('DELETE /v1/settings/devices')).toHaveLength(1)
+  const order = server.calls.map((c) => c.via)
+  expect(order.indexOf('POST /v1/chat/calls')).toBeGreaterThan(-1)
+  expect(order.indexOf('POST /v1/chat/calls')).toBeLessThan(order.indexOf('DELETE /v1/settings/devices'))
+})
+
+for (const older of [true, false]) test(`a call ends before the page locks, and its transcript is saved: ${older ? 'an older server' : 'only music while work runs'}`, async ({ page, server, open }) => {
+  const hear = await fakeCall(page, server)
+  const managed = { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls', 'callSession'] } }
+  if (!older) {
+    server.replies.set('chat.history', managed)
+    server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
+  }
+  await open()
+  await startCall(page)
+  await hear({ type: 'session.started' })
+  if (!older) {
+    // Running work keeps a silent call for ten more minutes.
+    const { callId } = server.sent('POST /v1/chat/voice')[0]!
+    const working = { ...managed, messages: [...history.messages, mine({ id: id(720), callId, body: 'Check the trains', seq: 50, state: 'running' })] }
+    // The page reads over HTTP while its socket reconnects.
+    for (const read of ['chat.history', 'GET /v1/chat']) server.replies.set(read, working)
+    await server.changed()
+    await expect(page.locator('.call-bar')).toContainText('Working')
+  }
+  await talkFor(page, hear, older ? 28 : 12, 0, older ? undefined : music)
+  await page.clock.runFor(older ? 70_000 : 4 * 60_000)
+  await expect(page.getByText(older ? 'Nobody used this page for 30 minutes' : 'Nobody spoke for five minutes')).toBeVisible()
+  await expect.poll(() => server.sent('POST /v1/chat/calls')).toHaveLength(1)
+  expect(await page.evaluate(() => (window as any).stopped)).toBe(true)
+})
+
 test('a call transcript that could not be saved stays and is sent again unchanged', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server), records: unknown[] = []
   await page.route('**/v1/chat/calls', (route) => {

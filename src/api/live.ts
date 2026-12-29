@@ -1,4 +1,4 @@
-import { ownerSession } from './access'
+import { ownerSession, refusedForNow } from './access'
 import type { BrowserCommand, BrowserEvent } from './contract'
 
 export interface Picture { image: ImageBitmap; width: number; height: number }
@@ -36,7 +36,8 @@ export function live(on: { ready(): void; event(event: BrowserEvent): void; pict
     current.onclose = ({ code }) => {
       if (ended) return
       if (code === 1008) return location.replace('/')
-      on.lost(problem || (code === 1013 ? 'The browser isn’t running. Check its containers on your server.' : 'Reconnecting…'))
+      if (code === 3003) refusedForNow()
+      on.lost(code === 3003 ? 'Sign in again to use the browser.' : problem || (code === 1013 ? 'The browser isn’t running. Check its containers on your server.' : 'Reconnecting…'))
       retry = setTimeout(open, Math.min(15000, 1000 * 2 ** attempt++))
     }
   }

@@ -1,3 +1,4 @@
+import { askToSignIn, onlyCallOpen } from '../api/access'
 import { closeSettings } from '../settings/navigation'
 import { el } from '../ui/dom'
 import { artifacts } from './artifacts'
@@ -41,6 +42,7 @@ export function showPanes() {
   store.voice?.redraw()
 }
 export function openSidebar() {
+  if (onlyCallOpen()) return askToSignIn()
   if (settings.open && !closeSettings()) return
   if (!wide.matches && !closeStage()) return
   store.sidebar = true
@@ -121,6 +123,11 @@ export function renderPane() {
 }
 /** Shows the list an address asks for, or the one the owner keeps open. */
 export function arrange(asked: List | '') {
+  if (onlyCallOpen()) {
+    store.pane = ''
+    store.sidebar = false
+    return showPanes()
+  }
   const room = wide.matches || !store.stage
   if (asked && store.kept.pane && asked !== store.kept.pane) {
     store.kept.pane = asked

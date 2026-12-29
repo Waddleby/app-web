@@ -3,7 +3,10 @@ import type { Routes } from './contract'
 // A dashboard session lives only in this tab. Apple pairing exchanges a
 // short-lived code directly with the server for a separate device key.
 let session = '',
-  timeout: ReturnType<typeof setTimeout> | undefined
+  timeout: ReturnType<typeof setTimeout> | undefined,
+  used = 0,
+  spoken = 0
+const idle = 30 * 60 * 1000
 
 const failures: Record<string, Record<number, string>> = {
   '/password': {
@@ -88,17 +91,71 @@ export async function call<P extends string, M extends Verb = 'GET'>(
     body: data === undefined ? undefined : JSON.stringify(data),
     cache: 'no-store',
   })
-  if (res.status === 401 && session) {
-    location.replace('/')
-    throw Error('Unlock settings again.')
-  }
+  // A wrong password while a call goes on must not end it.
+  if (session && path !== '/login' && onlyCall(res)) throw Error(signInAgain)
   if (!res.ok) throw Error(failure(path, res.status))
-  if (session) resetTimer()
+  // The server doesn’t count reading either, because open lists refresh themselves.
+  // Starting a passkey sign-in proves nothing yet.
+  if (session && (method !== 'GET' || path === '/devices') && path !== '/passkey/login') resetTimer()
   return (res.status === 204 ? null : await res.json()) as Result<Route<M, P>>
 }
 function resetTimer() {
+  used = Date.now()
+  limited = false
+  waitToLock()
+}
+function waitToLock() {
   clearTimeout(timeout)
-  timeout = setTimeout(() => location.replace('/'), 30 * 60 * 1000)
+  if (locksIn() <= 0) return location.replace('/')
+  const unattended = Date.now() - used >= idle
+  if (unattended) narrow()
+  timeout = setTimeout(waitToLock, unattended ? locksIn() : used + idle - Date.now())
+}
+// A computer that slept may wake up long after the time was over.
+document.addEventListener('visibilitychange', () => session && waitToLock())
+let limited = false, close = () => {}
+/** Nobody used this page for 30 minutes, and only a call keeps it open. */
+export const onlyCallOpen = () => limited
+export function onLimit(run: () => void) {
+  close = run
+}
+function narrow() {
+  if (limited) return
+  limited = true
+  close()
+}
+/** Milliseconds until this page locks itself. */
+export const locksIn = () => Math.max(used, spoken) + idle - Date.now()
+/** The owner spoke in a call that the server hears too. The server decides, and this page only waits as long. */
+export function spoke() {
+  spoken = Date.now()
+}
+/** Clicks and key presses keep the page open. After 30 minutes without one, only signing in again counts. */
+export function touch() {
+  if (session && Date.now() - used < idle) call('/devices').catch(() => {})
+}
+let ask = () => {}
+export function onSignInAgain(run: () => void) {
+  ask = run
+}
+export const signInAgain = 'Sign in again to use this. Your call goes on.'
+/** Only a call keeps this page open. A list that refreshes itself must not interrupt the owner. */
+export function askToSignIn() {
+  if (navigator.userActivation?.isActive !== false) ask()
+}
+export function refusedForNow() {
+  narrow()
+  askToSignIn()
+}
+/** Whether the server refused because only a call keeps this page open. Any other missing access locks it. */
+export function onlyCall(response: Response) {
+  if (response.status !== 401) return false
+  if (response.headers.get('WWW-Authenticate')?.includes('insufficient_user_authentication')) {
+    refusedForNow()
+    return true
+  }
+  location.replace('/')
+  throw Error('Please sign in again.')
 }
 export async function passkey(register: boolean) {
   const start = await call('/passkey/' + (register ? 'register' : 'login'), 'POST', {})
@@ -117,7 +174,7 @@ export async function passkey(register: boolean) {
     headers: {
       'Content-Type': 'application/json',
       'X-Waddleby-Challenge': start.id,
-      ...(register ? { Authorization: 'Bearer ' + session } : {}),
+      ...(session ? { Authorization: 'Bearer ' + session } : {}),
     },
     body: JSON.stringify((credential as PublicKeyCredential).toJSON()),
   })

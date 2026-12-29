@@ -4,7 +4,8 @@ import { login } from './sign-in'
 import { refresh } from './start'
 import { dialog, notice } from './ui/dialog'
 import { $, el, reason } from './ui/dom'
-import { client } from './workspace/index'
+import { client, staysInCall } from './workspace/index'
+import { finishCall } from './workspace/voice'
 
 $('#refresh').onclick = () =>
   canLeave() &&
@@ -12,6 +13,7 @@ $('#refresh').onclick = () =>
     .then(() => notice('Up to date'))
     .catch((e) => notice(reason(e)))
 window.addEventListener('hashchange', () => {
+  if (staysInCall()) return
   if (dialog.open) dialog.close()
   if (app.state?.identity.rev && ['#settings', '#plugins'].includes(location.hash)) {
     refresh().catch((e) => notice(reason(e)))
@@ -37,4 +39,4 @@ if (result) {
           : 'Go back to settings, check the OAuth client and try again.',
     ),
   )
-} else login(refresh)
+} else login(refresh, () => refresh().then(() => client.open(app.state)), finishCall)

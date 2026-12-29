@@ -7,4 +7,6 @@ export const app = {
   names: {} as Record<string, string>,
   pending: false,
   preparing: false,
+  /** Unsaved settings went away while only a call kept the page open. */
+  closedUnsaved: false,
 }

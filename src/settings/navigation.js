@@ -104,6 +104,15 @@ export function closeSettings() {
   showPanes()
   return true
 }
+/** Closes the settings without asking and drops what they showed. */
+export function leaveSettings(to) {
+  if (panel.open) panel.close()
+  client.preferences(null)
+  for (const part of ['#profile', '#list', '#plugin-list', '#settings-nav']) $(part).replaceChildren()
+  returnTo = to
+  history.replaceState(null, '', to)
+  document.title = 'Waddleby'
+}
 $('#close-settings').onclick = () => closeSettings()
 const inSection = () => phone.matches && !panel.classList.contains('index-only')
 function backLabel() {
