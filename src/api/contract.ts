@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.15.0'
+export const contractVersion = '1.16.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -51,6 +51,8 @@ export interface Routes {
   'GET /v1/settings/gateway': { body: undefined; result: GatewaySettings }
   'POST /v1/settings/gateway': { body: GatewayEdit; result: GatewayResult }
   'GET /v1/settings/skills': { body: undefined; result: SkillLibrary }
+  'POST /v1/settings/handover': { body: StartHandover; result: Handover }
+  'POST /v1/settings/handover/claim': { body: ClaimHandover; result: ClaimedHandover }
   'POST /v1/settings/password': { body: ChangePassword; result: null }
   'GET /v1/settings/login': { body: undefined; result: SettingsEnrollment }
   'POST /v1/settings/login': { body: SettingsLogin; result: SettingsSession }
@@ -526,6 +528,8 @@ export interface Contract {
   SetupPlan?: SetupPlan
   WebCredential?: WebCredential
   ChangePassword?: ChangePassword
+  StartHandover?: StartHandover
+  ClaimHandover?: ClaimHandover
   SettingsLogin?: SettingsLogin
   SettingsEdit?: SettingsEdit
   SideAsk?: SideAsk
@@ -705,6 +709,8 @@ export interface Contract {
   SettingsGroup?: SettingsGroup
   SkillLibrary?: SkillLibrary
   SettingsPanel?: SettingsPanel
+  Handover?: Handover
+  ClaimedHandover?: ClaimedHandover
   SettingsSession?: SettingsSession
   SidePanel?: SidePanel
   PasskeyList?: PasskeyList
@@ -1125,6 +1131,15 @@ export interface WebCredential {
 export interface ChangePassword {
   current: string
   password: string
+}
+export interface StartHandover {
+  /**
+   * What the app wants back, up to 1 MiB with its JSON. The server never reads it and forgets it after 20 seconds.
+   */
+  text: string
+}
+export interface ClaimHandover {
+  code: string
 }
 export interface SettingsLogin {
   password: string
@@ -3243,6 +3258,13 @@ export interface Linked {
     }[]
   }[]
 }
+export interface Handover {
+  code: string
+}
+export interface ClaimedHandover {
+  session: string
+  text: string
+}
 export interface SettingsSession {
   session: string
 }
@@ -3270,6 +3292,11 @@ export interface SettingsEnrollment {
   hatched: boolean
   passkey?: '' | 'available' | 'registered'
   create: boolean
+  contract?: string
+  /**
+   * Clients built for this contract version or a later one work with the server.
+   */
+  oldestClient?: string
 }
 export interface AuthorizationLink {
   url: string

@@ -5,14 +5,14 @@ import { button, el } from '../ui/dom'
 import { list } from '../ui/format'
 import { icon } from '../ui/icons'
 import { openBrowser } from './browser'
-import { again, answerText, canDecide, draftOf, drafts, goingOn, shot, tell } from './job'
+import { again, answerText, canDecide, draftOf, goingOn, shot, tell } from './job'
 import { content, room, scroller } from './layout'
 import { act, div, words } from './parts'
 import { stepOf } from './presence'
 import { review } from './review'
 import { day, secureForm } from './secure'
 import { siteOf } from './steps'
-import { phases, store } from './store'
+import { jobDrafts, phases, store } from './store'
 import { goto } from './topics'
 import { needs } from './work'
 
@@ -141,13 +141,13 @@ function needed(w: BrowserWork) {
 }
 function ownAnswer(form: HTMLFormElement, w: BrowserWork) {
   const row = div('own'), input = el('input'), send = button('', () => form.requestSubmit(), 'round')
-  Object.assign(input, { type: 'text', maxLength: 3000, autocomplete: 'off', placeholder: answerText(w), value: drafts.get(draftOf(w)) ?? '' })
+  Object.assign(input, { type: 'text', maxLength: 3000, autocomplete: 'off', placeholder: answerText(w), value: jobDrafts.get(draftOf(w)) ?? '' })
   input.setAttribute('aria-label', answerText(w))
   send.append(icon('send'))
   send.setAttribute('aria-label', 'Send your answer')
   send.hidden = !input.value.trim()
   input.oninput = () => {
-    drafts.set(draftOf(w), input.value)
+    jobDrafts.set(draftOf(w), input.value)
     send.hidden = !input.value.trim()
   }
   form.onsubmit = async (e) => {
@@ -158,7 +158,7 @@ function ownAnswer(form: HTMLFormElement, w: BrowserWork) {
     try {
       answered = w.id
       await tell(w.id, text, w.question!.id)
-      drafts.delete(draftOf(w))
+      jobDrafts.delete(draftOf(w))
     } catch {
       input.setCustomValidity('Not sent. The job may have changed. Try again.')
       input.reportValidity()

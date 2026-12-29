@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { chatId, history, id, settings } from './fixtures'
-import { type Server, appears, expect, test } from './server'
+import { type Server, appears, expect, test } from './stub'
 
 // A call without a microphone, a network or OpenAI. `hear` plays an event from the voice service.
 async function fakeCall(page: Page, server: Server) {

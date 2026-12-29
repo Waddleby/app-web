@@ -4,6 +4,9 @@ import { egg } from './setup/hatch'
 import { dialog, editor, notice, problem } from './ui/dialog'
 import { $, button, el, reason } from './ui/dom'
 
+import { takeOver } from './update'
+import { mismatch, server } from './version'
+
 type Fields = Record<'bootstrap' | 'password' | 'repeat', HTMLInputElement>
 /** Lies over whatever is open, so nothing the owner wrote is lost. It never repeats what was refused: someone else may have pressed it. */
 function signInAgain(withPasskey: boolean, done: () => Promise<unknown>) {
@@ -42,10 +45,32 @@ function signInAgain(withPasskey: boolean, done: () => Promise<unknown>) {
   document.body.append(box)
   box.showModal()
 }
+function retry(problem: string, again: () => unknown) {
+  const line = $('#unlock p'), action = button('Try again', () => { action.remove(); void again() }, 'secondary')
+  line.textContent = problem
+  line.hidden = false
+  line.after(action)
+}
+/** Opens the app after an update. A failed first read must not end the session that came along. */
+async function enter(refresh: () => Promise<unknown>) {
+  try {
+    await refresh()
+  } catch (error) {
+    if (ownerSession()) retry('You are still signed in. ' + reason(error), () => enter(refresh))
+  }
+}
 export async function login(refresh: () => Promise<unknown>, resume: () => Promise<unknown>, finishCall: () => Promise<unknown>) {
   const form = $<HTMLFormElement & Fields>('#login')
   try {
-    const { create, hatched, passkey: status } = await call('/login')
+    const reply = await call('/login')
+    const { create, hatched, passkey: status } = reply
+    Object.assign(server, { contract: reply.contract, oldestClient: reply.oldestClient })
+    const unfit = mismatch(reply)
+    if (unfit) {
+      $('#unlock h1').textContent = 'Versions don’t match'
+      $('#unlock p').textContent = unfit
+      return
+    }
     const art = $('#unlock .welcome-art')
     if (hatched) {
       $('body > header').hidden = false
@@ -66,7 +91,9 @@ export async function login(refresh: () => Promise<unknown>, resume: () => Promi
       : hatched ? '' : 'Sign in to set up your assistant.'
     $('#unlock p').hidden = !$('#unlock p').textContent
     $('#login button').textContent = create ? 'Create password' : 'Sign in'
-    form.hidden = false
+    const carried = await takeOver()
+    form.hidden = carried
+    if (carried) await enter(refresh)
     // Never extend a session for socket heartbeats or AI updates.
     let lastActivity = Date.now()
     const renew = () => {
@@ -131,8 +158,8 @@ export async function login(refresh: () => Promise<unknown>, resume: () => Promi
         save.disabled = false
       }
     }
-  } catch {
-    $('#unlock p').textContent = 'Couldn’t load settings. Check your connection and reload.'
+  } catch (error) {
+    retry(reason(error), () => login(refresh, resume, finishCall))
   }
   $('#lock').onclick = async () => {
     // Without a session nothing takes the transcript anymore.

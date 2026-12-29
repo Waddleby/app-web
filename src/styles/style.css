@@ -449,6 +449,31 @@ form small {
 .error {
   color: var(--danger);
 }
+#update {
+  position: fixed;
+  z-index: 5;
+  top: calc(100px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 8px 10px 8px 16px;
+  box-shadow: 0 4px 30px #0003;
+  border-radius: 12px;
+  width: max-content;
+  max-width: 92%;
+}
+/* Beside the header there is room that no message or approval uses. */
+@media (min-width: 1180px) {
+  #update {
+    top: 16px;
+    left: 76px;
+    transform: none;
+  }
+}
 #notice {
   position: fixed;
   bottom: 24px;

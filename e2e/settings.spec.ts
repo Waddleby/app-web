@@ -1,5 +1,5 @@
 import { codingAccount, codingProjects, labPage, loginSettings, settings } from './fixtures'
-import { expect, test } from './server'
+import { expect, test } from './stub'
 
 test('a connector form sends typed values and keeps saved secrets', async ({ page, server, open }) => {
   await open('#settings/connectors/weather/home')

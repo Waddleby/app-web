@@ -88,3 +88,11 @@ export const images = new Map<ChatFile['id'], Promise<string | null>>()
 export const voiceRetries = new Map<string, SocketSend>()
 /** `saving` until the last automatic attempt failed. `heard` is the last message that arrived during the call. */
 export const unsavedCalls = new Map<string, { record: CallRecord; saving: boolean; heard: number }>()
+/** What the owner typed for a task and has not sent. */
+export const taskDrafts = new Map<string, { text: string; attempt?: { signature: string; id: string } }>()
+/** What the owner started to write, for each browser job and question, until it is sent. */
+export const jobDrafts = new Map<string, string>()
+/** Wording of an approval that the owner changed and has not sent. Closing or losing a review keeps it. */
+export const reviewEdits = new Map<string, string>()
+/** Everything unsent or without an answer. An update of the app takes it along, so add new state here. */
+export const unsent = { textDrafts, answers, attempts, voiceRetries, unsavedCalls, taskDrafts, jobDrafts, reviewEdits }

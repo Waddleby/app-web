@@ -36,12 +36,11 @@ jobs:
           git diff --exit-code src/api/contract.ts
       - name: Component tests
         run: npm test
-      - name: Go package and release bundle
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      - name: Server for the pages
         run: |
+          npm run build
           go vet ./...
-          bash .github/ci/bundle.sh
+          go test ./...
 
   browser:
     runs-on: ubuntu-24.04
@@ -64,3 +63,25 @@ jobs:
           name: browser-results
           path: test-results
           retention-days: 7
+
+  # The container on the last two server releases. The backend tests its own
+  # changes with the last two web apps in the same way.
+  servers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - name: Build the container
+        run: |
+          (npm ci --ignore-scripts --no-audit --no-fund) & npm=$!
+          docker build --tag waddleby-web:test .
+          wait $npm
+      - name: Open it on the last two server releases
+        run: bash .github/ci/servers.sh waddleby-web:test

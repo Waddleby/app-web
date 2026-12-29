@@ -14,7 +14,7 @@ import { act, div, empty, entry, item, prose, show } from './parts'
 import { approvals, asked, decidable, deciding, find, promptRow, promptView } from './prompts'
 import { scheduleView } from './schedules'
 import { type Sheet, closeStage, present } from './stage'
-import { store } from './store'
+import { store, taskDrafts } from './store'
 import { type Action, type Fields, reload, work } from './sync'
 import { draft, goto, topicName } from './topics'
 
@@ -143,8 +143,6 @@ interface Open {
   problem?: string
 }
 let shownItem: Open | undefined
-/** What the owner typed for a task and has not sent. */
-const unsent = new Map<string, { text: string; attempt?: { signature: string; id: string } }>()
 
 /** Marks the card of the open item. */
 function outline() {
@@ -351,8 +349,8 @@ function changeTime(target: string, rev: number, due: string) {
 }
 /** A message about this item. It is an ordinary message in the item's own conversation. */
 function tell(here: Open) {
-  const { sheet, id } = here, kept = unsent.get(id) ?? { text: '' }
-  unsent.set(id, kept)
+  const { sheet, id } = here, kept = taskDrafts.get(id) ?? { text: '' }
+  taskDrafts.set(id, kept)
   const input = el('input', 'work-tell'), form = el('form', 'work-form'), send = el('button', 'send-chat'), status = el('p', 'work-sent')
   input.placeholder = 'Tell ' + name() + ' about this task'
   input.setAttribute('aria-label', input.placeholder)

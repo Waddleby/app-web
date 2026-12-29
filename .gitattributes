@@ -1,4 +1,3 @@
 * text=auto eol=lf
-dist/** -text linguist-generated
 src/api/contract.ts linguist-generated
 contract/*.json linguist-generated

@@ -67,8 +67,20 @@ function failure(path: string, status: number) {
   if (path === '/login' && status === 422) return 'Use at least 8 characters, up to 512 bytes.'
   return general[status] || 'Couldn’t reach your settings. Is the server running?'
 }
+/** Changes on their way to the server. While one runs, nobody knows yet whether it arrived. */
+export const writes = { running: 0 }
+export async function counted<T>(change: boolean, work: () => Promise<T>) {
+  if (!change) return work()
+  writes.running++
+  try { return await work() } finally { writes.running-- }
+}
 export function ownerSession() {
   return session
+}
+/** Continues the session that this tab had before an update. */
+export function resume(saved: string) {
+  session = saved
+  resetTimer()
 }
 export async function signIn(password: string, bootstrap: string) {
   session = (await call('/login', 'POST', { password, bootstrap })).session
@@ -80,9 +92,9 @@ type Body<K> = K extends keyof Routes ? (Routes[K]['body'] extends undefined ? R
 type Result<K> = K extends keyof Routes ? Routes[K]['result'] : any
 /** Calls the settings API. Paths listed in the contract have checked bodies and results. */
 export async function call<P extends string, M extends Verb = 'GET'>(
-  path: P, method = 'GET' as M, data?: Body<Route<M, P>>,
+  path: P, method = 'GET' as M, data?: Body<Route<M, P>>, signal?: AbortSignal,
 ): Promise<Result<Route<M, P>>> {
-  const res = await fetch('/v1/settings' + path, {
+  const res = await counted(method !== 'GET', () => fetch('/v1/settings' + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
@@ -90,7 +102,9 @@ export async function call<P extends string, M extends Verb = 'GET'>(
     },
     body: data === undefined ? undefined : JSON.stringify(data),
     cache: 'no-store',
-  })
+    signal,
+  }))
+  if (res.headers.get('X-Waddleby-Role') === 'web') throw Error('Your proxy sends the server’s addresses to the web app. Compare its rules with “Your own proxy” in the setup guide.')
   // A wrong password while a call goes on must not end it.
   if (session && path !== '/login' && onlyCall(res)) throw Error(signInAgain)
   if (!res.ok) throw Error(failure(path, res.status))

@@ -1,4 +1,4 @@
-import { onlyCall, ownerSession, refusedForNow, signInAgain } from './access'
+import { counted, onlyCall, ownerSession, refusedForNow, signInAgain } from './access'
 import type { Methods, Routes } from './contract'
 
 const labels: Record<string, string> = {
@@ -38,7 +38,7 @@ type Result<K> = K extends keyof Routes ? Routes[K]['result'] : any
 export async function http<P extends string, B extends object | undefined = undefined>(
   path: P, body?: B, headers: Record<string, string> = {},
 ): Promise<Result<`${Verb<B>} /v1/chat${P}`>> {
-  const response = await fetch('/v1/chat' + path, {
+  const response = await counted(!!body, () => fetch('/v1/chat' + path, {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
     redirect: 'error',
@@ -51,7 +51,7 @@ export async function http<P extends string, B extends object | undefined = unde
     keepalive: path === '/calls' && new Blob([JSON.stringify(body)]).size < 60000,
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(slow[path] ?? (path.endsWith('/form') ? 100000 : 25000)),
-  })
+  }))
   if (onlyCall(response)) throw new Failure('sign_in_again', 401)
   const result = await response.json()
   if (!response.ok) throw new Failure(result.error, response.status)
@@ -154,7 +154,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
         }
         return http(path, write ? params : undefined)
       }
-      return new Promise((resolve, reject) => {
+      return counted(write, () => new Promise((resolve, reject) => {
         const id = crypto.randomUUID()
         const timer = setTimeout(() => {
           pending.delete(id)
@@ -163,7 +163,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
         }, 20000)
         pending.set(id, { resolve, reject, timer })
         socket.send(JSON.stringify({ method, id, params }))
-      })
+      }))
     },
   }
 }

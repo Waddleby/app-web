@@ -12,10 +12,11 @@ jobs:
   publish:
     if: github.repository == 'Waddleby/app-web' && !github.event.deleted
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: release
     permissions:
       contents: write
+      packages: write
       id-token: write
       attestations: write
     env:
@@ -26,34 +27,50 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26.15.0
-          package-manager-cache: false
       - name: Verify the signed tag
         run: bash .github/ci/verify-release.sh
-      - name: Rebuild the bundle and compare it with the tagged files
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Refuse a version that is already released
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: if gh release view "$VERSION" >/dev/null 2>&1; then echo "::error::$VERSION exists"; exit 1; fi
+      # Two clean builds must give the same files on both platforms.
+      - name: Build twice and publish by digest
+        id: image
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          bash .github/ci/bundle.sh --release
-      - name: Package
-        run: |
-          mkdir release
-          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="$(git show -s --format=%cI HEAD)" \
-            -cf - -C dist . -C .. LICENSE LICENSE.pdfjs LICENSE.sofiasans NOTICE | gzip -n > "release/waddleby-web-$VERSION.tar.gz"
-          (cd release && sha256sum ./*.tar.gz > SHA256SUMS)
+          build() {
+            docker buildx build --no-cache --platform linux/amd64,linux/arm64 --build-arg "VERSION=$VERSION" \
+              --build-arg SOURCE_DATE_EPOCH=0 \
+              --label org.opencontainers.image.source=https://github.com/Waddleby/app-web \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.version=$VERSION" "$@" .
+          }
+          for n in 1 2; do build --provenance=false --output "type=oci,tar=false,dest=$RUNNER_TEMP/$n,rewrite-timestamp=true"; done
+          [[ $(jq -r '.manifests[0].digest' "$RUNNER_TEMP/1/index.json") == "$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/2/index.json")" ]]
+          build --sbom=true --provenance=mode=max --metadata-file "$RUNNER_TEMP/image.json" \
+            --output type=image,name=ghcr.io/waddleby/web,push-by-digest=true,push=true,rewrite-timestamp=true
+          echo "digest=$(jq -er '.["containerimage.digest"]' "$RUNNER_TEMP/image.json")" >> "$GITHUB_OUTPUT"
       - name: Sign provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: 'release/*'
+          subject-name: ghcr.io/waddleby/web
+          subject-digest: ${{ steps.image.outputs.digest }}
           create-storage-record: false
-      - name: Publish
+      - name: Tag the signed image and publish the notes
         env:
           GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/waddleby/web@${{ steps.image.outputs.digest }}
         run: |
-          flags=()
-          if [[ $VERSION == *-* ]]; then flags+=(--prerelease); fi
-          contract=$(node -p "JSON.parse(require('fs').readFileSync('dist/contract.json')).version")
-          printf 'Client API %s. The backend picks this version up as `github.com/Waddleby/app-web %s`.\n' "$contract" "$VERSION" > notes.md
-          gh release create "$VERSION" --draft --verify-tag --title "Waddleby Web $VERSION" --generate-notes --notes-file notes.md "${flags[@]}" release/*
-          gh release edit "$VERSION" --verify-tag --draft=false
+          flags=(--tag "ghcr.io/waddleby/web:${VERSION#v}")
+          if [[ $VERSION != *-* ]]; then flags+=(--tag ghcr.io/waddleby/web:latest); fi
+          docker buildx imagetools create "${flags[@]}" "$IMAGE"
+          needs=$(jq -r .needs contract/window.json)
+          git for-each-ref "refs/tags/$VERSION" --format='%(contents:body)' > notes.md
+          printf '\nWorks with servers from interface %s. To change only the web app, set this image:\n\n~~~\n%s\n~~~\n' "$needs" "$IMAGE" >> notes.md
+          extra=(); if [[ $VERSION == *-* ]]; then extra+=(--prerelease); fi
+          gh release create "$VERSION" --verify-tag --title "Waddleby Web $VERSION" --generate-notes --notes-file notes.md "${extra[@]}"
