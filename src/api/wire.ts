@@ -65,7 +65,7 @@ export function forget(path: string) {
   }).catch(() => {})
 }
 
-export interface Progress { replyTo?: string; phase?: string }
+export interface Progress { replyTo?: string; phase?: string; activity?: string }
 interface Pending { resolve(value: any): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout> }
 export interface Socket {
   close(): void
@@ -102,7 +102,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       if (data === 'heartbeat') return
       const message = JSON.parse(data)
       if (message.event === 'chat.preview' || message.event === 'chat.preview.clear')
-        return progress({ replyTo: message.replyTo, phase: message.phase })
+        return progress({ replyTo: message.replyTo, phase: message.phase, activity: message.activity })
       const item = pending.get(message.id)
       if (item) {
         clearTimeout(item.timer)

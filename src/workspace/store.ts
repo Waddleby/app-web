@@ -1,5 +1,5 @@
 import type { CallRecord, ChatFile, DayPlan, Message, Page, Prompt, PromptDecision, PromptOutcomes, SettingsPanel, SocketSend, Workspace } from '../api/contract'
-import type { Socket } from '../api/wire'
+import type { Progress, Socket } from '../api/wire'
 import type { Piece } from './stage'
 
 /** The server always sends an identity once setup is complete. reload() returns to setup without one. */
@@ -75,7 +75,8 @@ export function saveLayout() {
   } catch { /* The layout still works until the page closes. */ }
 }
 
-export const phases = new Map<string, string>()
+/** The last progress of each running turn. */
+export const phases = new Map<string, Progress>()
 export const textDrafts = new Map<string, { text: string; rev: number }>()
 export const drafts = new Map<string, Draft>()
 /** What the owner chose or wrote for a question and has not sent. */

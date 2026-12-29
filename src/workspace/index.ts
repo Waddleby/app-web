@@ -117,15 +117,13 @@ function open(state: SettingsPanel) {
       (msg) => {
         if (!msg.replyTo) phases.clear()
         else if (!msg.phase) phases.delete(msg.replyTo)
-        else phases.set(msg.replyTo, msg.phase)
+        else phases.set(msg.replyTo, msg)
         showActivity()
       },
       (v) => {
-        if (!v) {
-          phases.clear()
-          showActivity()
-        }
         store.online = v
+        if (!v) phases.clear()
+        showActivity()
         syncStatus.textContent = v ? '' : 'Reconnecting…'
       },
     )
