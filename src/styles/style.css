@@ -754,6 +754,11 @@ label.permission-row input { flex:none; width:20px; height:20px; min-height:0; m
 .home-more label.permission-row input { margin-top:2px; }
 .home-more select { flex:none; }
 .home-device { min-width:0; overflow-wrap:anywhere; display:grid; gap:2px; }
+.home-mode { margin:0 0 12px; padding:0 14px; border:0; border-radius:13px; background:var(--fill); }
+.home-quick { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+.home-quick button { min-height:0; padding:6px 10px; font-size:13px; }
+.home-quick button[aria-pressed=true] { background:var(--ink); color:var(--panel); }
+.home-history { margin-top:14px !important; }
 .home-count { margin-right:auto; align-self:center; }
 @media(max-width:520px){
   dialog:has(.permissions) { padding:20px; }

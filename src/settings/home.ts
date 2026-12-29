@@ -2,8 +2,8 @@ import { call } from '../api/access'
 import type { GatewayAccount, HomeAccess, HomeDevices, HomeSelection } from '../api/contract'
 import { dialog, editor, modal } from '../ui/dialog'
 import { button, el, reason } from '../ui/dom'
+import { type Choice, wholeHome } from './wholeHome'
 
-type Choice = NonNullable<HomeDevices['choices']>[number]
 type Access = '' | 'read' | 'control'
 const access: Record<Access, string> = { '': 'Not shared', read: 'View', control: 'Control' }
 const noRoom = 'No room', gone = 'No longer in Home Assistant'
@@ -71,7 +71,11 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'> & Partia
     const chosen: HomeAccess = { ...page.access }
     // Consent for scheduled tasks belongs to each feature. One that is turned on later starts without it.
     const unattended = new Set(page.unattended)
-    const state = () => JSON.stringify([Object.entries(selection).sort(), Object.entries(chosen).sort(), [...unattended].sort()])
+    // A server without modes only knows the devices picked one by one.
+    let mode = page.mode
+    const whole = wholeHome(page, choices, (except) => call('/home', 'POST', { action: 'list', id: account.id, mode: 'all', except, seen: page.seen }), summary)
+    const state = () => JSON.stringify([mode, mode === 'all' ? whole.except().map((x) => [x.kind, x.id, x.access, !!x.gone]) : Object.entries(selection).sort(), Object.entries(chosen).sort(), consents()])
+    const consents = () => [...unattended].filter((id) => id !== 'history' || mode === 'all').sort()
     const before = state()
     const open = new Set<string>()
     const controls = el('div', 'permission-controls')
@@ -89,19 +93,51 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'> & Partia
     const footer = el('div', 'actions')
     footer.append(count, cancel, save)
     status.remove()
-    editor.append(more(), controls, list, error, footer)
+    const modes = choose()
+    editor.append(...(modes ? [modes] : []), more(), controls, list, error, footer)
     search.oninput = draw
     draw()
+
+    /** Which devices are shared at all. Nothing changes before the owner saves. */
+    function choose() {
+      if (!mode) return null
+      const box = el('fieldset', 'home-mode')
+      box.setAttribute('aria-label', 'Shared devices')
+      for (const [id, name, text] of [
+        ['all', 'All devices', 'Also those you add later. Leave out rooms and devices below.'],
+        ['selected', 'Only selected devices', 'Nothing else, also not what you add later.'],
+      ] as const) {
+        const row = el('label', 'permission-row'), input = el('input'), words = el('span', 'home-device')
+        Object.assign(input, { type: 'radio', name: 'home-mode', checked: mode === id })
+        input.onchange = () => { mode = id; draw() }
+        words.append(el('span', '', name), el('small', '', text))
+        row.append(input, words)
+        box.append(row)
+      }
+      return box
+    }
+    /** An earlier consent for scheduled tasks was for fewer devices, so this needs its own. */
+    function history() {
+      const row = el('label', 'permission-row home-history'), input = el('input'), words = el('span', 'home-device')
+      Object.assign(input, { type: 'checkbox', checked: unattended.has('history') })
+      input.onchange = () => { if (input.checked) unattended.add('history'); else unattended.delete('history'); summary() }
+      words.append(el('span', '', 'Let scheduled tasks read the history of all these devices'), el('small', '', 'Off unless you choose it here, also if scheduled reads were already allowed.'
+        + (account.automation === false ? ' Also turn on “Let scheduled tasks use allowed reads” under Permissions.' : '')))
+      row.append(words, input)
+      return row
+    }
 
     function pick(id: string, mode: string) {
       if (mode === 'read' || mode === 'control') selection[id] = mode
       else delete selection[id]
     }
     function summary() {
+      save.textContent = mode === 'all' && page.mode !== 'all' ? 'Share all devices' : 'Save access'
+      save.disabled = state() === before && !(mode === 'all' && page.except?.some((x) => x.unsure)) || mode === 'all' && !whole.ready()
+      if (mode === 'all') { count.textContent = whole.count(); return }
       const modes = Object.values(selection)
       const acts = modes.filter((m) => m === 'control').length
       count.textContent = modes.length ? modes.length + ' shared' + (acts ? ' · ' + acts + ' with control' : '') : 'Nothing shared'
-      save.disabled = state() === before
     }
     /** Everything beyond devices. Each starts off. */
     function more() {
@@ -172,6 +208,12 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'> & Partia
     }
     function draw() {
       const query = search.value.trim()
+      if (mode === 'all') {
+        whole.search(query)
+        if (!whole.node.isConnected) list.replaceChildren(whole.node, history())
+        summary()
+        return
+      }
       const { groups, technical } = rooms(choices, selection, query)
       list.replaceChildren(...groups.map(([room, devices]) => section(room, devices, !!query)))
       if (!groups.length) list.append(el('p', 'blank', 'No matching devices'))
@@ -227,7 +269,10 @@ export function homeEditor(account: Pick<GatewayAccount, 'id' | 'name'> & Partia
       editor.inert = true
       error.hidden = true
       try {
-        await call('/home', 'POST', { action: 'save', id: account.id, rev: page.rev, devices: selection, access: chosen, unattended: [...unattended].sort() })
+        await call('/home', 'POST', {
+          action: 'save', id: account.id, rev: page.rev, ...(mode && { mode }), devices: selection,
+          ...(mode === 'all' && { except: whole.except(), seen: page.seen }), access: chosen, unattended: consents(),
+        })
         dialog.close()
         await saved()
       } catch (e) {

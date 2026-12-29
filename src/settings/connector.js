@@ -337,7 +337,13 @@ export function edit(id, item = {}, autoLogin = false) {
           if (entry) edit(id, entry, true)
           else notice('Profile saved. Open it to sign in.')
         }
-      : null,
+      : id === 'homeassistant' && !existing
+        ? () => {
+            // The whole home is shared from now on. Show it right away.
+            const added = tools.accounts().find((a) => a.service === id)
+            if (added) tools.devices(added)
+          }
+        : null,
   )
   if (loginBox) loadLogin(autoLogin)
   editor.querySelector('input,select,textarea')?.focus()

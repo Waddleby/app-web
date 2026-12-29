@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest'
-import { homeDevices } from '../e2e/fixtures'
+import { homeDevices, wholeHome } from '../e2e/fixtures'
 import { find, serve, settle } from './page'
 
 const { homeEditor } = await import('../src/settings/home')
@@ -68,4 +68,37 @@ test('scheduled tasks read only the features chosen for them', async () => {
   ;(find('Save access', editor) as HTMLButtonElement).click()
   await settle()
   expect(saved[0]!.unattended).toEqual(['repairs'])
+})
+
+test('the whole home is shared only as the gateway says and only on request', async () => {
+  const saved: object[] = [], asked: { seen?: number; except?: { kind: string; id: string }[] }[] = []
+  const except = [{ kind: 'area', id: 'bedroom', access: 'none' }, { kind: 'device', id: 'd-new', access: 'none', name: 'New lock', unsure: true }]
+  serve(({ body }) => {
+    if (body.action === 'save') { saved.push(body); return { rev: 'h2', devices: {} } }
+    if (!body.mode) return { ...wholeHome, mode: 'selected', except: [], choices: wholeHome.choices.map((c) => ({ ...c, access: 'control' })) }
+    asked.push(body)
+    // The lamp in the study is the same hardware as one in the bedroom, which only the gateway knows.
+    return { ...wholeHome, except, choices: wholeHome.choices.map((c) => ({ ...c, access: ['camera.bedroom', 'binary_sensor.bedroom_motion', 'light.bed', 'light.desk'].includes(c.id) ? 'none' : 'control' })) }
+  })
+  homeEditor({ id: 'homeassistant_1', name: 'Flat' })
+  await settle()
+  const save = () => (find('Save access', editor) ?? find('Share all devices', editor)) as HTMLButtonElement
+  // An existing choice stays until the owner switches, and shows what that adds.
+  expect(save().disabled).toBe(true)
+  const all = editor.querySelector<HTMLInputElement>('input[type=radio]')!
+  all.checked = true
+  all.dispatchEvent(new Event('change'))
+  expect(editor.textContent).toContain('1 camera, 2 locks, 1 alarm, and 1 person or tracker')
+  const room = editor.querySelector<HTMLSelectElement>('select[aria-label="Everything in Bedroom"]')!
+  room.value = 'none'
+  room.dispatchEvent(new Event('change'))
+  expect(save().disabled).toBe(true) // until the gateway has answered
+  await settle()
+  expect(asked).toEqual([expect.objectContaining({ seen: 9, except: [{ kind: 'area', id: 'bedroom', access: 'none' }] })])
+  expect(editor.textContent).not.toContain('1 camera')
+  expect(editor.textContent).toContain('6 of 9 devices shared')
+  expect(editor.textContent).toContain('New lock')
+  save().click()
+  await settle()
+  expect(saved).toEqual([expect.objectContaining({ mode: 'all', seen: 9, except, unattended: [] })])
 })

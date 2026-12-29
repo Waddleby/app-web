@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.8.0'
+export const contractVersion = '1.9.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -106,9 +106,36 @@ export type RepositoryAreas = {
 }[]
 export type Identifier = string
 /**
- * Optional features that scheduled tasks may read without the owner. Each has to be on in access. The account’s automation has to be on too.
+ * all shares every device for viewing and control, now and later, except for the parts in except. selected shares only what devices lists. Every action still needs its own approval. A save without a mode means selected.
  */
-export type HomeUnattended = ('statistics' | 'traces' | 'logs' | 'repairs' | 'areas' | 'updates')[]
+export type HomeMode = 'all' | 'selected'
+/**
+ * Parts of the home that mode all leaves out, with what is in them now and later. The narrowest one counts.
+ */
+export type HomeExceptions = {
+  kind: 'area' | 'device' | 'entity'
+  /**
+   * An area ID, a device ID as in choices, or an entity ID.
+   */
+  id: string
+  /**
+   * none hides it. read allows viewing but no control.
+   */
+  access: 'none' | 'read'
+  name?: string
+  /**
+   * Home Assistant no longer has it. It still counts, since it can come back or be replaced. While an area is gone, everything without an area has the same limit.
+   */
+  gone?: boolean
+  /**
+   * Only left out because it may belong to something that is, for example a replacement or a new device without an area. Ask the owner.
+   */
+  unsure?: boolean
+}[]
+/**
+ * What scheduled tasks may read without the owner. An optional feature has to be on in access. history is the history of all devices in mode all. The account’s automation has to be on too.
+ */
+export type HomeUnattended = ('statistics' | 'traces' | 'logs' | 'repairs' | 'areas' | 'updates' | 'history')[]
 /**
  * Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still.
  */
@@ -658,6 +685,8 @@ export interface Contract {
   HomeSelection?: HomeSelection
   HomeAccess?: HomeAccess
   HomeUnattended?: HomeUnattended
+  HomeMode?: HomeMode
+  HomeExceptions?: HomeExceptions
   CodingProjects?: CodingProjects
   CodingThread?: CodingThread
   CodingQuestion?: CodingQuestion
@@ -954,7 +983,13 @@ export interface HomeEdit {
   action: 'list' | 'save'
   id: string
   rev?: string
+  mode?: HomeMode
   devices?: HomeSelection
+  except?: HomeExceptions
+  /**
+   * From the list the owner decided on. Without it, whatever could be new to them stays out.
+   */
+  seen?: number
   access?: HomeAccess
   unattended?: HomeUnattended
 }
@@ -2846,7 +2881,17 @@ export interface CodingQuestion {
 }
 export interface HomeDevices {
   rev: string
-  devices: HomeSelection
+  mode?: HomeMode
+  devices: HomeSelection1
+  except?: HomeExceptions
+  /**
+   * Send this back with a decision about except. Whatever is newer stays open.
+   */
+  seen?: number
+  areas?: {
+    id: string
+    name: string
+  }[]
   access?: HomeAccess
   unattended?: HomeUnattended
   /**
@@ -2861,7 +2906,23 @@ export interface HomeDevices {
     diagnostic?: boolean
     hidden?: boolean
     actions?: boolean
+    /**
+     * What an exception for the whole device covers. The same for all of its entities, also from another integration.
+     */
+    device?: string
+    deviceName?: string
+    areaId?: string
+    /**
+     * What the exceptions allow for it. Show this instead of working it out.
+     */
+    access?: 'none' | 'read' | 'control'
   }[]
+}
+/**
+ * Shared devices by exact entity ID. A missing device is not shared.
+ */
+export interface HomeSelection1 {
+  [k: string]: 'read' | 'control' | undefined
 }
 export interface PeopleReview {
   enabled: boolean
@@ -2898,9 +2959,21 @@ export interface GatewayAccount {
   pending?: boolean
   accessIssue?: 'denied' | 'sign_in' | 'service_disabled'
   /**
-   * Home Assistant devices the owner shared.
+   * Home Assistant devices the owner picked. Missing while all are shared.
    */
   devices?: number
+  /**
+   * The whole home is shared, except for exceptions.
+   */
+  allDevices?: boolean
+  /**
+   * Areas and devices left out while the whole home is shared.
+   */
+  exceptions?: number
+  /**
+   * Something in the home stays hidden until the owner looks at its exceptions and saves.
+   */
+  review?: boolean
   /**
    * T3 Code projects the owner shared.
    */
