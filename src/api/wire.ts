@@ -1,7 +1,8 @@
-import { ownerSession } from './access'
+import { askToSignIn, onlyCall, ownerSession, signInAgain } from './access'
 import type { Methods, Routes } from './contract'
 
 const labels: Record<string, string> = {
+  sign_in_again: signInAgain,
   voice_creation_failed: 'Couldn’t create a voice. Check your OpenAI access and voice limit.',
   voice_preview_failed: 'Couldn’t play the preview. Check your OpenAI credits.',
   invalid_voice_settings: 'Check your voice choice and instructions.',
@@ -51,10 +52,7 @@ export async function http<P extends string, B extends object | undefined = unde
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(slow[path] ?? (path.endsWith('/form') ? 100000 : 25000)),
   })
-  if (response.status === 401) {
-    location.replace('/')
-    throw Error('Please sign in again.')
-  }
+  if (onlyCall(response)) throw new Failure('sign_in_again', 401)
   const result = await response.json()
   if (!response.ok) throw new Failure(result.error, response.status)
   return result
@@ -109,6 +107,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       if (item) {
         clearTimeout(item.timer)
         pending.delete(message.id)
+        if (message.error === 'sign_in_again') askToSignIn()
         if (message.error) item.reject(new Failure(message.error))
         else item.resolve(message.result)
       }

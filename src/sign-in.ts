@@ -1,10 +1,46 @@
-import { call, ownerSession, passkey, signIn, supportsPasskeys } from './api/access'
+import { call, onSignInAgain, ownerSession, passkey, signIn, supportsPasskeys, touch } from './api/access'
 import { egg } from './setup/hatch'
-import { dialog, editor, problem } from './ui/dialog'
+import { dialog, editor, notice, problem } from './ui/dialog'
 import { $, button, el, reason } from './ui/dom'
 
 type Fields = Record<'bootstrap' | 'password' | 'repeat', HTMLInputElement>
-export async function login(refresh: () => Promise<unknown>) {
+/** Lies over whatever is open, so nothing the owner wrote is lost. It never repeats what was refused: someone else may have pressed it. */
+function signInAgain(withPasskey: boolean, done: () => unknown) {
+  if (document.querySelector('.sign-in-again')) return
+  const box = el('dialog', 'sign-in-again'), form = el('form'), title = el('h2', '', 'Sign in again')
+  title.id = 'sign-in-again'
+  box.setAttribute('aria-labelledby', title.id)
+  const label = el('label', '', 'Password'), password = el('input')
+  Object.assign(password, { type: 'password', name: 'password', autocomplete: 'current-password', required: true })
+  label.append(password)
+  const actions = el('div', 'actions'), confirm = el('button', 'primary', 'Sign in')
+  const attempt = async (run: () => Promise<unknown>) => {
+    confirm.disabled = true
+    try {
+      await run()
+      box.close()
+      notice('You’re signed in. Choose again what you wanted to do.')
+      done()
+    } catch (err) {
+      problem(form, reason(err))
+    } finally {
+      confirm.disabled = false
+    }
+  }
+  actions.append(button('Cancel', () => box.close(), 'secondary'))
+  if (withPasskey) actions.append(button('Use a passkey', () => attempt(() => passkey(false)), 'secondary'))
+  actions.append(confirm)
+  form.append(title, el('p', '', 'Nobody used this page for 30 minutes, so only your call stays open. The call goes on.'), label, actions)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    attempt(() => signIn(password.value, ''))
+  }
+  box.onclose = () => box.remove()
+  box.append(form)
+  document.body.append(box)
+  box.showModal()
+}
+export async function login(refresh: () => Promise<unknown>, resume: () => unknown) {
   const form = $<HTMLFormElement & Fields>('#login')
   try {
     const { create, hatched, passkey: status } = await call('/login')
@@ -34,8 +70,9 @@ export async function login(refresh: () => Promise<unknown>) {
     const renew = () => {
       if (!ownerSession() || Date.now() - lastActivity < 120000) return
       lastActivity = Date.now()
-      call('/devices').catch(() => {})
+      touch()
     }
+    onSignInAgain(() => signInAgain(!create && status === 'registered' && supportsPasskeys(), resume))
     for (const event of ['keydown', 'pointerdown']) document.addEventListener(event, renew)
     if (!create && status === 'registered' && supportsPasskeys()) {
       const use = button('Sign in with a passkey', async () => {

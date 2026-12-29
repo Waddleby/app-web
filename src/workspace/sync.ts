@@ -1,4 +1,5 @@
 import type { HistoryQuery, WorkChange } from '../api/contract'
+import { Failure } from '../api/wire'
 import { tools } from '../settings/services'
 import { dialog } from '../ui/dialog'
 import { reason } from '../ui/dom'
@@ -116,13 +117,16 @@ export async function reload(bottom = false) {
     syncStatus.textContent = store.online ? '' : 'Reconnecting…'
   } catch (err) {
     if (ticket !== store.generation) return
-    syncStatus.textContent = 'Offline · Retrying'
+    // Only the conversation of the call still loads. The next change tries again.
+    const refused = err instanceof Failure && err.code === 'sign_in_again'
+    if (refused) callUpdate()
+    syncStatus.textContent = refused ? 'Sign in again to update' : 'Offline · Retrying'
     if (!store.page) {
       content.replaceChildren()
       empty('Couldn’t load this view', reason(err))
       content.append(act('Try again', () => reload(true)))
     }
     clearTimeout(store.refreshTimer)
-    store.refreshTimer = setTimeout(() => reload(), 5000)
+    if (!refused) store.refreshTimer = setTimeout(() => reload(), 5000)
   }
 }

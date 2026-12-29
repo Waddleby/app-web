@@ -37,4 +37,4 @@ if (result) {
           : 'Go back to settings, check the OAuth client and try again.',
     ),
   )
-} else login(refresh)
+} else login(refresh, () => client.reload())

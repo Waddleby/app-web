@@ -1,3 +1,4 @@
+import { locksIn, spoke } from '../api/access'
 import { http } from '../api/wire'
 import { dialog, editor, notice } from '../ui/dialog'
 import { el, reason } from '../ui/dom'
@@ -107,6 +108,7 @@ async function begin(topic) {
   try {
     await startCall(topic)
   } catch (err) {
+    if (err?.code === 'sign_in_again') return
     if (err?.name === 'NotAllowedError')
       await callProblem('Your microphone is blocked', 'Allow the microphone for this site in your browser settings, then try again.', topic, 'Try again')
     else if (err?.name === 'NotFoundError')
@@ -117,6 +119,8 @@ async function begin(topic) {
 async function startCall(topic) {
   const {chatId, mode, capabilities} = store.page
   const features = list(capabilities?.features), linked = features.includes('callRequests')
+  // The server counts the words it hears itself. An older one locks this page after 30 minutes without a click.
+  const heardByServer = features.includes('callSession')
   const track = await navigator.mediaDevices.getUserMedia({ audio: true })
   // Another call, another owner or a locked page can happen while the browser asks for the microphone.
   if (store.voice || root.hidden || store.owner.chatId !== chatId) {
@@ -290,6 +294,8 @@ async function startCall(topic) {
       warned = true
       tell('instructions', null, 'This call ends in one minute because of its time limit. Say so in one short sentence. The caller can call again.')
     }
+    // Afterwards the transcript could not be saved anymore.
+    if (started !== undefined && locksIn() < 60_000) return end('Nobody used this page for 30 minutes, so the call ended.')
     if (now - Math.max(active, worked) >= quietLimit) return end('Nobody spoke for five minutes, so the call ended.')
     draw()
   }
@@ -391,6 +397,7 @@ async function startCall(topic) {
         }
         if (owner) {
           inputRevision++
+          if (managed && heardByServer) spoke()
           const prior = wordsToSend.at(-1)
           wordsToSend.push({text:(prior && start-prior.end>=1400 ? '\n' : '')+delta,end:stop})
           while (wordsToSend.length && wordsToSend[0].end < start - 32000) wordsToSend.shift()

@@ -118,7 +118,8 @@ export class Server {
       if (reply === null) return
       if (reply instanceof Error) {
         const [status, code] = reply.message.split(' ')
-        return route.fulfill({ status: Number(status) || 500, json: { error: code ?? 'fixture' } })
+        const headers = code === 'sign_in_again' ? { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication"' } : undefined
+        return route.fulfill({ status: Number(status) || 500, headers, json: { error: code ?? 'fixture' } })
       }
       return reply === undefined ? route.fulfill({ status: 204 }) : route.fulfill({ json: reply })
     })
