@@ -72,6 +72,7 @@ export class Server {
       case 'document.get': return data.documentPage
       case 'work.get': return data.workPage(Object.values(data.items).find((w) => w.id === body.id)!)
       case 'activity.list': case 'GET /v1/chat/activity': return data.activity
+      case 'lab.review': case 'GET /v1/chat/lab': return data.labPage
       case 'chat.send': case 'work.change': return { ...data.history, messages: [] }
       case 'GET /v1/settings/login': return data.enrollment
       case 'POST /v1/settings/login': return data.session

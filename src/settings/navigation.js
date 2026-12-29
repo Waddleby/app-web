@@ -22,7 +22,7 @@ const sections = [
   ['day', 'Your Day', 'work hours quiet hours brief morning notification attention learned undo background proactive balanced web research follow-ups pause login codes privacy gmail'],
   ['links', 'Linked', 'linked work personal account area sender topic day vacation rules'],
   ['journeys','Places & Travel','weather holidays journeys sbb maps tickets routes'],
-  ['activity', 'Activity', 'history usage debug messages'],
+  ['activity', 'Activity', 'history usage debug messages decision lab screening filter votes missed updates'],
   ['security', 'Security', 'login password sign-in passkeys'],
   ['devices', 'Devices', 'pair code phone mac tablet revoke'],
 ]
@@ -37,7 +37,7 @@ $('#lock-session').onclick = () => $('#lock').click()
 function choose(key) {
   if (!canLeave()) return
   history.replaceState(null, '', key ? '#settings/' + key : '#settings')
-  showSettings(key)
+  showSettings(key.split('/')[0])
   if (!phone.matches) $('#page-title').focus({ preventScroll: true })
 }
 
@@ -63,8 +63,14 @@ function navigation(active) {
   }
   if (!nav.childElementCount) nav.append(el('p', 'empty', 'No matching settings'))
 }
+// A page below Activity with an address of its own.
+const labPage = '#settings/activity/decisions'
+export function openLab() {
+  choose('activity/decisions')
+}
 function showSettings(requested) {
-  const [key, title] = sections.find(([id]) => id === requested) || sections[0]
+  const lab = location.hash === labPage
+  const [key, name] = sections.find(([id]) => id === requested) || sections[0], title = lab ? 'Decision Lab' : name
   const utility = key === 'activity'
   const libraryPage = ['connectors', 'skills'].includes(key)
   $('#profile').replaceChildren()
@@ -78,7 +84,7 @@ function showSettings(requested) {
   $('#utility').hidden = !utility
   $('#plugins').hidden = !libraryPage
   navigation(showIndex ? '' : key)
-  client.preferences(utility || ['day', 'links'].includes(key) ? key : null)
+  client.preferences(lab ? 'decisions' : utility || ['day', 'links'].includes(key) ? key : null)
   if (libraryPage) library.show(app.state, title)
   else if (!utility) display(key)
   if (!panel.open) panel.show()
@@ -101,10 +107,11 @@ export function closeSettings() {
 $('#close-settings').onclick = () => closeSettings()
 const inSection = () => phone.matches && !panel.classList.contains('index-only')
 function backLabel() {
-  $('#back').ariaLabel = $('#back').title = inSection() ? 'Back to settings' : 'Back to chats'
+  $('#back').ariaLabel = $('#back').title = !inSection() ? 'Back to chats' : location.hash === labPage ? 'Back to Activity' : 'Back to settings'
 }
 $('#back').onclick = () => {
   if (!inSection()) return openSidebar()
+  if (location.hash === labPage) return choose('activity')
   choose('')
   $('#settings-nav button')?.focus()
 }

@@ -1,10 +1,12 @@
 import { http } from '../api/wire'
 import { savedLinks } from '../settings/links'
+import { openLab } from '../settings/navigation'
 import { drawPace } from '../settings/pace'
 import { editor } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { list, pretty, when } from '../ui/format'
 import { insights } from './insights'
+import { decisionLab } from './lab'
 import { act, disclosure, div, item, show } from './parts'
 import { basis, costLabel, estimate } from './prices'
 import { store } from './store'
@@ -17,6 +19,7 @@ export function preferences(key) {
   const request = ++preferenceLoad
   const pane = $('#utility'),
     actions = $('#pane-tools')
+  if (key === 'decisions' && store.page) return decisionLab(pane, actions)
   pane.replaceChildren()
   actions.replaceChildren()
   if (key === 'links') {
@@ -88,6 +91,7 @@ function activityView(content, toolbar, activity, usage) {
     build(rows)
     content.append(fold)
   }
+  item(content, 'Decision Lab', 'Compare what screening voted with what was decided', openLab)
   const briefs = list(store.ws.activeBriefs)
   const plans = list(store.ws.briefPlans)
   const ratings = list(store.ws.researchRatings)
