@@ -351,6 +351,10 @@ form.browse-ask {
   box-shadow: 0 0 0 1px light-dark(var(--ink), transparent);
 }
 @media (max-width: 600px) {
+  /* A name that stops after five letters says nothing. The tabs scroll. */
+  .browse-tab.is-next {
+    min-width: 140px;
+  }
   /* The names of the jobs need the room. */
   .browse-tab b,
   #workspace .browse-bar .is-forward {
