@@ -211,6 +211,15 @@ body.in-workspace > :is(main, header) {
   max-width: 95%;
   overflow-wrap: anywhere;
 }
+#workspace .session-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.session-line svg { width: 14px; height: 14px; }
+@media (pointer: coarse) {
+  #workspace .session-line { min-height: 44px; }
+}
 .mine .msg-meta {flex-direction:row-reverse;padding-inline:9px}
 
 .mine .msg-meta time {order:2}

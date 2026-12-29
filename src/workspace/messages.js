@@ -16,7 +16,7 @@ import { act, div, item, prose, show, words } from './parts'
 import { birdState, showActivity } from './presence'
 import { asked, find, openPrompt, promptRow, promptView, rows as promptRows } from './prompts'
 import { scheduleView } from './schedules'
-import { researchOf, resultEntry, resultOf, sessionEntry } from './session'
+import { researchOf, resultLine, resultOf, sessionEntry } from './session'
 import { loaded, ordered, spoken } from './spoken'
 import { drafts, store, unsavedCalls, voiceRetries } from './store'
 import { draw, historyPage, work } from './sync'
@@ -114,14 +114,14 @@ export function message(m, receipt, place = () => [], spokenHere = []) {
   if (m.file && m.moreImages?.length) pictures(box, [m.file, ...m.moreImages])
   else if (m.file) fileRow(box, m.file)
   for (const d of list(m.documents)) item(box, d.title, 'Open document', () => documentView(d))
-  const result = resultOf(m)
-  if (result) box.append(resultEntry(result, m))
   const placed = place(box, m)
   for (const p of prompts) box.append(promptView(p))
   const code = m.loginCode && codeCard(m.loginCode)
   if (code) box.append(code)
   if (m.widget) box.append(widgetCard(m.widget))
   if (m.jobs) box.append(...jobCards(m, places))
+  const result = resultOf(m)
+  if (result) box.append(resultLine(result, m))
   for (const { label, note, open, kind } of outcomes(m, placed)) box.append(act((kind ? label + ' · ' + note : label) + ' ›', open, 'inline-link'))
   if (m.memoriesSaved || m.memoriesSuggested)
     box.append(
