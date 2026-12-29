@@ -175,13 +175,21 @@ export function workView(id: string) {
   outline()
   syncWork()
 }
+/** How an item that left the list ended, as far as this page knows. */
+function ending(w: WorkItem) {
+  const asked = w.kind === 'reply' ? store.page?.messages.find((m) => m.id === w.id) : undefined, stopped = store.page?.messages.some((m) => m.replyTo === w.id && m.body === 'Stopped this reply.')
+  if (asked?.state === 'failed') return { phase: 'failed', line: 'Couldn’t finish. Try again in the chat.' }
+  if (stopped) return { phase: 'stopped', line: 'Stopped' }
+  if (asked && asked.state !== 'completed') return { phase: 'working', line: 'Started again in the chat' }
+  return { phase: 'done', line: w.kind === 'reply' && !asked ? 'Not running anymore' : 'Finished' }
+}
 /** Called after each refresh. The page changes only when its own item did. */
 export function syncWork() {
   const here = shownItem
   if (!here || !store.ws) return
   const latest = workItem(here.id)
   // An answered question or a finished one-time check leaves the list. Say so instead of closing the page.
-  here.item = latest ?? { ...here.item, group: 'closed', phase: 'done', line: 'Finished', nextAt: undefined, promptId: undefined, actions: {} }
+  here.item = latest ?? { ...here.item, group: 'closed', ...ending(here.item), nextAt: undefined, promptId: undefined, actions: {} }
   paint(here)
   outline()
   if (here.page === store.page) return

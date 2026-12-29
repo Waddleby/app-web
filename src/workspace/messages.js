@@ -268,8 +268,8 @@ export function timeline() {
       for (const group of approvals) if (group[0].groupId === m.replyTo) showApproval(group)
     }
   }
-  // While a long reply runs, its card asks.
-  for (const group of approvals) if (!list(store.ws.work).some((w) => w.kind === 'reply' && w.id === group[0].groupId && w.topicId === (store.topic || store.page.chatId))) showApproval(group)
+  // While a long reply runs, its card asks, if its question is loaded.
+  for (const group of approvals) if (!content.querySelector(`.card.is-reply[data-job="${group[0].groupId}"]`)) showApproval(group)
   for (const request of voiceRetries.values()) {
     if (request.chatId !== store.page.chatId || (request.topicId || '') !== store.topic) continue
     const box = div('message mine')
