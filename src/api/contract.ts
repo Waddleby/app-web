@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.6.0'
+export const contractVersion = '1.8.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -649,6 +649,7 @@ export interface Contract {
   TravelSnapshot?: TravelSnapshot
   TravelPage?: TravelPage
   SetupProgress?: SetupProgress
+  PlanModel?: PlanModel
   PlanStatus?: PlanStatus
   PlanStart?: PlanStart
   GatewayResult?: GatewayResult
@@ -783,6 +784,7 @@ export interface Contract {
   Workspace?: Workspace
   ProjectChoice?: ProjectChoice
   Commitment?: Commitment
+  WorkspaceUpdate?: WorkspaceUpdate
   Connection?: Connection
   DeliveryRule?: DeliveryRule
   Highlight?: Highlight
@@ -1259,6 +1261,10 @@ export interface HistoryQuery {
   before?: number
   after?: number
   workspace?: 1
+  /**
+   * With the workspaceTag feature, the tag of the snapshot the client has.
+   */
+  workspaceTag?: string
   scope?: Identifier
 }
 export interface ById {
@@ -2760,8 +2766,15 @@ export interface TravelPage {
 export interface SetupProgress {
   stage: 'unconfigured' | 'preparing' | 'introduction' | 'memory' | 'apps' | 'ready' | 'incomplete' | 'deferred'
 }
+export interface PlanModel {
+  model: string
+  for: string[]
+  optional?: boolean
+  available: boolean
+}
 export interface PlanStatus {
   status: 'connected' | 'disconnected' | 'unavailable' | 'codex' | 'codex_connected'
+  models?: PlanModel[]
 }
 export interface PlanStart {
   url: string
@@ -3219,6 +3232,11 @@ export interface Page {
   topicMemory?: MemorySnapshot
   usage?: Usage
   workspace?: Workspace
+  /**
+   * Names the content of the snapshot. Opaque.
+   */
+  workspaceTag?: string
+  workspaceUpdate?: WorkspaceUpdate
 }
 export interface WorkDetail {
   item: WorkItem
@@ -5193,6 +5211,13 @@ export interface Routine {
   transition?: string
   unless?: string[]
   window?: string
+}
+/**
+ * Sent instead of workspace when the request named its tag. The snapshot the client has stays, with this version and these connections.
+ */
+export interface WorkspaceUpdate {
+  version: number
+  connections: Connection[]
 }
 /**
  * Everything the owner approves. Without exact, or with a field this client cannot show, turn Approve off.

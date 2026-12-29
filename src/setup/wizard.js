@@ -3,7 +3,20 @@ import { voicePanel, voiceDraft, voiceName } from '../settings/voices'
 import { call } from '../api/access'
 import { hatch, birdColor, eggHeader } from './hatch'
 
-export function chatGPT(root, { el, button }, connected) {
+// The plan's models and who uses them. Setup only names what is missing.
+function planModels(el, models, everything) {
+  const list = el('ul', 'plan-models')
+  for (const m of models) {
+    if (m.available && !everything) continue
+    const row = el('li', m.available ? '' : m.optional ? 'optional' : 'missing')
+    const state = m.available ? 'In your plan' : m.optional ? 'Not in your plan, so another model takes over' : 'Not in your plan, so this work fails'
+    row.append(el('strong', '', m.model), el('span', '', state), el('small', '', 'Used for ' + m.for.join(', ')))
+    list.append(row)
+  }
+  return list
+}
+
+export function chatGPT(root, { el, button }, connected, everything = false) {
   const box = el('div', 'plan-link')
   const status = el('p', '', 'Checking this server…')
   status.setAttribute('role', 'status')
@@ -13,9 +26,9 @@ export function chatGPT(root, { el, button }, connected) {
   async function check() {
     controls.replaceChildren()
     status.textContent = 'Checking this server…'
-    let result
+    let result, models = []
     try {
-      result = (await call('/plan')).status
+      ;({ status: result, models = [] } = await call('/plan'))
     } catch {
       result = 'unavailable'
     }
@@ -25,6 +38,8 @@ export function chatGPT(root, { el, button }, connected) {
     if (ready) {
       status.textContent = result === 'connected' ? 'ChatGPT is connected' : 'Connected through Codex'
       box.classList.add('connected')
+      const list = planModels(el, models, everything)
+      if (list.childElementCount) box.append(list)
       return
     }
     const retry = button('Check again', check, 'secondary')
