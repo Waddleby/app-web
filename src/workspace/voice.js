@@ -48,6 +48,20 @@ export async function saveCall(record, heard = unsavedCalls.get(record.id)?.hear
   if (unsavedCalls.has(record.id)) draw()
   else if (record.chatId === store.page.chatId) await reload(true)
 }
+// A forgotten call costs money and keeps the microphone on, so it ends by itself. A television nearby counts as talk,
+// which is why there is a longest call too.
+const quietLimit = 5 * 60_000, longest = 60 * 60_000
+// OpenAI has no way back into a session, so a lost connection gets this long to return by itself.
+const patience = 20_000
+const lostCall = 'The connection was lost, so the call ended.'
+const endings = {
+  connection_lost: lostCall,
+  expired: 'The call reached OpenAI’s time limit.',
+  content: 'OpenAI’s safety filter ended the call.',
+}
+/** The provider's own name for an error, and never its message, which can repeat what was said. */
+const errorName = (event) => /^[a-z_]{1,64}$/.exec(event.error?.code)?.[0] ?? 'unknown'
+
 /** Asks first. The microphone stays off until the owner starts the call. */
 export function callVoice() {
   if (store.voice) return
@@ -117,9 +131,25 @@ async function startCall(topic) {
   const wordsToSend = [], told = new Map(), toldCards = new Set()
   let cards = []
   let heard = 0, interrupted = false, playing = false, greeting, opener
-  let connected = false, muted = false
+  let connected = false, muted = false, away, active = performance.now(), warned = false, refused = ''
+  const results = new Set()
+  let mic = track.getAudioTracks()[0], sender
+  /** A headset that was unplugged takes its microphone along. The next one starts as muted as this one was. */
+  async function replug() {
+    if (ended) return
+    try {
+      const [next] = (await navigator.mediaDevices.getUserMedia({ audio: true })).getAudioTracks()
+      if (ended) return next.stop()
+      next.enabled = !muted
+      next.onended = replug
+      mic = next
+      await sender.replaceTrack(next)
+    } catch {
+      notice('Your microphone is gone. Connect one and call again.')
+    }
+  }
   function draw() {
-    const status = !connected ? 'connecting' : store.voice?.speaking && !interrupted ? 'speaking' : waiting() ? 'working' : 'listening'
+    const status = away ? 'reconnecting' : !connected ? 'connecting' : store.voice?.speaking && !interrupted ? 'speaking' : waiting() ? 'working' : 'listening'
     view.draw({
       status, muted, quiet: interrupted, seconds: started === undefined ? 0 : Math.floor((performance.now() - started) / 1000),
       turns: record.turns, researching: researching(), cards,
@@ -134,7 +164,9 @@ async function startCall(topic) {
   }
   function tell(type, id, content) {
     if (ended || channel.readyState !== 'open') return
-    channel.send(JSON.stringify({type:'session.' + type + '.append', event_id:uuid(), delegation_id:id, content}))
+    const event = uuid()
+    if (type === 'commentary') results.add(event)
+    channel.send(JSON.stringify({type:'session.' + type + '.append', event_id:event, delegation_id:id, content}))
   }
   // The voice knows what is on screen, so it answers a follow-up at once and doesn't read the card out.
   function tellCards() {
@@ -222,10 +254,24 @@ async function startCall(topic) {
       }
     },650)
   }
-  const end = (lost) => {
+  /** Work that still runs counts as use, because its result is spoken. */
+  function check() {
+    const now = performance.now()
+    if (waiting() || researching()) active = now
+    if (started !== undefined && now - started >= longest) return end('Calls end after an hour. Call again to continue.')
+    if (started !== undefined && !warned && now - started >= longest - 60_000) {
+      warned = true
+      tell('instructions', null, 'This call ends in one minute because of its time limit. Say so in one short sentence. The caller can call again.')
+    }
+    if (now - active >= quietLimit) return end('Nobody spoke for five minutes, so the call ended.')
+    draw()
+  }
+  /** Without a reason the owner hung up. */
+  const end = (why) => {
     if (ended) return
     ended = true
     clearInterval(clock)
+    clearTimeout(away)
     clearTimeout(handoffTimer)
     clearTimeout(opener)
     pendingWork.clear()
@@ -233,7 +279,7 @@ async function startCall(topic) {
       record.seconds = Math.max(0, Math.floor((performance.now() - started) / 1000))
       record.turns = record.turns.filter(line => line.text.trim()).sort((a,b) => a.startMs - b.startMs)
     }
-    track.getTracks().forEach((t) => t.stop())
+    mic.stop()
     peer.close()
     audio.srcObject = null
     view.close()
@@ -241,15 +287,17 @@ async function startCall(topic) {
     if (started === undefined) showActivity()
     else saveCall(record, heard)
     renderHeader()
-    if (!lost) return
-    if (started === undefined) callProblem('Couldn’t connect to ' + store.ws.identity.name, 'Check your connection, then try again.', topic, 'Try again')
-    else callProblem('Call disconnected', 'The connection closed, so the call ended. ' + store.ws.identity.name + ' keeps working on what you asked.', topic, 'Call again')
+    if (!why) return
+    if (refused === 'insufficient_quota') why = 'Check your OpenAI credits.'
+    if (started === undefined) callProblem('Couldn’t connect to ' + store.ws.identity.name, why === lostCall ? 'Check your connection, then try again.' : why, topic, 'Try again')
+    else callProblem('Call ended', why + ' ' + store.ws.identity.name + ' keeps working on what you asked.', topic, 'Call again')
   }
   const view = showCall({
     topic,
     mute() {
       muted = !muted
-      track.getAudioTracks()[0].enabled = !muted
+      mic.enabled = !muted
+      active = performance.now()
       draw()
     },
     quiet() {
@@ -266,7 +314,7 @@ async function startCall(topic) {
     },
     end: () => end(),
   })
-  const clock = setInterval(draw, 1000)
+  const clock = setInterval(check, 1000)
   store.voice = { id: record.id, before: new Set(store.prompts.map((p) => p.id)), topic, end: () => end(), sync, questions, waiting, redraw: draw }
   showActivity()
   renderHeader()
@@ -277,24 +325,31 @@ async function startCall(topic) {
       audio.play().catch(() => notice('Enable audio to hear the call.'))
     }
     peer.onconnectionstatechange = () => {
-      if (peer.connectionState === 'connected') connected = true
+      if (peer.connectionState === 'connected') {
+        connected = true
+        clearTimeout(away)
+        away = undefined
+      }
+      // The browser keeps trying. The microphone stays as the owner left it.
+      if (peer.connectionState === 'disconnected') away ??= setTimeout(() => end(lostCall), patience)
       draw()
-      if (['failed', 'disconnected'].includes(peer.connectionState)) end(true)
+      if (peer.connectionState === 'failed') end(lostCall)
     }
-    channel.onclose = () => end(true)
+    channel.onclose = () => end(lostCall)
     channel.onmessage = (e) => {
       if (ended) return
       const event = JSON.parse(e.data)
       if (event.event_id && seen.has(event.event_id)) return
       if (event.event_id) seen.add(event.event_id)
       if (event.type === 'session.started') {
-        started ??= performance.now()
+        started ??= active = performance.now()
         greetWhenReady()
       }
       if (event.type === 'session.input_transcript.delta' || event.type === 'session.output_transcript.delta') {
         const {start_ms: start, end_ms: stop, delta} = event
         if (started === undefined || !Number.isInteger(start) || !Number.isInteger(stop) ||
             start < 0 || stop < start || typeof delta !== 'string' || !delta) return
+        active = performance.now()
         const owner = event.type === 'session.input_transcript.delta'
         // A speaker's final punctuation can arrive during the next response.
         if (/^[.?!…。？！]+$/u.test(delta.trim())) {
@@ -328,9 +383,17 @@ async function startCall(topic) {
         showActivity()
       }
       if (event.type === 'session.delegation.created') delegate(event)
-      if (event.type === 'session.closed' || event.type === 'error') end(true)
+      if (event.type === 'session.closed') end(endings[event.reason] ?? 'The call was closed.')
+      if (event.type === 'error') {
+        refused = errorName(event)
+        console.warn('Voice call error', refused)
+        // Before the start it is a refusal. Later the session goes on, and session.closed or the connection says when it is over.
+        if (started === undefined) end('OpenAI didn’t start the call.')
+        else if (results.delete(event.error?.client_event_id)) notice(store.ws.identity.name + ' couldn’t say a result. It’s in the chat.')
+      }
     }
-    track.getTracks().forEach((t) => peer.addTrack(t, track))
+    sender = peer.addTrack(mic, track)
+    mic.onended = replug
     await peer.setLocalDescription(await peer.createOffer())
     const result = await http('/voice', {
       chatId,

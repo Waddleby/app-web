@@ -20,7 +20,7 @@ export interface CallControls {
   end(): void
 }
 export interface CallState {
-  status: 'connecting' | 'listening' | 'speaking' | 'working'
+  status: 'connecting' | 'reconnecting' | 'listening' | 'speaking' | 'working'
   muted: boolean
   quiet: boolean
   /** Background research from this call. The conversation goes on meanwhile. */
@@ -31,7 +31,7 @@ export interface CallState {
   cards?: ShownCard[]
 }
 interface Turn { owner: boolean; text: string }
-const statuses = { connecting: 'Connecting…', listening: 'Listening', speaking: 'Speaking', working: 'Working' }
+const statuses = { connecting: 'Connecting…', reconnecting: 'Reconnecting…', listening: 'Listening', speaking: 'Speaking', working: 'Working' }
 
 /** Sets a label without replacing the button, so a refresh never takes the focus. */
 function write(target: Element, text: string) {
@@ -257,7 +257,7 @@ export function showCall(controls: CallControls) {
     const { status, muted, quiet: silent, researching, seconds, turns } = state, name = store.ws.identity.name
     const time = duration(seconds), whole = !screen.hidden
     const deaf = muted && status === 'listening'
-    const doing = deaf ? 'Microphone muted' : silent && status !== 'working' ? 'Voice off' : researching && status === 'listening' ? 'Listening and researching' : statuses[status]
+    const doing = status === 'reconnecting' ? statuses[status] : deaf ? 'Microphone muted' : silent && status !== 'working' ? 'Voice off' : researching && status === 'listening' ? 'Listening and researching' : statuses[status]
     const waiting = callQuestions(), next = waiting[0], version = next ? [next.id, store.topic, waiting.length].join() : ''
     // Another conversation that is open already shows its own question.
     const from = next && (next.topicId === store.owner.chatId ? '' : next.topicId)

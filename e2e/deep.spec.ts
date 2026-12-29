@@ -9,14 +9,17 @@ async function fakeCall(page: Page, server: Server) {
   server.replies.set('POST /v1/chat/calls', {})
   await page.addInitScript(() => {
     const w = window as any
-    const track = { stop() { w.stopped = true }, enabled: true }
-    navigator.mediaDevices.getUserMedia = async () => { w.asked = true; return { getTracks: () => [track], getAudioTracks: () => [track] } as any }
-    w.track = track
+    navigator.mediaDevices.getUserMedia = async () => {
+      const track = w.track = { stop() { w.stopped = true }, enabled: true }
+      w.asked = true
+      return { getTracks: () => [track], getAudioTracks: () => [track] } as any
+    }
     w.RTCPeerConnection = class {
       connectionState = 'new'
+      constructor() { w.peer = this }
       localDescription = { sdp: 'offer' }
       createDataChannel() { return (w.channel = { readyState: 'open', sent: [], send(v: string) { this.sent.push(JSON.parse(v)) } }) }
-      addTrack() {}
+      addTrack() { return { async replaceTrack() {} } }
       close() {}
       async createOffer() { return {} }
       async setLocalDescription() {}
@@ -101,6 +104,36 @@ test('the server sends the requests of a managed call, and this page repeats non
   await expect(call).toContainText('Listening')
   expect(server.sent('chat.send')).toEqual([])
   expect(await page.evaluate(() => JSON.stringify((window as any).channel.sent))).not.toContain('Two trains fit.')
+})
+
+test('a call outlives an error and a short drop with the microphone as it was, and a forgotten one ends', async ({ page, server, open }) => {
+  const hear = await fakeCall(page, server)
+  const network = (state: string) => page.evaluate((state) => {
+    const { peer } = window as any
+    peer.connectionState = state
+    peer.onconnectionstatechange()
+  }, state)
+  const microphone = () => page.evaluate(() => [(window as any).track.enabled, !!(window as any).stopped])
+  await open()
+  const call = await startCall(page)
+  await hear({ type: 'session.started' }, said('input', 0, 'Hello.'), { type: 'error', error: { code: null, message: 'private words' } })
+  await expect(call).toContainText('Listening')
+  await call.getByRole('button', { name: 'Mute', exact: true }).click()
+  await network('disconnected')
+  await expect(call).toContainText('Reconnecting…')
+  await page.clock.runFor(15_000)
+  await network('connected')
+  await expect(call).toContainText('Microphone muted')
+  expect(await microphone()).toEqual([false, false])
+  // Another microphone takes over, as muted as the one before.
+  await page.evaluate(() => (window as any).track.onended())
+  // The time of the drop is over and must not count later.
+  await page.clock.runFor(4 * 60_000)
+  expect(await microphone()).toEqual([false, false])
+  await page.clock.runFor(70_000)
+  await expect(page.getByText('Nobody spoke for five minutes')).toBeVisible()
+  expect(await microphone()).toEqual([false, true])
+  await expect.poll(() => server.sent('POST /v1/chat/calls')).toMatchObject([{ turns: [{ owner: true, text: 'Hello.' }] }])
 })
 
 test('a call transcript that could not be saved stays and is sent again unchanged', async ({ page, server, open }) => {
