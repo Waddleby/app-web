@@ -79,6 +79,12 @@ export function staysInCall() {
   }
   return true
 }
+/** A reply that was being written or saved is about to load, so its turn shows no more work. Any other turn may still run. */
+function over(id: string) {
+  const last = phases.get(id)
+  if (last?.phase === 'writing' || last?.phase === 'finishing') phases.set(id, { ...last, writes: false, ended: true })
+  else phases.delete(id)
+}
 function open(state: SettingsPanel) {
   if (store.owner?.chatId!==state.chatId) {
     for (const kept of [textDrafts, answers, attempts]) kept.clear()
@@ -109,14 +115,15 @@ function open(state: SettingsPanel) {
   store.page = null as unknown as OpenPage
   store.older = []
   store.more = false
+  showActivity()
   foot.replaceChildren()
   content.replaceChildren(el('p', 'loading', 'Loading…'))
   if (!store.api) {
     store.api = connect(
       schedule,
       (msg) => {
-        if (!msg.replyTo) phases.clear()
-        else if (!msg.phase) phases.delete(msg.replyTo)
+        if (!msg.replyTo) for (const id of phases.keys()) over(id)
+        else if (!msg.phase) over(msg.replyTo)
         else {
           // Between the last word and the saved reply the server is finishing. Some turns finish without writing.
           const writes = msg.phase === 'writing' || (msg.phase === 'finishing' && !!phases.get(msg.replyTo)?.writes)

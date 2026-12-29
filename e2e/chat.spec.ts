@@ -1,5 +1,5 @@
-import { approval, chatId, history, railTopic } from './fixtures'
-import { appears, expect, test } from './server'
+import { approval, browserReply, browserWork, chatId, history, id, now, railTopic } from './fixtures'
+import { appears, expect, type Server, test } from './server'
 
 const composer = 'Message Pip'
 const decide = 'POST /v1/chat/prompts'
@@ -180,4 +180,67 @@ test('images from a failed send are kept, and sent once', async ({ page, server,
   expect(second).toEqual(first)
   expect(first).toMatchObject({ file: { name: 'room.png' }, moreImages: [{ name: 'plan.png' }] })
   expect([...new Set(server.sent('file.put').map((p) => p.id))]).toEqual([first!.commandId, first!.moreImages[0].id])
+})
+
+/** Main Chat with a message that Pip works on, and optionally a job in the browser. */
+function working(job = false) {
+  const page = structuredClone(job ? browserReply : history) as any
+  page.messages.push({ id: id(24), seq: 44, rev: 1, author: 'owner', state: 'running', createdAt: now, body: 'Any mail about Friday?' })
+  if (job) {
+    const work = browserWork('working', 'Looking for a table on Friday')
+    page.workspace.browserWork = [work]
+    page.workspace.work = [...(page.workspace.work ?? []), { id: work.id, topicId: chatId, kind: 'browser' }]
+  }
+  return page
+}
+const progress = (server: Server, frame: object) => { for (const s of server.sockets) s.send(JSON.stringify(frame)) }
+
+for (const load of ['slow', 'failing']) for (const shows of ['step', 'job', 'dots']) test(`no ${shows} of the last chat stays during a ${load} load`, async ({ page, server, open }) => {
+  const main = working(shows === 'job'), step = page.locator('#who-step'), dots = page.locator('.typing'), spoken = page.locator('.reply-status').first()
+  if (shows === 'job') main.messages.pop()
+  const missing = () => load === 'slow' ? null : Error('500 fixture')
+  server.replies.set('chat.history', (q: { scope: string }) => q.scope === railTopic ? missing() : main)
+  await open()
+  await expect.poll(() => server.sockets.length).toBeGreaterThan(0)
+  if (shows !== 'job') progress(server, { event: 'chat.preview', replyTo: id(24), text: '', phase: shows === 'dots' ? 'writing' : 'reading', activity: shows === 'dots' ? undefined : 'mail' })
+  if (shows === 'dots') await expect(dots).toBeVisible()
+  else await appears(page, step.getByText(shows === 'job' ? 'Looking for a table on Friday' : 'Reading your mail'))
+  if (shows === 'step') await expect(spoken).toHaveText('Pip: Reading your mail')
+  server.replies.set('GET /v1/chat', missing())
+  await page.getByRole('button', { name: 'Chats' }).click()
+  await page.getByRole('link', { name: 'Rail trip' }).click()
+  for (const seconds of [0, 1, 3]) {
+    await page.clock.runFor(seconds * 1000)
+    await expect(page.locator('.has-step')).toHaveCount(0)
+    await expect(step).toHaveText('')
+    await expect(dots).toHaveCount(0)
+    await expect(spoken).toHaveText('')
+  }
+})
+
+test('dots show only while Pip writes, and nothing takes their place before the reply', async ({ page, server, open }) => {
+  const main = working(), step = page.locator('.has-step #who-step'), dots = page.locator('.typing'), spoken = page.locator('.reply-status').first()
+  server.replies.set('chat.history', main)
+  await open()
+  await expect.poll(() => server.sockets.length).toBeGreaterThan(0)
+  progress(server, { event: 'chat.preview', replyTo: id(24), text: '', phase: 'reading', activity: 'mail' })
+  await appears(page, step.getByText('Reading your mail'))
+  await expect(dots).toHaveCount(0)
+  progress(server, { event: 'chat.preview', replyTo: id(24), text: '', phase: 'writing' })
+  await expect(dots).toBeVisible()
+  await expect(dots).toHaveText('')
+  await expect(step).toHaveCount(0)
+  await expect(spoken).toHaveText('')
+  progress(server, { event: 'chat.preview', replyTo: id(24), text: '', phase: 'finishing' })
+  await expect(dots).toBeVisible()
+  // One frame ends this reply and the next one says that no reply runs. The page still shows the message as running.
+  progress(server, { event: 'chat.preview', replyTo: id(24), text: '' })
+  progress(server, { event: 'chat.preview.clear' })
+  await expect(dots).toHaveCount(0)
+  await page.clock.runFor(4000)
+  await expect(step).toHaveCount(0)
+  await expect(spoken).toHaveText('')
+  // The same turn can go on after all.
+  progress(server, { event: 'chat.preview', replyTo: id(24), text: '', phase: 'reading', activity: 'calendar' })
+  await appears(page, step.getByText('Reading your calendar'))
 })

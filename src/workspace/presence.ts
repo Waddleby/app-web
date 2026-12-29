@@ -39,17 +39,23 @@ export function birdState(): Pose {
   return store.ws.paused ? 'sleeping' : 'idle'
 }
 export function showActivity() {
-  if (!store.page || !store.ws) return
+  // Nothing of the last conversation stays while another one loads.
+  if (!store.page || !store.ws) {
+    showBubble(false)
+    showStep(undefined, false)
+    return stepLine.replaceChildren()
+  }
   const state = birdState()
   pose(root, state)
   title.setAttribute('aria-label', (store.topic ? topicName(store.topic) : store.ws.identity.name) + ' · ' + state)
   // The caller hears an answer from a running call.
   const heard = (m: { callId?: string }) => !!m.callId && m.callId === store.voice?.id
   // A task shows its own card. Without a connection nobody knows whether the turn still runs.
-  const turn = store.online ? activeTurns().find((m) => m.state === 'running' && !heard(m) && !store.ws.tasks.some((t) => t.turnId === m.id)) : undefined
+  const turn = store.online ? activeTurns().find((m) => m.state === 'running' && !heard(m) && !phases.get(m.id)?.ended && !store.ws.tasks.some((t) => t.turnId === m.id)) : undefined
   const progress = turn && phases.get(turn.id)
+  const works = !!turn && !progress?.writes
   showBubble(!!progress?.writes)
-  showStep(turn && !progress?.writes ? stepOf(progress?.activity) : jobStep(), !!turn)
+  showStep(works ? stepOf(progress?.activity) : jobStep(), works)
 }
 
 interface Step { icon: string; text: string }
