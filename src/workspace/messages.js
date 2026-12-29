@@ -261,6 +261,8 @@ export function timeline() {
     const going = content.lastElementChild.querySelector('.card.is-reply')
     if (going) {
       const row = div('message going-on')
+      // Right below the question its words would only repeat it.
+      going.classList.toggle('is-below', m === rows.at(-1) && !drafts.get(store.topic)?.sending)
       row.append(going)
       content.append(row)
     }
