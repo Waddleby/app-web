@@ -5661,6 +5661,10 @@ export interface BrowserRun {
     label: string
     site: string
     /**
+     * The tab of the job, such as t2. Name the site with a step if a job used several.
+     */
+    tab?: string
+    /**
      * What the step acted on, in pixels of its picture.
      */
     box?: {
@@ -5795,6 +5799,10 @@ export interface BrowserWindow {
    */
   driver: 'you' | 'pip'
   loading: boolean
+  /**
+   * Set on the tab where a job works now. A job can have five. Follow it while the owner looks at the job, unless they chose another tab.
+   */
+  current?: boolean
 }
 /**
  * One action of the assistant, written by the server from what happened and never by a model.
@@ -5806,12 +5814,16 @@ export interface BrowserStep {
    */
   n: number
   /**
-   * open, read, look, click, type, choose, scroll, back, share, which names a detail about the owner that the site got, form, which prepared a form for the owner, send, which sent it, or block, which stopped something, such as a page of another site after a sign-in. Show the label alone for an unknown one.
+   * open, read, look, click, type, choose, scroll, back, share, which names a detail about the owner that the site got, form, which prepared a form for the owner, send, which sent it, switch or close, which name the site of a tab, or block, which stopped something, such as a page of another site after a sign-in. Show the label alone for an unknown one.
    */
   kind: string
   state: 'doing' | 'done' | 'failed'
   label: string
   box?: BrowserBox
+  /**
+   * The tab of the job, such as t2. A name is never used again.
+   */
+  tab?: string
   at: string
 }
 export interface ChatHistoryRequest {

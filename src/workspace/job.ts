@@ -52,8 +52,11 @@ type Entry = { at: string; author?: 'pip' | 'you'; text: string; failed?: boolea
 type Said = BrowserRun['messages'][number]
 /** What the owner approved or declined, as it stood on the page. */
 export const decision = ({ decision: d }: Said) => !d || d.kind === 'answer' ? [] : [...(d.button ? [`“${d.button}”`] : []), ...list(d.summary), ...list(d.details).map((v) => (v.label ? v.label + ': ' : '') + v.value), ...(d.unsure ? ['It’s unclear whether this was sent.'] : [])]
-export function entries(steps: Pick<BrowserStep, 'at' | 'kind' | 'state' | 'label'>[], messages: BrowserRun['messages']): Entry[] {
-  return [...steps.map((s) => ({ at: s.at, text: stepText(s), failed: s.state === 'failed' })), ...messages.map((m) => ({ at: m.at, author: m.author, text: m.body, more: decision(m) }))]
+export function entries(steps: (Pick<BrowserStep, 'at' | 'kind' | 'state' | 'label' | 'tab'> & { site?: string })[], messages: BrowserRun['messages']): Entry[] {
+  // With several tabs, "Read" or "Scrolled" alone doesn't say where.
+  const several = new Set(steps.map((s) => s.tab)).size > 1
+  const where = (s: { site?: string; kind: string }) => several && s.site && !['open', 'switch', 'close'].includes(s.kind) ? ' · ' + s.site : ''
+  return [...steps.map((s) => ({ at: s.at, text: stepText(s) + where(s), failed: s.state === 'failed' })), ...messages.map((m) => ({ at: m.at, author: m.author, text: m.body, more: decision(m) }))]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 export function entry(e: Entry) {
@@ -128,7 +131,8 @@ export function jobPanel(named: (w: BrowserWork) => string) {
       need.replaceChildren(el('span', 'job-state', w.expired ? 'Expired' : states.waiting), ...(w.said || !w.form ? [words(el('p'), w.said || w.step)] : []), row)
     }
     needed = asks ? needs : ''
-    const all = entries(steps.length ? steps : run?.steps ?? [], run?.id === w.id ? run.messages : [])
+    // Live steps are those of one tab.
+    const kept = run?.steps ?? [], all = entries(steps.length && new Set(kept.map((s) => s.tab)).size < 2 ? steps : kept, run?.id === w.id ? run.messages : [])
     log.hidden = !all.length
     sum.textContent = `Steps · ${all.length}`
     rows.replaceChildren(...all.slice(-80).reverse().map(entry))

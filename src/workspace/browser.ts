@@ -29,6 +29,9 @@ function build(sheet: Sheet): Live {
   let windows: BrowserWindow[] = [], current = '', page = { width: 0, height: 0 }, steps: BrowserStep[] = [], message = 'Starting the browser…'
   const shown = () => windows.find((w) => w.id === current)
   const jobAt = (w?: BrowserWindow) => jobOf(w?.run)
+  /** All tabs of the job that opened this one. */
+  const together = (w?: BrowserWindow) => windows.filter((v) => v === w || !!v.run && v.run === w?.run)
+  const working = (run: string) => run ? windows.find((w) => w.run === run && w.current) ?? windows.findLast((w) => w.run === run) : undefined
   // A finished job keeps its window for a while, for a follow-up.
   const ended = (w: BrowserWindow) => !!jobAt(w) && !goingOn(jobAt(w))
   /** Jobs that have no window yet, or not anymore, but still go on. */
@@ -115,17 +118,27 @@ function build(sheet: Sheet): Live {
   function draw() {
     if (chosen && !others().some((v) => v.id === chosen)) {
       // Its window is there now, or it is over.
-      const next = windows.findLast((v) => v.run === chosen)
+      const next = working(chosen)
       chosen = ''
       if (next && next.id !== current) return watch(next.id)
     }
     const w = chosen ? undefined : shown()
     // Drawing again must not take the keyboard away from a tab.
     const held = tabs.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.id : undefined
-    tabs.replaceChildren(...windows.map((v) => {
-      const box = div('browse-tab'), on = !chosen && v.id === current
-      const open = tab(v.id, jobAt(v)?.title || v.title || siteOf(v.url) || 'New window', on, v.owner !== 'pip' ? '' : v.driver === 'you' ? 'You' : name, () => watch(v.id))
-      if (v.driver !== 'you') mark(open, jobAt(v))
+    // The tabs of one job stand next to each other, and the first one says whose they are.
+    tabs.replaceChildren(...[...new Set(windows.flatMap(together))].map((v) => {
+      const box = div('browse-tab'), on = !chosen && v.id === current, all = together(v), site = siteOf(v.url) || (v.loading ? 'Loading…' : 'New tab')
+      const title = jobAt(v)?.title || v.title || siteOf(v.url) || 'New window'
+      const open = tab(v.id, all.length > 1 ? site : title, on, v.owner !== 'pip' ? '' : v.driver === 'you' ? 'You' : v === all[0] ? name : '', () => watch(v.id))
+      if (all.length > 1) {
+        // Two of them can show the same site.
+        const about = siteOf(v.url) ? v.title : ''
+        if (about) open.querySelector('span')!.append(el('small', '', about))
+        open.title = [site, about, title].filter(Boolean).join(', ')
+        open.setAttribute('aria-label', open.title)
+        box.classList.toggle('is-next', v !== all[0])
+      }
+      if (v.driver !== 'you' && v === (all.find((w) => w.current) ?? v)) mark(open, jobAt(v))
       box.classList.toggle('is-current', on)
       box.append(open)
       // The window of a finished job can go before its time.
@@ -169,8 +182,8 @@ function build(sheet: Sheet): Live {
     const job = about(), stop = job && goingOn(job) ? stopJob(job) : undefined
     if (pips && w) {
       const now = steps.at(-1)
-      const doing = about()?.doing, live = now?.state === 'doing' ? stepText(now) : ''
-      const text = mine ? `You’re in control. ${name} can’t see or use this window.` : live || doing ? [doing, live].filter(Boolean).join(' · ') : ended(w) ? 'This window closes soon.' : `${name} works here`
+      const doing = about()?.doing, live = now?.state === 'doing' ? stepText(now) : '', other = together(w).find((v) => v.current && v !== w)
+      const text = mine ? `You’re in control. ${name} can’t see or use this window.` : other && goingOn(job) ? `${name} works in ${siteOf(other.url) || 'another tab'}` : live || doing ? [doing, live].filter(Boolean).join(' · ') : ended(w) ? 'This window closes soon.' : `${name} works here`
       const next = text + mine + asks
       if (next !== told) {
         const focused = who.contains(document.activeElement), [said] = who.children
@@ -435,6 +448,7 @@ function build(sheet: Sheet): Live {
     },
     event(e) {
       if (e.type === 'state') {
+        const before = shown()
         message = ''
         windows = e.windows
         if (job && others().some((v) => v.id === job)) {
@@ -442,9 +456,12 @@ function build(sheet: Sheet): Live {
           job = ''
           return draw()
         }
+        // Pip went on in another tab. Whoever chose a tab themselves stays there.
+        const next = before?.run && (before.current || !shown()) && !chosen ? windows.find((w) => w.run === before.run && w.current) : undefined
+        if (next && next.id !== current) return watch(next.id)
         // The window that was open before, else one that Pip works in, else the newest.
-        if (!shown()) {
-          const next = windows.findLast((w) => job && w.run === job) ?? windows.find((w) => w.id === last) ?? windows.find((w) => w.driver === 'pip') ?? windows.at(-1)
+        if (!shown() && !others().some((v) => v.id === chosen)) {
+          const next = working(chosen || job) ?? windows.find((w) => w.id === last) ?? windows.find((w) => w.driver === 'pip') ?? windows.at(-1)
           if (next || current) return watch(next?.id ?? '')
         }
         draw()
