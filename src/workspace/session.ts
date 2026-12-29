@@ -2,12 +2,15 @@
 import type { BrowserWork, Message } from '../api/contract'
 import { el } from '../ui/dom'
 import { list } from '../ui/format'
+import { icon } from '../ui/icons'
 import { shot } from './job'
 import { replay } from './jobs'
 import { act, div, prose, words } from './parts'
 import { closeStage, present } from './stage'
 import { siteOf } from './steps'
 import { store } from './store'
+
+export const resultOf = (m: Message) => m.session
 
 /** The first paragraph in words. Older results have their whole report in the message. */
 export function opening(body: string) {
@@ -54,7 +57,7 @@ function entry(title: string, about: string, text: string, open: (key: string) =
 
 /** Its entry says that a session is no longer open. */
 export function sessionClosed() {
-  for (const head of document.querySelectorAll('.session-head')) head.setAttribute('aria-expanded', 'false')
+  for (const head of document.querySelectorAll('.session-head, .session-line')) head.setAttribute('aria-expanded', 'false')
 }
 export const researchOf = (m: Message) => list(m.scheduleLinks).find((s) => s.delivery && s.kind === 'research')
 /** The entry of a message that is the result of a session, if it is one. */
@@ -72,9 +75,21 @@ export function endedEntry(w: BrowserWork, title: string, m?: Message) {
   const about = [w.state === 'failed' ? 'Didn’t work' : '', siteOf(w.link ?? '') || 'Browser', w.seconds ? took(w.seconds) : ''].filter(Boolean).join(' · ')
   return entry(title, about, m ? opening(m.body) : '', () => replay(w.id, title, w.link, m), 'job:' + w.id, w.shot ? page(w.id, w.shot) : undefined)
 }
-/** A job that the owner stopped has no result, so its entry stands where its card was. */
-export function stoppedEntry(id: string, title: string, link?: string) {
-  return entry(title, ['Stopped', siteOf(link ?? '')].filter(Boolean).join(' · '), '', () => replay(id, title, link), 'job:' + id)
+/** The small line below a complete result, like the one to a topic. It opens the session with its steps. */
+export function resultLine(w: BrowserWork, m: Message) {
+  const line = act('', () => {
+    if (store.stage?.key === 'job:' + w.id) return closeStage(true)
+    replay(w.id, w.title || 'Browser session', w.link, m)
+    line.setAttribute('aria-expanded', String(store.stage?.key === 'job:' + w.id))
+  }, 'inline-link session-line')
+  line.append(icon('globe'), 'Browser session ›')
+  line.setAttribute('aria-label', 'Browser session, ' + (w.title || 'steps and pictures'))
+  line.setAttribute('aria-expanded', String(store.stage?.key === 'job:' + w.id))
+  return line
+}
+/** A job that was stopped or didn't work leaves a small entry where its card was. */
+export function brokenEntry(w: BrowserWork, title: string) {
+  return entry(title, [w.state === 'failed' ? 'Didn’t work' : 'Stopped', siteOf(w.link ?? '')].filter(Boolean).join(' · '), '', () => replay(w.id, title, w.link), 'job:' + w.id)
 }
 
 function research(key: string, m: Message, s: NonNullable<ReturnType<typeof researchOf>>) {
