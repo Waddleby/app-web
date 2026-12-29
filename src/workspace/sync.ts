@@ -71,8 +71,8 @@ export function historyPage(before?: number, topic = store.topic) {
   return store.api.request('chat.history', params, '?' + new URLSearchParams(params as Record<string, string>))
 }
 /** The server notifies the phone about an answer that arrives after the owner left. */
-export function tellPresence() {
-  if (store.page?.capabilities?.features?.includes('presence')) store.api.present(document.visibilityState === 'visible')
+export function tellPresence(here = document.visibilityState === 'visible') {
+  if (store.page?.capabilities?.features?.includes('presence')) store.api?.present(here)
 }
 export function schedule() {
   clearTimeout(store.refreshTimer)
