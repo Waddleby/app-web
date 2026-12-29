@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.10.0'
+export const contractVersion = '1.11.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -2963,6 +2963,10 @@ export interface GatewayAccount {
    * Home Assistant devices the owner picked. Missing while all are shared.
    */
   devices?: number
+  /**
+   * Missing while all is well. offline: nothing has arrived from Home Assistant for a minute, or the server cannot store it. setup: the connection settings cannot be used. What is shared does not change.
+   */
+  connection?: 'offline' | 'setup'
   /**
    * The whole home is shared, except for exceptions.
    */
