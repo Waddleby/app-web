@@ -97,6 +97,7 @@ export function decide(decisions: PromptDecision[]): Promise<PromptOutcomes['out
   const sent = http('/prompts', { commandId: attempt.commandId, decisions }).then(
     ({ outcomes }) => {
       done()
+      if (decisions[0]!.action === 'dismiss') store.prompts = store.prompts.filter((p) => p.kind !== 'approval' || !ids.includes(p.id))
       store.prompts = store.prompts.map((p) => {
         const outcome = outcomes.find((o) => o.id === p.id)
         // Asking again leaves the old request as it is until the next list.
@@ -205,8 +206,12 @@ export function promptRow(group: Prompt[]) {
   } else if (renewable(p)) {
     const again = act('Ask again', () => askAgain(p), 'secondary')
     again.setAttribute('aria-label', 'Ask again: ' + title)
-    again.disabled = deciding(p.id)
-    body.append(again)
+    const gone = act('Remove', () => decide([{ id: p.id, action: 'dismiss' }]), 'inline-link')
+    gone.setAttribute('aria-label', 'Remove: ' + title)
+    again.disabled = gone.disabled = deciding(p.id)
+    const both = div('row-actions')
+    both.append(again, gone)
+    body.append(both)
   } else card.append(sign(p))
   return card
 }

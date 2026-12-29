@@ -298,6 +298,8 @@
 .prompt-words > span { color: var(--muted); font-size: 15px; }
 .prompt-row .outcome { color: var(--ink); font-weight: 600; white-space: pre-line; }
 .prompt-row .outcome:is(.is-unknown, .is-changed), .approval-note.is-unknown { color: light-dark(#a04a00, var(--orange)); }
+.work-yours.work-fold { padding-block: 0; border-bottom: 0; }
+.work-yours > summary { padding-inline: 12px; }
 .prompt-row .prompt-warning, .approval-warnings strong { color: light-dark(#a04a00, var(--orange)); font-weight: 600; }
 .approval-warnings {
   display: grid; gap: 6px; margin: 0; padding: 12px 14px; border-radius: 12px;

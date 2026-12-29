@@ -37,6 +37,7 @@ export function briefAction(parent, brief, row, task, promise) {
     if (store.topic === destination) { composer(); $('#compose-text').focus() }
   }, 'inline-link'))
 }
+let showEnded = false
 export function today(content) {
   const day = store.page.today
   const banner = div('day-title')
@@ -60,8 +61,12 @@ export function today(content) {
   const ended = missed()
   if (ended.length) {
     count += ended.length
-    const past = el('section', 'work-yours')
-    past.append(el('h2', '', 'Expired. Nothing was done.'), ...ended.map((p) => promptRow([p])))
+    // One line for all of them, so that they never push away what still waits.
+    const past = el('details', 'work-yours work-fold'), head = el('summary')
+    past.open = showEnded
+    past.ontoggle = () => { if (past.isConnected) showEnded = past.open }
+    head.append(el('span', '', ended.length === 1 ? '1 request expired. Nothing was done.' : ended.length + ' requests expired. Nothing was done.'), icon('down'))
+    past.append(head, ...ended.map((p) => promptRow([p])))
     content.append(past)
   }
   function section(label, rows, render) {

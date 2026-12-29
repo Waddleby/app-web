@@ -133,6 +133,14 @@ test('asking again makes a new request, opens it and approves nothing', async ()
   await settle()
   expect(sent.map((s) => s.decisions)).toEqual([[{ id: listed.id, action: 'again' }]])
   expect(find('Send', stage())).toBeTruthy()
+  // Removing it is one decision, and the card is gone at once.
+  list([over])
+  store.page.prompts = { items: [] }
+  answer = () => ({ outcomes: [{ id: listed.id, state: 'expired', result: 'Removed' }] })
+  press('Remove', promptRow([over]))
+  await settle()
+  expect(sent.at(-1).decisions).toEqual([{ id: listed.id, action: 'dismiss' }])
+  expect(store.prompts).toEqual([])
   // An older server does not offer it.
   list([email({ state: 'expired', expiresAt: undefined })])
   expect(find('Ask again', promptRow([store.prompts[0]!]))).toBeFalsy()
