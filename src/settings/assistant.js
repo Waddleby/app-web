@@ -1,4 +1,4 @@
-import { actions, confirmRemoval, forgetsChat } from './form'
+import { actions, confirmRemoval, forgetsChat, keepsWording } from './form'
 import { app } from './state'
 import { editor, field, modal } from '../ui/dialog'
 import { avatar, button, el } from '../ui/dom'
@@ -63,6 +63,7 @@ export function personality(note) {
     'Keep replies short and friendly.',
     true,
   ).maxLength = 1024
+  if (note) editor.append(el('p', '', keepsWording))
   const id = note?.id || crypto.randomUUID()
   const memory = { category, id, chatId: app.state.chatId, version: app.state.version }
   actions(

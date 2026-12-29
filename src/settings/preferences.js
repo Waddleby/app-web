@@ -1,7 +1,7 @@
 import { voiceDraft, voicePanel } from './voices'
 import { call } from '../api/access'
 import { http } from '../api/wire'
-import { forgetsChat } from './form'
+import { forgetsChat, keepsWording } from './form'
 
 // Keep the profile readable in USER.md and SOUL.md. Only edit a note if
 // the complete text can be represented by the form without losing anything.
@@ -103,6 +103,7 @@ function editBackground(note, book, ui) {
   modal('About you')
   const body = field(editor, 'Personal context', 'body', note.body, 'textarea', '', true)
   body.maxLength = 1024
+  editor.append(el('p', '', keepsWording))
   const actions = el('div', 'actions')
   const save = el('button', 'primary', 'Save')
   const remove = button(
@@ -275,6 +276,11 @@ export async function profileForm(parent, assistant, identity, ui) {
   }
   const initial = note?.body || ''
   const encode = () => serialize(fields, Object.fromEntries(new FormData(form)))
+  const own = fields.filter(([, , , options]) => !Array.isArray(options)).map(([key]) => key)
+  const cleared = () => own.some((key) => values[key]?.trim() && !form.elements[key].value.trim())
+  const reworded = () => own.some((key) => values[key]?.trim() && form.elements[key].value.trim() !== values[key].trim())
+  const hint = el('p', '', keepsWording)
+  form.insertBefore(hint, actions)
   function validate() {
     const text = encode()
     error.textContent =
@@ -283,6 +289,7 @@ export async function profileForm(parent, assistant, identity, ui) {
         : ''
     save.disabled = !!error.textContent || text === initial
     cancel.hidden = text === initial
+    hint.hidden = cleared() || !reworded()
     form.dataset.dirty = String(text !== initial)
   }
   form.oninput = validate
@@ -297,9 +304,9 @@ export async function profileForm(parent, assistant, identity, ui) {
     }
     const body = encode()
     const action = !body ? 'forget' : note ? 'edit' : 'add'
-    // Returning plain choices to their defaults keeps the conversation.
-    const effect = assistant && !values.guidance ? '' : ' ' + forgetsChat
-    if (action === 'forget' && !confirm('Remove these saved preferences?' + effect)) return
+    // Clearing the owner's own words forgets them. Plain choices keep the conversation.
+    const effect = cleared() ? ' ' + forgetsChat : ''
+    if ((effect || action === 'forget') && !confirm('Remove what you cleared?' + effect)) return
     for (const field of [...controls, save, cancel]) field.disabled = true
     try {
       await http('/memory', { chatId: book.book, version: book.version, id, category, action, body })

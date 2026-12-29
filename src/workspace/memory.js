@@ -98,7 +98,14 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
         )
         continue
       }
-      const edit = () => entry('Edit memory', note.body, (text) => save('edit', note, text), true)
+      const edit = () =>
+        entry(
+          'Edit memory',
+          note.body,
+          (text) => save('edit', note, text),
+          true,
+          'Earlier messages may still contain the old wording. To hide them from Pip, forget the memory.',
+        )
       const row = item(
         parent,
         messageId ? note.body : note.concise || note.body,
@@ -154,8 +161,15 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
       row.append(
         act('Edit', edit, 'inline-link'),
         act('Forget', async () => {
-          const reach = sub ? 'earlier messages in this topic' : 'all earlier messages'
-          if (confirm('Forget this memory? Pip also stops using ' + reach + '. You still see them. To change only the wording, use Edit.')) {
+          const reach = sub
+            ? ' in this topic, or in all topics if a global memory came from it'
+            : ', in all topics'
+          if (
+            confirm(
+              'Forget this memory? Pip also stops using earlier messages, documents and meeting notes' + reach +
+                '. You still see them. Tasks, reminders and promises stay. To change only the wording, use Edit.',
+            )
+          ) {
             await save('forget', note)
             dialog.close()
           }

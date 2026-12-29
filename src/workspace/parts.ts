@@ -159,14 +159,16 @@ export function item(parent: Element, label: string, detail?: string, action?: (
   parent.append(row)
   return row
 }
-export function entry(label: string, value: string | undefined, save: (text: string) => unknown, multiline = false) {
+export function entry(label: string, value: string | undefined, save: (text: string) => unknown, multiline = false, help = '') {
   show(label)
   const field = el(multiline ? 'textarea' : 'input')
   field.value = value ?? ''
   field.required = true
   field.setAttribute('aria-label', label)
   const submit = el('button', 'primary', 'Save')
-  editor.append(field, submit)
+  editor.append(field)
+  if (help) editor.append(el('p', '', help))
+  editor.append(submit)
   field.focus()
   field.select()
   editor.onsubmit = async (e) => {
