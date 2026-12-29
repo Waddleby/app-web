@@ -120,6 +120,8 @@ body.in-workspace > :is(main, header) {
   margin: 0 0 7px;
   position: relative;
 }
+/* Closer to its question than to what comes next. */
+.message.going-on {margin-top:-14px;margin-bottom:26px}
 .message.mine {
   align-items: flex-end;
 }

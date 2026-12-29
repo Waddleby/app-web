@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.14.0'
+export const contractVersion = '1.15.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -3362,7 +3362,7 @@ export interface WorkDetail {
 export interface WorkItem {
   id: Identifier
   /**
-   * Currently task, prompt, commitment, schedule, monitor, worker, browser or reviews.
+   * Currently task, prompt, commitment, schedule, monitor, worker, browser, reply or reviews.
    */
   kind: string
   topicId: Identifier
@@ -4014,6 +4014,10 @@ export interface Message {
    * What this message asked. An entry in the page’s prompts is newer.
    */
   prompts?: Prompt[]
+  /**
+   * On a message of the owner: when the reply took long and went on beside the conversation. It stays after the reply ended.
+   */
+  movedAt?: string
   retrying?: boolean
   rev: number
   scheduleLinks?: ScheduleLink[]
@@ -4697,6 +4701,7 @@ export interface ReplyChange {
   call?: CallInfo
   canRetry?: boolean
   id: string
+  movedAt?: string
   retrying?: boolean
   rev: number
   seq: number
