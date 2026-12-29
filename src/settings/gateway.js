@@ -261,6 +261,10 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     if (poll && a.service === 'gmail') {
       automation.append(el('small', '', 'Reads only the sender and subject. The first check covers up to 10 emails from the last 48 hours.'))
     }
+    const others = { calendar: 'guests', drive: 'people you share with' }[a.service]
+    if (others) {
+      automation.append(el('small', '', 'Pip warns you about unknown and look-alike ' + others + ' if it can search your sent mail. For this, connect Gmail for the same Google account and don’t block Search threads there.'))
+    }
     const interval = {
       weather:'Every 30 minutes.',
       holidays:'Every six hours.',

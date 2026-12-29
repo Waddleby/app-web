@@ -3608,7 +3608,7 @@ export interface Prompt {
    */
   line?: string
   /**
-   * The app and account it uses.
+   * The app and account it uses. Missing together with line while only a call keeps a browser session open.
    */
   account?: string
   /**
@@ -3628,7 +3628,7 @@ export interface Prompt {
    */
   workflow?: boolean
   /**
-   * Only while an approval is pending. What fixed rules found unusual. It informs and never blocks. The first field of details repeats the texts under the label Check first.
+   * Only while an approval is pending. What fixed rules found unusual, at most one entry for each code and the most serious first. It informs and never blocks. The first field of details repeats the texts under the label Check first.
    */
   warnings?: {
     /**
