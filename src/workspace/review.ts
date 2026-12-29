@@ -7,7 +7,7 @@ import { list } from '../ui/format'
 import { act, div } from './parts'
 import { askAgain, deadline, decidable, decide, expired, find, known, links, outcome, renewable, rows, titleOf, visible } from './prompts'
 import { present } from './stage'
-import { attempts, store } from './store'
+import { attempts, reviewEdits, store } from './store'
 import { reload } from './sync'
 import { facts, symbolTile } from './widgets'
 
@@ -22,8 +22,6 @@ interface Entry {
   /** The new wording if the owner changed it. Undefined text can’t be approved. */
   wording(): { text?: string } | undefined
 }
-/** Wording the owner changed and has not sent. Closing or losing a review keeps it. */
-const edits = new Map<string, string>()
 let open: { update(): void } | undefined
 /** Called after each refresh. What was open can be settled on another device. */
 export function syncReview() {
@@ -74,11 +72,11 @@ function entry(p: Prompt, title: HTMLElement | undefined, changed: () => void): 
     if (original === visible(original)) {
       const field = el('textarea')
       field.rows = 3
-      field.value = edits.get(p.id) ?? original
+      field.value = reviewEdits.get(p.id) ?? original
       const mark = () => { name.textContent = field.value === original ? 'Exact request' : 'Exact request before your change' }
       field.oninput = () => {
-        if (field.value === original) edits.delete(p.id)
-        else edits.set(p.id, field.value)
+        if (field.value === original) reviewEdits.delete(p.id)
+        else reviewEdits.set(p.id, field.value)
         mark()
         changed()
       }
@@ -181,7 +179,7 @@ export function review(p: Prompt) {
     update()
     try {
       const outcomes = await sent, count = (...states: string[]) => outcomes.filter((o) => states.includes(o.state)).length
-      for (const o of outcomes) edits.delete(o.id)
+      for (const o of outcomes) reviewEdits.delete(o.id)
       const clear = count('done', 'declined', 'running') === outcomes.length
       const about = outcomes.map((o) => find(o.id)).flatMap((v) => (v ? [v] : []))
       if (clear && sheet!.live()) sheet!.close()

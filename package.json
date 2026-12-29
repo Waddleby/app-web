@@ -1,8 +1,8 @@
 {
   "name": "@waddleby/app-web",
-  "version": "0.19.0",
+  "version": "0.0.0",
   "private": true,
-  "description": "Waddleby browser client. The backend embeds the built bundle.",
+  "description": "Waddleby browser client. The release tag is its version.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -15,7 +15,8 @@
     "types": "tsc",
     "contract": "node tools/contract.mjs",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "release": "bash tools/release.sh"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"

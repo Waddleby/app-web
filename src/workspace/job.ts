@@ -7,7 +7,7 @@ import { icon } from '../ui/icons'
 import { act, div, prose, words } from './parts'
 import { formVerb, secureForm } from './secure'
 import { stepText } from './steps'
-import { store } from './store'
+import { jobDrafts, store } from './store'
 import { reload, work } from './sync'
 
 export const states: Record<string, string> = { working: 'Working', waiting: 'Needs you', done: 'Done', stopped: 'Stopped', failed: 'Didn’t work' }
@@ -68,8 +68,6 @@ export function entry(e: Entry) {
   return row
 }
 
-// What the owner started to write, for each job and question, until it is sent.
-export const drafts = new Map<string, string>()
 export const draftOf = (w?: BrowserWork) => w ? w.id + (w.question?.id ?? '') : ''
 
 export const answerText = (w: BrowserWork) => list(w.question?.choices).length ? 'Write your own answer' : 'Your answer'
@@ -83,7 +81,7 @@ export function jobPanel(named: (w: BrowserWork) => string) {
   form.append(input, send)
   log.append(sum, rows)
   let job: BrowserWork | undefined, steps: BrowserStep[] = [], take: HTMLElement | undefined, asks = false, run: BrowserRun | undefined, asked = '', drawn = '', needed = ''
-  input.oninput = () => { drafts.set(draftOf(job), input.value) }
+  input.oninput = () => { jobDrafts.set(draftOf(job), input.value) }
   form.onsubmit = async (e) => {
     e.preventDefault()
     const text = input.value.trim(), to = job, key = draftOf(to)
@@ -92,7 +90,7 @@ export function jobPanel(named: (w: BrowserWork) => string) {
     try {
       await tell(to.id, text, to.question?.id)
       // Words that were written meanwhile stay.
-      if (drafts.get(key)?.trim() === text) drafts.delete(key)
+      if (jobDrafts.get(key)?.trim() === text) jobDrafts.delete(key)
       if (draftOf(job) === key && input.value.trim() === text) input.value = ''
     } catch {
       input.setCustomValidity('Not sent. The job may have changed. Try again.')
@@ -147,7 +145,7 @@ export function jobPanel(named: (w: BrowserWork) => string) {
     /** Whether the panel says what the job needs. `takes` is the way into the page while Pip has it. */
     show(next: BrowserWork | undefined, live: BrowserStep[] = [], takes?: HTMLElement) {
       if (next?.id !== job?.id) run = undefined
-      if (draftOf(next) !== draftOf(job)) input.value = drafts.get(draftOf(next)) ?? ''
+      if (draftOf(next) !== draftOf(job)) input.value = jobDrafts.get(draftOf(next)) ?? ''
       job = next
       steps = live
       take = takes

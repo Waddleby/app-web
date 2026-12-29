@@ -1,6 +1,6 @@
 import type { WebSocketRoute } from '@playwright/test'
 import { id } from './fixtures'
-import { expect, type Server, test } from './server'
+import { expect, type Server, test } from './stub'
 import type { BrowserCommand, BrowserEvent, BrowserWindow } from '../src/api/contract'
 import { browserReply, browserWork, reservation, session } from './fixtures'
 import type { Page } from '@playwright/test'

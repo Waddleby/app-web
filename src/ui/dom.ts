@@ -1,3 +1,5 @@
+import bird from '../../public/pip.svg?raw'
+
 /** Finds an element the page always contains. Use document.querySelector for one that may be absent. */
 export const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector(selector) as T
 
@@ -16,7 +18,7 @@ export function button(text: string, click: (event: MouseEvent) => unknown, cls?
 export function avatar(color: string) {
   const n = el('img', 'portrait')
   n.alt = ''
-  if (/^#[0-9a-f]{6}$/i.test(color)) n.src = '/avatar/' + color.slice(1)
+  if (/^#[0-9a-f]{6}$/i.test(color)) n.src = 'data:image/svg+xml,' + encodeURIComponent(bird.replace('#0038EE', color))
   else n.src = { Moss: '/moss.svg', Ember: '/ember.svg' }[color] || '/pip.svg'
   return n
 }

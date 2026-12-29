@@ -1,5 +1,6 @@
-import { approval, chatId, history, id, now, railTopic } from './fixtures'
-import { appears, expect, test } from './server'
+import type { Page, Route } from '@playwright/test'
+import { approval, chatId, history, id, now, railTopic, session } from './fixtures'
+import { appears, expect, type Server, test } from './stub'
 
 const composer = 'Message Pip'
 const decide = 'POST /v1/chat/prompts'
@@ -198,4 +199,106 @@ for (const load of ['slow', 'failing']) test(`the step of the last chat goes dur
   await page.clock.runFor(3000)
   await expect(step).toHaveText('')
   await expect(spoken).toHaveCount(0)
+})
+
+test('an update keeps the sign-in and a message without an answer, and the tab stores only a code', async ({ page, server, open }) => {
+  let kept = ''
+  server.replies.set('POST /v1/settings/handover', (body: { text: string }) => { kept = body.text; return { code: 'one-time' } })
+  server.replies.set('POST /v1/settings/handover/claim', () => ({ session: session.session, text: kept }))
+  // The server got the message, but its answer was lost.
+  server.replies.set('chat.send', Error('503 lost'))
+  await page.route('**/version.json', (route) => route.fulfill({ json: { version: 'next', contract: '1.16.0', needs: '1.12.0' } }))
+  await open()
+  await page.getByLabel(composer).fill('Only for Jo')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#notice')).toBeVisible()
+  // What the new page finds before the app runs.
+  await page.addInitScript(() => { (window as any).left = JSON.stringify({ ...sessionStorage }) })
+  await page.locator('#update').getByRole('button', { name: 'Update' }).click()
+  await page.waitForFunction(() => (window as any).left)
+  expect(await page.evaluate(() => (window as any).left)).toBe('{"waddleby.update":"one-time"}')
+  await expect(page.getByLabel(composer)).toHaveText('Only for Jo')
+  expect(server.sent('POST /v1/settings/login')).toHaveLength(1)
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+
+  server.replies.delete('chat.send')
+  await page.getByLabel(composer).press('Enter')
+  await expect.poll(() => server.sent('chat.send').length).toBe(2)
+  const [first, second] = server.sent('chat.send')
+  expect(second).toEqual(first) // The same command, so the server never runs it twice.
+})
+
+test('nothing can be sent or typed while an update waits for the server', async ({ page, server, open }) => {
+  let kept = '', answer = () => {}
+  const slow = new Promise<void>((done) => { answer = done })
+  await page.route('**/version.json', (route) => route.fulfill({ json: { version: 'next', contract: '1.16.0', needs: '1.12.0' } }))
+  await open()
+  await page.route('**/v1/settings/handover', async (route) => {
+    kept = route.request().postDataJSON().text
+    await slow
+    await route.fulfill({ json: { code: 'one-time' } })
+  })
+  server.replies.set('POST /v1/settings/handover/claim', () => ({ session: session.session, text: kept }))
+  await page.getByLabel(composer).fill('Only once')
+  await page.addInitScript(() => { (window as any).fresh = true })
+  await page.locator('#update').getByRole('button', { name: 'Update' }).click()
+  await expect.poll(() => kept).toContain('Only once')
+  await page.locator('[contenteditable]').last().evaluate((field: HTMLElement) => field.focus())
+  await page.keyboard.type(' and more')
+  await page.keyboard.press('Enter')
+  answer()
+  await page.waitForFunction(() => (window as any).fresh)
+  await expect(page.getByLabel(composer)).toHaveText('Only once')
+  expect(server.sent('chat.send')).toEqual([])
+})
+
+/** Starts an update with a message that is not sent yet. `reload` answers the request for the new page. */
+async function updateWith(page: Page, server: Server, open: () => Promise<unknown>, reload: (route: Route) => unknown) {
+  let kept = ''
+  server.replies.set('POST /v1/settings/handover', (body: { text: string }) => { kept = body.text; return { code: 'one-time' } })
+  server.replies.set('POST /v1/settings/handover/claim', () => ({ session: session.session, text: kept }))
+  await page.route('**/version.json', (route) => route.fulfill({ json: { version: 'next', contract: '1.16.0', needs: '1.12.0' } }))
+  await open()
+  await page.getByLabel(composer).fill('Not sent yet')
+  await page.addInitScript(() => { (window as any).fresh = true })
+  await page.route((url) => url.pathname === '/', reload)
+  await page.locator('#update').getByRole('button', { name: 'Update' }).click()
+}
+
+// Playwright cannot reach a page or its clock while the next one loads, so these take real time.
+test('an update survives a page that takes 7 seconds', async ({ page, server, open }) => {
+  // oxlint-disable-next-line no-restricted-globals
+  await updateWith(page, server, open, async (route) => { await new Promise((done) => setTimeout(done, 7000)); await route.continue() })
+  await page.waitForFunction(() => (window as any).fresh)
+  await expect(page.getByLabel(composer)).toHaveText('Not sent yet')
+  expect(server.sent('POST /v1/settings/login')).toHaveLength(1)
+})
+
+test('if the new page never comes, the old one goes on with everything', async ({ page, server, open }) => {
+  const asked = page.waitForRequest((request) => request.isNavigationRequest() && server.sent('POST /v1/settings/handover').length > 0)
+  await updateWith(page, server, open, () => {})
+  await asked
+  await expect(page.locator('body')).toHaveJSProperty('inert', false, { timeout: 18000 })
+  await expect(page.getByLabel(composer)).toHaveText('Not sent yet')
+  expect(await page.evaluate(() => [(window as any).fresh ?? 'old', sessionStorage.length])).toEqual(['old', 0])
+  await page.getByLabel(composer).press('Enter')
+  await expect.poll(() => server.sent('chat.send').length).toBe(1)
+})
+
+test('an update gives up if the server never answers', async ({ page, server, open }) => {
+  await page.route('**/v1/settings/handover', () => {})
+  await updateWith(page, server, open, (route) => route.continue())
+  await expect(page.locator('#notice')).toContainText('The server didn’t answer', { timeout: 12000 })
+  await expect(page.locator('body')).toHaveJSProperty('inert', false)
+  await expect(page.getByLabel(composer)).toHaveText('Not sent yet')
+  expect(await page.evaluate(() => (window as any).fresh)).toBeUndefined()
+})
+
+test('a version that this server cannot run is not offered', async ({ page, open }) => {
+  await page.route('**/version.json', (route) => route.fulfill({ json: { version: 'next', contract: '1.99.0', needs: '1.99.0' } }))
+  const looked = page.waitForResponse('**/version.json') // It looks once the socket is ready.
+  await open()
+  await (await looked).finished()
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  await expect(page.locator('#update')).toHaveCount(0)
 })

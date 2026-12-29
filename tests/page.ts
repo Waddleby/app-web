@@ -15,7 +15,7 @@ export function serve(reply: (request: Request) => unknown) {
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     const value = reply({ path, method: init.method ?? 'GET', body: init.body ? JSON.parse(String(init.body)) : undefined })
     const status = typeof value === 'number' ? value : value === undefined ? 204 : 200
-    return { ok: status < 400, status, json: async () => value }
+    return { ok: status < 400, status, headers: new Headers(), json: async () => value }
   })
 }
 export const find = (text: string, root: ParentNode = document) =>

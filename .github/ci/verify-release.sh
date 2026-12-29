@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Accept only a signed version tag on main that names this package version.
+# Accept only a signed version tag of a commit on main. The tag is the version.
 set -euo pipefail
 number='(0|[1-9][0-9]*)'
 [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF == "refs/tags/$GITHUB_REF_NAME" ]]
 [[ $GITHUB_REF_NAME =~ ^v$number\.$number\.$number(-(alpha|beta|rc)\.$number)?$ ]]
-[[ $GITHUB_REF_NAME == "v$(node -p "require('./package.json').version")" ]]
 commit=$(git rev-parse HEAD)
 [[ $commit == "$GITHUB_SHA" ]]
 git merge-base --is-ancestor "$commit" origin/main

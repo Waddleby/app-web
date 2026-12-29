@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!vite.config.ts
+!tsconfig.json
+!index.html
+!headers.json
+!contract
+!public
+!src
+!go.mod
+!main.go
+!LICENSE*
+!NOTICE
+!ARTWORK.md

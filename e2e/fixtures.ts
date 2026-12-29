@@ -93,7 +93,7 @@ const memory = {
 }
 const base = { chatId, mode: 'codex', more: false }
 const capabilities = {
-  contract: '1.5.0', features: ['callRequests', 'sideQuestions'], prompts: { question: 1, approval: 1, elsewhere: 1 },
+  contract: '1.16.0', features: ['callRequests', 'sideQuestions'], prompts: { question: 1, approval: 1, elsewhere: 1 },
 }
 export const history = {
   ...base, memory, workspace, capabilities, prompts: { items: [question, approval] },
@@ -275,7 +275,7 @@ export const codingProjects = {
   choices: [{ id: 'mcp:p2', title: 'club-site' }, { id: 'mcp:p1', title: 'north-app' }, { id: 'mcp:p3', title: 'dotfiles' }],
 }
 export const devices = [{ id: hex('d'), platform: 'macOS', created: '2031-04-01T08:00:00Z' }]
-export const enrollment = { create: false, hatched: true, passkey: '' }
+export const enrollment = { create: false, hatched: true, passkey: '', contract: '1.16.0', oldestClient: '1.11.0' }
 export const session = { session: 'fixture-session' }
 export const voice = { enabled: false }
 

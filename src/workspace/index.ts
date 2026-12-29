@@ -14,6 +14,7 @@ import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from
 import { showActivity } from './presence'
 import { closeSide } from './side'
 import { renderSidebar, searchTopics } from './sidebar'
+import { checkVersion } from '../update'
 import { closeStage } from './stage'
 import { type List, type OpenPage, answers, attempts, images, phases, store, textDrafts } from './store'
 import { draw, reload, schedule, tellPresence } from './sync'
@@ -88,7 +89,8 @@ function over(id: string) {
   else phases.delete(id)
 }
 function open(state: SettingsPanel) {
-  if (store.owner?.chatId!==state.chatId) {
+  // Answers from before an update are already here when the page opens.
+  if (store.owner && store.owner.chatId !== state.chatId) {
     for (const kept of [textDrafts, answers, attempts]) kept.clear()
     store.prompts = []
     store.voice?.end()
@@ -137,6 +139,7 @@ function open(state: SettingsPanel) {
         store.online = v
         if (!v) phases.clear()
         showActivity()
+        if (v) void checkVersion()
         syncStatus.textContent = v ? '' : 'Reconnecting…'
       },
     )

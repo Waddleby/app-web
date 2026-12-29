@@ -2,6 +2,7 @@ import type { HistoryQuery, WorkChange } from '../api/contract'
 import { tools } from '../settings/services'
 import { dialog } from '../ui/dialog'
 import { reason } from '../ui/dom'
+import { mismatch, server } from '../version'
 import { uuid } from '../ui/format'
 import { preferences } from './activity'
 import { arrive, holdCard, placeHint } from './card'
@@ -102,6 +103,10 @@ export async function reload(bottom = false) {
   try {
     const [snapshot, plan] = await Promise.all([historyPage(), store.pane === 'today' ? forYou() : null])
     if (ticket !== store.generation || root.hidden) return
+    // Servers before contract 1.16 name their version only here.
+    server.contract = snapshot.capabilities?.contract ?? server.contract
+    const problem = mismatch(server)
+    if (problem) throw Error(problem)
     if (snapshot.chatId !== store.owner.chatId || snapshot.mode !== 'codex') return location.reload()
     if (!snapshot.workspace?.identity?.rev) return location.reload()
     const stick =

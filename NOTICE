@@ -14,10 +14,11 @@ The Apache License covers the code. It does not cover our artwork: Pip, the app
 icons, the logo, and our own pictures and screenshots. All rights to it are
 reserved. In this repository that is
 
-  pip.svg, moss.svg and ember.svg in public, and their copies in dist
+  pip.svg, moss.svg and ember.svg in public
   how Pip is drawn in src/ui/bird.ts and the egg in src/setup/hatch.js: the
-  shapes and colors, not the code around them. The same goes for the built
-  files in dist
+  shapes and colors, not the code around them
+
+The same goes for their copies in the built app and its container image.
 
 This is not about the service marks in public/icons. See ARTWORK.md.
 

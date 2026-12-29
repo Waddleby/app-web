@@ -1,6 +1,6 @@
 # Waddleby Web
 
-The browser client for [Waddleby](https://waddleby.app/), covering chat, approvals, setup and settings. The [backend](https://github.com/Waddleby/backend) compiles the built files into its server, so an installation has one address, one sign-in and nothing else to host.
+The browser client for [Waddleby](https://waddleby.app/), covering chat, approvals, setup and settings. It runs in its own small container next to the [backend](https://github.com/Waddleby/backend). A proxy joins both at one address with one sign-in.
 
 ## Develop
 
@@ -11,12 +11,11 @@ npm ci --ignore-scripts
 WADDLEBY_SERVER=http://127.0.0.1:8080 npm run dev
 ```
 
-Vite serves the client and forwards API calls and the chat socket to your server. Edits appear immediately. Passkeys and OAuth sign-in need the server's own address. For those, build the client into a local backend.
+Vite serves the client and forwards API calls and the chat socket to your server. Edits appear immediately. Passkeys and OAuth sign-in need the server's own address. For those, build the container and let a local installation use it.
 
 ```sh
-npm run build
-cd ../backend
-go work init . ../app-web   # go.work is ignored by Git
+docker build -t waddleby-web:local .
+WADDLEBY_WEB_IMAGE=waddleby-web:local docker compose up -d web   # in the backend
 ```
 
 ## Where things live
@@ -28,8 +27,8 @@ go work init . ../app-web   # go.work is ignored by Git
 | `src/workspace` | Chat, For You, tasks, artifacts, activity and voice. `prompts.ts` holds everything that waits for the owner, `review.ts` opens an approval, `store.ts` holds the open workspace and `sync.ts` refreshes it |
 | `src/settings` | Settings pages, connector forms and permissions |
 | `src/setup` | First run and the hatching egg |
-| `contract` | The API schemas from a pinned backend commit |
-| `dist` | The released bundle. Only a release changes it |
+| `contract` | The API schemas the types are generated from. `window.json` names the oldest server interface this app works with |
+| `main.go` | Serves the built files with the policies in `headers.json`. It holds no secrets and calls nobody |
 
 New code is TypeScript. Older views are still JavaScript. Convert one when you make a substantial change to it. The linter covers both. The type checker covers `.ts` files.
 
@@ -42,21 +41,25 @@ npm run build
 npm run e2e            # main paths in a browser
 ```
 
-The browser tests build the page themselves and leave `dist` alone. They need Chrome once, from `npx playwright install chromium`. They answer every request from [fixtures](e2e/fixtures.ts) that are validated against the contract.
+The browser tests need Chrome once, from `npx playwright install chromium`. They answer every request from [fixtures](e2e/fixtures.ts) that are validated against the contract.
 
 ## Follow an API change
 
-Merge the backend change first, then pin its commit. The type checker points at what the client has to handle.
+Take the schemas from any backend commit, also from an open pull request. The type checker points at what the client has to handle.
 
 ```sh
-npm run contract -- ../backend origin/main
+npm run contract -- ../backend my-branch
 ```
+
+It does not matter which side merges or ships first. The app works with the last two server releases, so use something new only if the server offers it, for example through `capabilities.features`. CI opens the container on both releases. Raise `needs` in `contract/window.json` when older servers no longer matter. Outside the window the app says which side to update.
 
 ## Release
 
-1. Set the version with `npm version --no-git-tag-version 0.2.0`, run `npm run build`, and open a `chore(release): v0.2.0` pull request with the changed `dist`. CI rebuilds it and rejects any difference.
-2. Sign the merged commit with `git tag -s v0.2.0 -m "Waddleby Web v0.2.0"` and push only that tag. The [release workflow](.github/workflows/release.yml) checks the signature, rebuilds the bundle again and publishes it with signed provenance.
-3. Dependabot opens the backend update within a day. To do it now, run `go get github.com/Waddleby/app-web@v0.2.0` in the backend. The backend merge queue decides whether the pair works together, and reverting that commit rolls the client back.
+```sh
+npm run release -- 0.20.0 notes.txt
+```
+
+This signs a tag on the current main and pushes it. There is no pull request, and the tag is the version. The [release workflow](.github/workflows/release.yml) checks the signature, builds the container twice, compares both, publishes `ghcr.io/waddleby/web` for AMD64 and ARM64 with signed provenance and prints its digest. Installations can switch to it at once. The next backend release picks it up by itself.
 
 Tags are permanent. Fix a bad release with a new version.
 
@@ -64,4 +67,4 @@ Tags are permanent. Fix a bad release with a new version.
 
 The code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party materials.
 
-The license does not cover our artwork: Pip, the app icons, the logo, and our own pictures and screenshots. Here that is Pip in `public` and `dist`, and the drawings of Pip and the egg in `src/ui/bird.ts` and `src/setup/hatch.js`. All rights to it are reserved. You may use it unchanged to build, run, contribute to and pass on Waddleby itself, including its container images. You may not use it for another product, or to make a changed version look like the official Waddleby. The marks of other services have [their own sources](ARTWORK.md).
+The license does not cover our artwork: Pip, the app icons, the logo, and our own pictures and screenshots. Here that is Pip in `public`, and the drawings of Pip and the egg in `src/ui/bird.ts` and `src/setup/hatch.js`. All rights to it are reserved. You may use it unchanged to build, run, contribute to and pass on Waddleby itself, including its container images. You may not use it for another product, or to make a changed version look like the official Waddleby. The marks of other services have [their own sources](ARTWORK.md).

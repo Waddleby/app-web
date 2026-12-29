@@ -14,6 +14,8 @@ interface Open { id: string; topic: string; questions: Question[]; text: string;
 let open: Open | null = null
 
 const pending = (q?: Question) => q?.state === 'queued' || q?.state === 'running'
+/** A side conversation ends with the page. */
+export const asideOpen = () => !!open && (!!open.questions.length || !!open.input.value.trim())
 /** The question after /btw, empty for the command alone, or null for an ordinary message. */
 export const sideQuestion = (text: string) => /^\s*\/btw(?:\s+([\s\S]*))?$/i.exec(text)?.[1]?.trim() ?? (/^\s*\/btw\s*$/i.test(text) ? '' : null)
 
