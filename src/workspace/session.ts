@@ -73,7 +73,7 @@ export function sessionEntry(m: Message) {
 /** A finished session, with its summary if a message has one. */
 export function endedEntry(w: BrowserWork, title: string, m?: Message) {
   const about = [w.state === 'failed' ? 'Didn’t work' : '', siteOf(w.link ?? '') || 'Browser', w.seconds ? took(w.seconds) : ''].filter(Boolean).join(' · ')
-  return entry(title, about, m ? opening(m.body) : '', () => replay(w.id, title, w.link, m), 'job:' + w.id, w.shot ? page(w.id, w.shot) : undefined)
+  return entry(title, about, m ? opening(m.body) : '', () => replay(w.id, title, w.link, m), 'job:' + w.id, w.shot && !w.private ? page(w.id, w.shot) : undefined)
 }
 /** The small line below a complete result, like the one to a topic. It opens the session with its steps. */
 export function resultLine(w: BrowserWork, m: Message) {
