@@ -392,7 +392,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       }
       automation.append(node)
     }
-    if (a.service === 'homeassistant') automation.append(el('small', '', 'Logs, updates and everything else under “More from Home Assistant” need their own choice there.'))
+    if (a.service === 'homeassistant') automation.append(el('small', '', (a.allDevices ? 'The history of all devices, logs' : 'Logs') + ', updates and everything else under “More from Home Assistant” need their own choice under Devices.'))
     editor.onchange = constrain
     const footer = el('div', 'actions')
     footer.append(cancel, save)

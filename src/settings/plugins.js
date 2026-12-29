@@ -181,7 +181,7 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
             const connection = state.connections.find(c => c.id === e.id)
             const issue = {offline:'Offline', partial:'Partial sync', delayed:'Out of date', read_failed:'Read failed'}[connection?.status]
             const note = [id === 'mcp' ? 'MCP server' : e.name, route?.poll ? '' : issue,
-              route?.tools.length ? coding ? codingLabel(route) : home && route.accessIssue || route.poll ? pollingLabel(route) : route.devices === 0 ? 'Choose devices' : route.devices ? route.devices + ' devices shared' : '' : 'Set up permissions'].filter(Boolean).join(' · ')
+              route?.tools.length ? coding ? codingLabel(route) : home && route.accessIssue || route.poll ? pollingLabel(route) : route.review ? 'Review devices' : route.allDevices ? 'All devices' + (route.exceptions ? ' · ' + route.exceptions + ' left out' : '') : route.devices === 0 ? 'Choose devices' : route.devices ? route.devices + ' devices shared' : '' : 'Set up permissions'].filter(Boolean).join(' · ')
             if (!matches(name, note, g.form.name, e.tools || [], 'connector')) continue
             const open = () => home ? tools.devices(route) : coding ? route.accessIssue === 'sign_in' ? edit(id, e) : tools.projects(route) : route ? tools.show(route) : edit(id, e)
             const choices = []

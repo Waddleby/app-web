@@ -249,6 +249,26 @@ export const homeDevices = {
     { id: 'vacuum.rosie', name: 'Rosie', actions: true },
   ],
 }
+const thing = (id: string, name: string, areaId: string, more: object = {}) => ({ id, name, areaId, access: 'control', ...more })
+/** A connection that shares everything but two devices. */
+export const wholeHome = {
+  rev: 'h1', mode: 'all', seen: 9, devices: { 'light.desk': 'control' }, access: {}, unattended: [], admin: false,
+  except: [{ kind: 'device', id: 'd-cam', access: 'none' }, { kind: 'entity', id: 'lock.garage', access: 'read' }],
+  areas: [{ id: 'bedroom', name: 'Bedroom' }, { id: 'garage', name: 'Garage' }, { id: 'hallway', name: 'Hallway' }, { id: 'study', name: 'Study' }],
+  choices: [
+    thing('light.desk', 'Desk lamp', 'study', { actions: true }),
+    thing('climate.study', 'Radiator', 'study', { device: 'd-radiator', deviceName: 'Radiator', actions: true }),
+    thing('sensor.study_battery', 'Radiator battery', 'study', { device: 'd-radiator', deviceName: 'Radiator', diagnostic: true }),
+    thing('camera.bedroom', 'Bedroom camera', 'bedroom', { device: 'd-cam', deviceName: 'Bedroom camera', actions: true, access: 'none' }),
+    thing('binary_sensor.bedroom_motion', 'Bedroom motion', 'bedroom', { device: 'd-cam', deviceName: 'Bedroom camera', class: 'motion', access: 'none' }),
+    thing('light.bed', 'Bed light', 'bedroom', { actions: true }),
+    thing('lock.front_door', 'Front door', 'hallway', { device: 'd-lock', deviceName: 'Front door', actions: true }),
+    thing('alarm_control_panel.home', 'Home alarm', 'hallway', { actions: true }),
+    thing('lock.garage', 'Garage lock', 'garage', { actions: true, access: 'read' }),
+    thing('person.robin', 'Robin', ''),
+    thing('script.good_night', 'Good night', '', { actions: true }),
+  ],
+}
 export const codingAccount = { ...gatewaySettings.accounts[0]!, id: 't3code_0123456789abcdef', name: 'Studio Mac', service: 't3code', poll: false, pollStatus: undefined, fixed: true, projects: 0, expires: '2031-06-02T09:00:00Z', tools: [tool('list_threads', 'allow'), tool('read_thread', 'allow')] }
 export const codingProjects = {
   rev: 'c1', projects: ['mcp:p1'], expires: '2031-06-02T09:00:00Z',
@@ -262,7 +282,7 @@ export const voice = { enabled: false }
 // Pairs each fixture with the contract definition it stands in for.
 export const checked: [string, unknown][] = [
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
-  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', loginSettings], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount] }],
+  ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', loginSettings], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['HomeDevices', wholeHome], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount] }],
   ...Object.values(items).map((item): [string, unknown] => ['WorkDetailPage', workPage(item)]),
   ['DeviceList', devices],
   ['SettingsEnrollment', enrollment], ['SettingsSession', session], ['VoiceStatus', voice],
