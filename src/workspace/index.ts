@@ -1,17 +1,21 @@
 import type { SettingsPanel } from '../api/contract'
 import { connect, http } from '../api/wire'
-import { closeSettings } from '../settings/navigation'
+import { askToSignIn, onLimit, onlyCallOpen } from '../api/access'
+import { closeSettings, leaveSettings } from '../settings/navigation'
+import { tools } from '../settings/services'
+import { app } from '../settings/state'
 import { dialog } from '../ui/dialog'
 import { $, el } from '../ui/dom'
 import { preferences } from './activity'
 import { renderHeader } from './header'
 import { closeInspector } from './inspector'
-import { content, foot, inspector, pane, phone, root, settings, syncStatus } from './layout'
+import { content, foot, inspector, pane, phone, root, settings, sidebar, syncStatus } from './layout'
 import { arrange, closePane, closeSidebar, lists, openSidebar, watchWidth } from './panes'
 import { showActivity } from './presence'
+import { closeSide } from './side'
 import { renderSidebar, searchTopics } from './sidebar'
 import { closeStage } from './stage'
-import { type List, type OpenPage, answers, attempts, phases, store, textDrafts } from './store'
+import { type List, type OpenPage, answers, attempts, images, phases, store, textDrafts } from './store'
 import { draw, reload, schedule } from './sync'
 
 window.addEventListener('pagehide', () => {
@@ -41,6 +45,39 @@ document.addEventListener('keydown', (e) => {
 watchWidth()
 
 export const client = { preferences, reload, open }
+const callAddress = () => (store.callTopic ? '#chat/' + store.callTopic : '#chat')
+/** Leaves only the conversation of the call. Drafts stay, and everything else loads again after signing in. */
+onLimit(() => {
+  for (const box of document.querySelectorAll<HTMLDialogElement>('dialog[open]:not(#settings, .sign-in-again)')) box.close()
+  closeSide()
+  if (store.stage) {
+    delete store.stage.leave
+    closeStage()
+  }
+  if (!inspector.hidden) closeInspector()
+  const { chatId, identity } = app.state
+  app.state = { chatId, identity, version: 0, groups: {}, notes: [], connections: [] } as unknown as typeof app.state
+  app.names = {}
+  tools.forget()
+  images.clear()
+  store.prompts = []
+  store.older = []
+  store.ws = { ...store.ws, ...Object.fromEntries(Object.entries(store.ws).map(([key, value]) => [key, Array.isArray(value) ? [] : key === 'identity' ? value : undefined])) } as typeof store.ws
+  store.page = null as unknown as OpenPage
+  leaveSettings(callAddress())
+  sidebar.replaceChildren()
+  pane.querySelector('.pane-body')?.replaceChildren()
+  open(app.state)
+})
+/** Any other address needs the owner. */
+export function staysInCall() {
+  if (!onlyCallOpen()) return false
+  if (location.hash !== callAddress()) {
+    history.replaceState(null, '', callAddress())
+    askToSignIn()
+  }
+  return true
+}
 function open(state: SettingsPanel) {
   if (store.owner?.chatId!==state.chatId) {
     for (const kept of [textDrafts, answers, attempts]) kept.clear()

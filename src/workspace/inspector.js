@@ -1,3 +1,4 @@
+import { askToSignIn, onlyCallOpen } from '../api/access'
 import { closeSettings } from '../settings/navigation'
 import { companion } from '../ui/bird'
 import { dialog, editor } from '../ui/dialog'
@@ -40,6 +41,7 @@ export function inspect() {
     closeInspector()
     return
   }
+  if (onlyCallOpen()) return askToSignIn()
   if (settings.open && !closeSettings()) return
   inspector.hidden = false
   positionInspector()

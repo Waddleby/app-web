@@ -1,3 +1,4 @@
+import { onlyCallOpen } from '../api/access'
 import { dialog } from '../ui/dialog'
 import { composer, composerText } from './composer'
 import { phone } from './layout'
@@ -6,7 +7,7 @@ import { closeStage } from './stage'
 import { type Draft, drafts, store } from './store'
 
 export function topicName(id?: string) {
-  return store.ws.topics.find((t) => t.id === id)?.title || 'Main Chat'
+  return store.ws.topics.find((t) => t.id === id)?.title || (onlyCallOpen() && id && id !== store.owner.chatId ? 'Another chat' : 'Main Chat')
 }
 export function goto(id: string) {
   location.hash = id && id !== store.page.chatId ? 'chat/' + id : 'chat'

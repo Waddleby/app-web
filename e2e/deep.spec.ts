@@ -165,13 +165,33 @@ async function talkFor(page: Page, hear: Hear, minutes: number, first = 0) {
 
 test('speech keeps the page open for the call, and the rest asks to sign in again', async ({ page, server, open }) => {
   const hear = await fakeCall(page, server)
-  server.replies.set('chat.history', { ...history, capabilities: { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls', 'callSession'] } })
+  const capabilities = { ...history.capabilities, features: [...history.capabilities.features, 'managedCalls', 'callSession'] }
+  // What the server returns while only the call keeps the page open.
+  const { chatId, mode, messages, prompts, workspace: { identity, version } } = history
+  const limited = {
+    chatId, mode, messages, capabilities, more: false, memory: { book: '', version: 0, notes: [] },
+    prompts: { items: prompts.items.map((p: any) => ({ ...p, line: undefined, account: undefined })) },
+    workspace: { identity, version, hiddenTips: [], snoozes: [], initiative: '', paused: false, schedules: [], scheduleActivity: [], topics: [], tasks: [] },
+  }
+  let unattended = false
+  server.replies.set('chat.history', () => (unattended ? limited : { ...history, capabilities }))
   server.replies.set('POST /v1/chat/voice', { sdp: 'answer', managed: true })
   await open()
   const call = await startCall(page)
   await hear({ type: 'session.started' })
-  await talkFor(page, hear, 40)
+  await page.evaluate(() => { location.hash = 'settings/assistant' })
+  await expect(page.getByText('Keep replies short')).toBeVisible()
+  await talkFor(page, hear, 28)
+  await expect(page.getByText('Keep replies short')).toBeVisible()
+  unattended = true
+  await talkFor(page, hear, 12, 30 * 60_000)
+  // Only the conversation of the call is left, on the screen and in the page.
   await expect(call).toContainText('Listening')
+  await expect(page.locator('#settings')).toBeHidden()
+  await expect(page.getByText('Great. Find a room too.')).toBeVisible()
+  const left = await page.evaluate(() => document.body.textContent)
+  expect(left).not.toContain('Keep replies short')
+  expect(left).not.toContain('Rail trip')
   // The server refuses an approval now, and the page must neither lock nor repeat it after signing in.
   const refused = Error('401 sign_in_again')
   server.replies.set('prompt.get', refused)
@@ -189,6 +209,15 @@ test('speech keeps the page open for the call, and the rest asks to sign in agai
   expect(server.sent('POST /v1/chat/prompts')).toEqual([])
   await expect(call).toContainText('Listening')
   expect(await page.evaluate(() => (window as any).stopped)).toBeUndefined()
+  // Everything is back, and locking saves the call before it signs out.
+  unattended = false
+  await page.evaluate(() => { location.hash = 'settings/assistant' })
+  await expect(page.getByText('Keep replies short')).toBeVisible()
+  await page.getByRole('button', { name: 'Lock Waddleby' }).click()
+  await expect.poll(() => server.sent('DELETE /v1/settings/devices')).toHaveLength(1)
+  const order = server.calls.map((c) => c.via)
+  expect(order.indexOf('POST /v1/chat/calls')).toBeGreaterThan(-1)
+  expect(order.indexOf('POST /v1/chat/calls')).toBeLessThan(order.indexOf('DELETE /v1/settings/devices'))
 })
 
 test('with an older server a call ends before the page locks, and its transcript is saved', async ({ page, server, open }) => {

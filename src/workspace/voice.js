@@ -49,6 +49,12 @@ export async function saveCall(record, heard = unsavedCalls.get(record.id)?.hear
   if (unsavedCalls.has(record.id)) draw()
   else if (record.chatId === store.page.chatId) await reload(true)
 }
+let saving
+/** Hangs up and saves the transcript, but never holds up the owner for long. */
+export async function finishCall() {
+  store.voice?.end()
+  await Promise.race([saving, new Promise((done) => setTimeout(done, saving ? 4000 : 0))])
+}
 // A forgotten call costs money and keeps the microphone on, so it ends by itself. A television nearby counts as talk,
 // which is why there is a longest call too.
 const quietLimit = 5 * 60_000, longest = 60 * 60_000
@@ -322,7 +328,7 @@ async function startCall(topic) {
     view.close()
     store.voice = null
     if (started === undefined) showActivity()
-    else saveCall(record, heard)
+    else saving = saveCall(record, heard)
     renderHeader()
     if (!why) return
     if (started === undefined) callProblem('Couldn’t connect to ' + store.ws.identity.name, why === lostCall ? 'Check your connection, then try again.' : why, topic, 'Try again')
@@ -352,6 +358,7 @@ async function startCall(topic) {
     end: () => end(),
   })
   const clock = setInterval(check, 1000)
+  store.callTopic = topic
   store.voice = { id: record.id, before: new Set(store.prompts.map((p) => p.id)), topic, end: () => end(), sync, questions, waiting, redraw: draw }
   showActivity()
   renderHeader()

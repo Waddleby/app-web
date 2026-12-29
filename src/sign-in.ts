@@ -5,7 +5,7 @@ import { $, button, el, reason } from './ui/dom'
 
 type Fields = Record<'bootstrap' | 'password' | 'repeat', HTMLInputElement>
 /** Lies over whatever is open, so nothing the owner wrote is lost. It never repeats what was refused: someone else may have pressed it. */
-function signInAgain(withPasskey: boolean, done: () => unknown) {
+function signInAgain(withPasskey: boolean, done: () => Promise<unknown>) {
   if (document.querySelector('.sign-in-again')) return
   const box = el('dialog', 'sign-in-again'), form = el('form'), title = el('h2', '', 'Sign in again')
   title.id = 'sign-in-again'
@@ -20,7 +20,7 @@ function signInAgain(withPasskey: boolean, done: () => unknown) {
       await run()
       box.close()
       notice('You’re signed in. Choose again what you wanted to do.')
-      done()
+      done().catch((err) => notice(reason(err)))
     } catch (err) {
       problem(form, reason(err))
     } finally {
@@ -40,7 +40,7 @@ function signInAgain(withPasskey: boolean, done: () => unknown) {
   document.body.append(box)
   box.showModal()
 }
-export async function login(refresh: () => Promise<unknown>, resume: () => unknown) {
+export async function login(refresh: () => Promise<unknown>, resume: () => Promise<unknown>, finishCall: () => Promise<unknown>) {
   const form = $<HTMLFormElement & Fields>('#login')
   try {
     const { create, hatched, passkey: status } = await call('/login')
@@ -133,6 +133,8 @@ export async function login(refresh: () => Promise<unknown>, resume: () => unkno
     $('#unlock p').textContent = 'Couldn’t load settings. Check your connection and reload.'
   }
   $('#lock').onclick = async () => {
+    // Without a session nothing takes the transcript anymore.
+    await finishCall()
     try {
       await call('/devices', 'DELETE')
     } finally {

@@ -410,6 +410,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       accounts = info.accounts || []
     },
     accounts: () => accounts,
+    forget: () => { accounts = [] },
     title: service => providerTitle(service),
     show, people, devices, projects,
     append(box, id) {

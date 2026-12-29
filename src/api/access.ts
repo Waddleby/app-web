@@ -101,11 +101,28 @@ export async function call<P extends string, M extends Verb = 'GET'>(
 }
 function resetTimer() {
   used = Date.now()
+  limited = false
   waitToLock()
 }
 function waitToLock() {
   clearTimeout(timeout)
-  timeout = setTimeout(() => (locksIn() > 0 ? waitToLock() : location.replace('/')), locksIn())
+  if (locksIn() <= 0) return location.replace('/')
+  const unattended = Date.now() - used >= idle
+  if (unattended) narrow()
+  timeout = setTimeout(waitToLock, unattended ? locksIn() : used + idle - Date.now())
+}
+// A computer that slept may wake up long after the time was over.
+document.addEventListener('visibilitychange', () => session && waitToLock())
+let limited = false, close = () => {}
+/** Nobody used this page for 30 minutes, and only a call keeps it open. */
+export const onlyCallOpen = () => limited
+export function onLimit(run: () => void) {
+  close = run
+}
+function narrow() {
+  if (limited) return
+  limited = true
+  close()
 }
 /** Milliseconds until this page locks itself. */
 export const locksIn = () => Math.max(used, spoken) + idle - Date.now()
@@ -126,11 +143,15 @@ export const signInAgain = 'Sign in again to use this. Your call goes on.'
 export function askToSignIn() {
   if (navigator.userActivation?.isActive !== false) ask()
 }
+export function refusedForNow() {
+  narrow()
+  askToSignIn()
+}
 /** Whether the server refused because only a call keeps this page open. Any other missing access locks it. */
 export function onlyCall(response: Response) {
   if (response.status !== 401) return false
   if (response.headers.get('WWW-Authenticate')?.includes('insufficient_user_authentication')) {
-    askToSignIn()
+    refusedForNow()
     return true
   }
   location.replace('/')

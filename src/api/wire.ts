@@ -1,4 +1,4 @@
-import { askToSignIn, onlyCall, ownerSession, signInAgain } from './access'
+import { onlyCall, ownerSession, refusedForNow, signInAgain } from './access'
 import type { Methods, Routes } from './contract'
 
 const labels: Record<string, string> = {
@@ -107,7 +107,7 @@ export function connect(update: () => void, progress: (value: Progress) => void,
       if (item) {
         clearTimeout(item.timer)
         pending.delete(message.id)
-        if (message.error === 'sign_in_again') askToSignIn()
+        if (message.error === 'sign_in_again') refusedForNow()
         if (message.error) item.reject(new Failure(message.error))
         else item.resolve(message.result)
       }
