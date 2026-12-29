@@ -8,3 +8,19 @@ and Sofia Sans Condensed under the SIL Open Font License. See LICENSE.sofiasans.
 See ARTWORK.md for the sources of integration artwork. Product and service
 marks belong to their respective owners. This project is independent of the
 services it connects to.
+
+Artwork
+The Apache License covers the code. It does not cover our artwork: Pip, the app
+icons, the logo, and our own pictures and screenshots. All rights to it are
+reserved. In this repository that is
+
+  pip.svg, moss.svg and ember.svg in public, and their copies in dist
+  how Pip is drawn in src/ui/bird.ts and the egg in src/setup/hatch.js: the
+  shapes and colors, not the code around them. The same goes for the built
+  files in dist
+
+This is not about the service marks in public/icons. See ARTWORK.md.
+
+You may use the artwork unchanged to build, run, contribute to and pass on
+Waddleby itself, including its container images. You may not use it for another
+product, or to make a changed version look like the official Waddleby.
