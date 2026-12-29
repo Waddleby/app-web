@@ -184,7 +184,7 @@ export function notes(parent, messageId, books = [store.page.memory, store.page.
             confirm(
               (guess ? 'Forget this suggestion and its source?' : 'Forget this memory?') +
                 ' Pip also stops using earlier messages, documents and meeting notes' + reach +
-                '. You still see them. Tasks, reminders, promises, project details, workflows, watches and ordered research stay. Unconfirmed suggestions go too. ' +
+                '. You still see them. Tasks, reminders, promises, project details, workflows, watches and ordered research stay. Open questions and browser sessions end. Unconfirmed suggestions go too. ' +
                 (guess ? 'To reject only the suggestion, use Decline.' : 'To change only the wording, use Edit.'),
             )
           ) {
