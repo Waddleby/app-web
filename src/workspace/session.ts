@@ -10,9 +10,7 @@ import { closeStage, present } from './stage'
 import { siteOf } from './steps'
 import { store } from './store'
 
-// The pinned contract doesn't have these yet.
-export type Result = BrowserWork & { sites?: string[] }
-export const resultOf = (m: Message) => (m as Message & { session?: Result }).session
+export const resultOf = (m: Message) => m.session
 
 /** The first paragraph in words. Older results have their whole report in the message. */
 export function opening(body: string) {
@@ -78,7 +76,7 @@ export function endedEntry(w: BrowserWork, title: string, m?: Message) {
   return entry(title, about, m ? opening(m.body) : '', () => replay(w.id, title, w.link, m), 'job:' + w.id, w.shot ? page(w.id, w.shot) : undefined)
 }
 /** The small line below a complete result, like the one to a topic. It opens the session with its steps. */
-export function resultLine(w: Result, m: Message) {
+export function resultLine(w: BrowserWork, m: Message) {
   const line = act('', () => {
     if (store.stage?.key === 'job:' + w.id) return closeStage(true)
     replay(w.id, w.title || 'Browser session', w.link, m)

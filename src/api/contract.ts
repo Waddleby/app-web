@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.11.0'
+export const contractVersion = '1.13.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -2596,7 +2596,7 @@ export interface DoLoginCodes {
   status: 'hide' | 'notify' | 'show'
 }
 /**
- * Whether larger questions get several researchers and a source check. Uses the attention revision.
+ * Accepted for released apps and without effect. A team always does larger research.
  */
 export interface DoResearchTeam {
   chatId: Identifier
@@ -3957,6 +3957,7 @@ export interface Message {
    */
   jobs?: BrowserWork[]
   browsed?: BrowserWork1
+  session?: BrowserWork2
   loginCode?: {
     code: string
     expiresAt: string
@@ -4363,6 +4364,10 @@ export interface BrowserWork {
    * How long a finished session took. Only the message with its result has it.
    */
   seconds?: number
+  /**
+   * The websites a finished session read. Only its result has them.
+   */
+  sites?: string[]
 }
 /**
  * A form of a website that waits for the owner. The browser service reads it from the page, and the assistant can't word any of it. Show all of it outside the page. Send the answer to /v1/chat/browser/runs/{id}/form and keep it nowhere else.
@@ -4447,6 +4452,57 @@ export interface BrowserWork1 {
    * How long a finished session took. Only the message with its result has it.
    */
   seconds?: number
+  /**
+   * The websites a finished session read. Only its result has them.
+   */
+  sites?: string[]
+}
+/**
+ * One job of the assistant in the shared browser. The server writes step from what happened.
+ */
+export interface BrowserWork2 {
+  id: Identifier
+  /**
+   * working, waiting, done, stopped or failed. Show an unknown one without actions.
+   */
+  state: string
+  step: string
+  link?: string
+  /**
+   * The latest step with a picture. Read it from /v1/chat/browser/runs/{id}/pictures/{shot}.
+   */
+  shot?: number
+  updated: string
+  title?: string
+  form?: BrowserForm
+  /**
+   * Waits for the owner's words. Answer with POST /v1/chat/browser/runs/{id}/message and its id.
+   */
+  question?: {
+    id: Identifier
+    text: string
+    choices?: string[]
+  }
+  /**
+   * What the job told the owner last, while it waits for them.
+   */
+  said?: string
+  /**
+   * The owner uses the page. The job goes on when they hand it back, so it needs nothing else.
+   */
+  yours?: boolean
+  /**
+   * Missing for a job the owner asked for. research, worker or task if Pip needed a website for that. Its report goes there, and only a task's job has a card.
+   */
+  for?: string
+  /**
+   * How long a finished session took. Only the message with its result has it.
+   */
+  seconds?: number
+  /**
+   * The websites a finished session read. Only its result has them.
+   */
+  sites?: string[]
 }
 export interface BriefLink {
   id: string
@@ -5591,6 +5647,10 @@ export interface Preview {
    * Currently starting, model, reading, preparing, writing, retrying or finishing.
    */
   phase?: string
+  /**
+   * What the running turn looks at. It stays until the turn looks at something else. Currently mail, calendar, contacts, files, home, weather, routes, tasks, messages, work, news, notes, history, web or app. Show an unknown one like app. It never names an account, a query or any content.
+   */
+  activity?: string
 }
 export interface Clear {
   event: 'chat.preview.clear'
