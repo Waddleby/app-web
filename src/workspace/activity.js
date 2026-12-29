@@ -4,7 +4,7 @@ import { openLab } from '../settings/navigation'
 import { drawPace } from '../settings/pace'
 import { editor } from '../ui/dialog'
 import { $, el } from '../ui/dom'
-import { list, pretty, when } from '../ui/format'
+import { list, pretty, when, workOf } from '../ui/format'
 import { insights } from './insights'
 import { decisionLab } from './lab'
 import { act, disclosure, div, item, show } from './parts'
@@ -113,7 +113,7 @@ function activityView(content, toolbar, activity, usage) {
     const detail = [topicName(a.topicId),when(a.startedAt),fields.reason && pretty(fields.reason),...list(fields.actions).map(pretty)].filter(Boolean)
     item(parent, name(a) + ' · ' + pretty(a.state),detail.join(' · '),() => {
       show(name(a),detail.join(' · '))
-      editor.append(disclosure('Run details',fields))
+      editor.append(disclosure('Run details',fields.role ? {...fields,role:workOf(fields.role)} : fields))
     })
   }
   const count = briefs.length + progress.length

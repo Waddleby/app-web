@@ -1,6 +1,7 @@
 import { chatRoom, chatBubble, chatComposer } from '../ui/chat'
 import { voicePanel, voiceDraft, voiceName } from '../settings/voices'
 import { call } from '../api/access'
+import { workOf } from '../ui/format'
 import { hatch, birdColor, eggHeader } from './hatch'
 
 // The plan's models and who uses them. Setup only names what is missing.
@@ -10,7 +11,7 @@ function planModels(el, models, everything) {
     if (m.available && !everything) continue
     const row = el('li', m.available ? '' : m.optional ? 'optional' : 'missing')
     const state = m.available ? 'In your plan' : m.optional ? 'Not in your plan, so another model takes over' : 'Not in your plan, so this work fails'
-    row.append(el('strong', '', m.model), el('span', '', state), el('small', '', 'Used for ' + m.for.join(', ')))
+    row.append(el('strong', '', m.model), el('span', '', state), el('small', '', 'Used for ' + m.for.map(workOf).join(', ')))
     list.append(row)
   }
   return list

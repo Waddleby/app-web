@@ -1,5 +1,6 @@
 // A trace is retrieved on demand and released when the sheet closes. The
 // server supplies bounded fields, including any available per-round estimates.
+import { workOf } from '../ui/format'
 import { basis } from './prices'
 
 const node = (tag, cls = '', text = '') => {
@@ -77,7 +78,8 @@ function rowsFor(attempts) {
     const output = {result:a.outcome, disposition:a.disposition, recovered:a.recovered || undefined, actions:a.actions?.join(', ')}
     for (const [k,v] of Object.entries(m)) {
       const fields = ['model','role','effort','tier','input','cached','contextBytes','instructionBytes','toolBytes'].includes(k) ? input : output
-      fields[k] = v
+      if (k === 'role') fields.work = workOf(v)
+      else fields[k] = v
     }
     const title = attempts.length === 1 ? 'Run details' : 'Attempt ' + (i+1) + ' · ' + (m.model || a.kind)
     rows.push({key:'run-'+i,title,kind:'run',input,output,offset:base,durationMs:a.durationMs,steps:a.steps || [],failed:!['returned','pending'].includes(a.outcome)})
