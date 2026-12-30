@@ -9,4 +9,4 @@ The marks in [public/icons](public/icons) show which services an installation ca
 | Discord | The symbol from [Discord's branding page](https://discord.com/branding) | The guidelines on the same page. The symbol must not be changed |
 | T3 Code | A plain terminal symbol, not the logo of T3 Code | |
 
-The source of the files for Slack, Google Contacts, Google Docs, Google Meet, Google Sheets, Google Slides and Google Tasks isn't recorded yet.
+The marks for Slack, Google Contacts, Google Docs, Google Meet, Google Sheets, Google Slides and Google Tasks belong to their owners too. The source of these files isn't recorded.
