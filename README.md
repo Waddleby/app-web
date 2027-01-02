@@ -61,6 +61,8 @@ npm run release -- 0.20.0 notes.txt
 
 This signs a tag on the current main and pushes it. There is no pull request, and the tag is the version. The [release workflow](.github/workflows/release.yml) checks the signature, builds the container twice, compares both, publishes `ghcr.io/waddleby/web` for AMD64 and ARM64 with signed provenance and prints its digest. Installations can switch to it at once. The next backend release picks it up by itself.
 
+Every merge to main also publishes `ghcr.io/waddleby/web:main`, built once and signed. It is for trying changes before a release and can need a server that is not released yet.
+
 Tags are permanent. Fix a bad release with a new version.
 
 ## License
