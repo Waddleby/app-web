@@ -3124,6 +3124,13 @@ export interface ServerGroup {
 }
 export interface ConfigField {
   defaultOn?: boolean
+  /**
+   * Show the field only while the named one has this value, and send nothing for it otherwise.
+   */
+  only?: {
+    key: string
+    value: string
+  }
   key: string
   type: 'text' | 'secret' | 'file' | 'url' | 'toggle' | 'select' | 'list' | 'number' | 'multiline'
   label: string
