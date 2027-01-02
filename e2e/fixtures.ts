@@ -280,7 +280,20 @@ export const session = { session: 'fixture-session' }
 export const voice = { enabled: false }
 
 // Pairs each fixture with the contract definition it stands in for.
+export const serverSettings = {
+  groups: [
+    { id: 'google', section: 'apps', title: 'Google apps', several: true, rev: '', address: 'https://pip.example.org/oauth/google/callback', guide: 'google',
+      description: 'In Personal mode, create one app with each Google account.', fields: [{ key: 'client', type: 'file', label: 'Client file', required: true }], entries: [] },
+    { id: 'models', section: 'models', title: 'Models for each kind of work', fixed: true, rev: 'm1', fields: [], entries: [
+      { id: 'pip', name: 'Main Chat', note: 'Recommended: example-large, low', values: { model: '', effort: '' }, fields: [
+        { key: 'model', type: 'select', label: 'Model', options: [{ value: '', label: 'Recommended' }, { value: 'example-small', label: 'example-small' }] }] }] },
+    { id: 'calls', section: 'models', title: 'Calls', test: true, rev: 'c1',
+      fields: [{ key: 'key', type: 'secret', label: 'API key', required: true }, { key: 'url', type: 'url', label: 'API address', advanced: true }],
+      entries: [{ id: 'setup_1', name: 'Calls', values: { url: 'https://voice.example.org/v1' }, kept: ['key'] }] },
+  ],
+}
 export const checked: [string, unknown][] = [
+  ['ServerSettings', serverSettings],
   ['HistoryPage', history], ['HistoryPage', topicHistory], ['TodayPage', plan], ['DocumentPage', documentPage],
   ['ActivityPage', activity], ['UsagePage', usage], ['SettingsPanel', settings], ['SettingsPanel', loginSettings], ['GatewaySettings', gatewaySettings], ['HomeDevices', homeDevices], ['HomeDevices', wholeHome], ['CodingProjects', codingProjects], ['GatewaySettings', { accounts: [codingAccount] }],
   ...Object.values(items).map((item): [string, unknown] => ['WorkDetailPage', workPage(item)]),

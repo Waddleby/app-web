@@ -1,6 +1,7 @@
 const icons: Record<string, string> = {
   devices: 'M2 4h15v5M2 4v13h8m-5 3h5M14 10h8v11h-8zM17 18h2',
   skills: 'm12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
+  server: 'M4 4h16v7H4zM4 13h16v7H4zM8 7.500v.01M8 16.500v.01M12 7.500h4M12 16.500h4',
   security: 'M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6zM8 12l3 3 5-6',
   close: 'M5 5l14 14M19 5 5 19',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',

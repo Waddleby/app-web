@@ -11,6 +11,7 @@ import { openPairing } from './pair-device'
 import { passkeys } from './passkeys'
 import { deviceList, passwordEditor, profileForm } from './preferences'
 import { row } from './rows'
+import { serverPage } from './server'
 import { app } from './state'
 import { chatGPT } from '../setup/wizard'
 import { refresh } from '../start'
@@ -104,6 +105,7 @@ export function display(key) {
   }
   if(key==='journeys') journeys(list,{el,button,field,notice,edit})
   if (key === 'links') linksPage(list)
+  if (key === 'server') serverPage(list)
   if (key === 'day') {
     paceSection(list)
     const daily = []

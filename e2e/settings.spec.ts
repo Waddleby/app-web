@@ -76,3 +76,17 @@ test('the Decision Lab shows what screening would have dropped and each potentia
   await misses.first().getByRole('button', { name: 'Undo missed update' }).click()
   await expect.poll(() => server.sent('work.change')).toMatchObject([{ action: 'clear_missed', target: labPage.lab.misses[0]!.id }])
 })
+
+test('a saved key stays on the server while the owner tests and changes its provider', async ({ page, server, open }) => {
+  server.replies.set('POST /v1/settings/server', ({ action }: { action: string }) => action === 'test' ? { message: 'The key works.' } : {})
+  await open('#settings/server')
+  await page.locator('.server-group', { hasText: 'Calls' }).getByRole('button', { name: 'Edit' }).click()
+  const form = page.locator('#editor')
+  await expect(form.getByLabel('API key')).toHaveValue('')
+  await form.getByRole('button', { name: 'Test' }).click()
+  await expect(form.getByRole('status')).toHaveText('The key works.')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#notice')).toHaveText('Saved')
+  const same = { group: 'calls', rev: 'c1', id: 'setup_1', values: { url: 'https://voice.example.org/v1' } }
+  expect(server.sent('POST /v1/settings/server')).toEqual([{ ...same, action: 'test' }, { ...same, action: 'save' }])
+})

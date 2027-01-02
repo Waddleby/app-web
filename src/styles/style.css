@@ -1495,3 +1495,12 @@ dialog:has(.people-editor) { width: min(560px, calc(100% - 24px)) }
 .journeys button,.journey-results button {justify-self:start;max-width:100%;white-space:normal;text-align:left}
 .journey-card {border:1px solid var(--line,currentColor);border-radius:12px;padding:14px;gap:6px;overflow-wrap:anywhere}
 .journey-results:empty {display:none}
+
+.server-settings { display: grid; gap: 14px; }
+.server-section { margin-top: 18px; font-size: 19px; }
+.server-group { display: grid; gap: 6px; padding-bottom: 10px; }
+.server-group h3 { margin: 0; font-size: 15px; font-weight: 550; }
+.server-guide { justify-self: start; font-size: 13px; }
+.server-address { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
+.server-address small { grid-column: 1 / -1; }
+.server-address code { overflow-wrap: anywhere; user-select: all; }

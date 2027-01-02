@@ -196,6 +196,11 @@ export function plugins({ $, el, button, icon, row, edit, modal, editor, dialog,
           }
         }
       }
+      // These two need an app of the owner first, and the server lists them only then.
+      for (const [id, name, about] of [['gmail', 'Google', 'Gmail, Calendar, Drive and more'], ['slack', 'Slack', 'Messages and channels']]) {
+        if (!state.groups[id] && matches(name, about, 'connector'))
+          available.push({ id, name, note: about + '. Add your own app first.', action: 'Set up', open: () => { location.hash = '#settings/server' } })
+      }
       for (const a of tools.accounts()) {
         if (a.service === 'host' && matches(a.name, 'MCP server Compose')) {
           active.push({id:'mcp', name:a.name, note:'MCP server · Managed by Compose', open:() => tools.show(a), action:'Permissions'})

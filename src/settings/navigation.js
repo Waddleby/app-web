@@ -23,6 +23,7 @@ const sections = [
   ['links', 'Linked', 'linked work personal account area sender topic day vacation rules'],
   ['journeys','Places & Travel','weather holidays journeys sbb maps tickets routes'],
   ['activity', 'Activity', 'history usage debug messages decision lab screening filter votes missed updates'],
+  ['server', 'Server', 'google slack apple apps api keys secrets models effort thinking chatgpt calls voice screening quick check provider push scheduled background setup'],
   ['security', 'Security', 'login password sign-in passkeys'],
   ['devices', 'Devices', 'pair code phone mac tablet revoke'],
 ]
