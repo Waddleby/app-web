@@ -290,6 +290,10 @@ export const serverSettings = {
     { id: 'calls', section: 'models', title: 'Calls', test: true, rev: 'c1',
       fields: [{ key: 'key', type: 'secret', label: 'API key', required: true }, { key: 'url', type: 'url', label: 'API address', advanced: true }],
       entries: [{ id: 'setup_1', name: 'Calls', values: { url: 'https://voice.example.org/v1' }, kept: ['key'] }] },
+    { id: 'screening', section: 'models', title: 'Quick check of updates', rev: 's1', fields: [
+      { key: 'provider', type: 'select', label: 'Provider', required: true, options: [{ value: 'openai', label: 'OpenAI Decisions' }, { value: 'compatible', label: 'Another provider' }] },
+      { key: 'url', type: 'url', label: 'API address', only: { key: 'provider', value: 'compatible' } }, { key: 'key', type: 'secret', label: 'API key' }],
+      entries: [{ id: 'setup_2', name: 'Quick check of updates', values: { provider: 'compatible', url: 'https://models.example.org/v1' }, kept: ['key'] }] },
   ],
 }
 export const checked: [string, unknown][] = [

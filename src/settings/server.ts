@@ -107,7 +107,7 @@ function edit(group: ServerGroup, entry?: Entry) {
   if (group.address) editor.append(addressToCopy(group.address))
   const advanced = el('details'), more = el('div', 'connector-fields')
   advanced.append(el('summary', '', 'Advanced settings'), more)
-  const inputs = new Map<ConfigField, HTMLInputElement | HTMLSelectElement>()
+  const inputs = new Map<ConfigField, HTMLInputElement | HTMLSelectElement>(), areas = new Map<ConfigField, HTMLElement>()
   const all: ConfigField[] = group.several ? [{ key: 'name', type: 'text', label: 'Name', required: true }, ...fields] : fields
   for (const f of all) {
     const area = el('div', 'connector-field')
@@ -121,12 +121,25 @@ function edit(group: ServerGroup, entry?: Entry) {
     }
     input.addEventListener('invalid', () => { if (f.advanced) advanced.open = true })
     inputs.set(f, input)
+    areas.set(f, area)
   }
   if (more.childElementCount) editor.append(advanced)
+  // Some fields belong to one choice, such as the address of another provider.
+  function fit() {
+    for (const [f, input] of inputs) {
+      if (!f.only) continue
+      const other = [...inputs].find(([o]) => o.key === f.only!.key)?.[1]
+      input.disabled = areas.get(f)!.hidden = other?.value !== f.only.value
+    }
+    advanced.hidden = [...inputs].every(([f, input]) => !f.advanced || input.disabled)
+  }
+  for (const input of inputs.values()) input.addEventListener('change', fit)
+  fit()
 
   async function values() {
     const out: Values = {}
     for (const [f, input] of inputs) {
+      if (input.disabled) continue
       if (f.type === 'toggle') out[f.key] = (input as HTMLInputElement).checked
       else if (f.type === 'file') {
         const file = (input as HTMLInputElement).files?.[0]

@@ -90,3 +90,16 @@ test('a saved key stays on the server while the owner tests and changes its prov
   const same = { group: 'calls', rev: 'c1', id: 'setup_1', values: { url: 'https://voice.example.org/v1' } }
   expect(server.sent('POST /v1/settings/server')).toEqual([{ ...same, action: 'test' }, { ...same, action: 'save' }])
 })
+
+test('the address of one provider is not sent with another', async ({ page, server, open }) => {
+  server.replies.set('POST /v1/settings/server', {})
+  await open('#settings/server')
+  await page.locator('.server-group', { hasText: 'Quick check of updates' }).getByRole('button', { name: 'Edit' }).click()
+  const form = page.locator('#editor')
+  await expect(form.getByLabel('API address')).toHaveValue('https://models.example.org/v1')
+  await form.getByLabel('Provider').selectOption('openai')
+  await expect(form.getByLabel('API address')).toBeHidden()
+  await form.getByLabel('API key').fill('fixture')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => server.sent('POST /v1/settings/server')).toEqual([{ group: 'screening', rev: 's1', id: 'setup_2', action: 'save', values: { provider: 'openai', key: 'fixture' } }])
+})
