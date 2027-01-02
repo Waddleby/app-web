@@ -42,6 +42,11 @@ const failures: Record<string, Record<number, string>> = {
     502: 'Couldn’t reach T3 Code. Is the computer awake?',
     0: 'Couldn’t load your projects. Please try again.',
   },
+  '/server': {
+    404: 'Your server can’t do this yet. Update it to set up apps, keys and models here.',
+    409: 'These settings changed elsewhere. Close this and open it again.',
+    0: 'Couldn’t reach these settings. Please try again.',
+  },
   '/gateway': {
     403: 'Access denied. Check your organization’s policy.',
     409: 'Permissions changed. Refresh settings and try again.',
@@ -107,7 +112,9 @@ export async function call<P extends string, M extends Verb = 'GET'>(
   if (res.headers.get('X-Waddleby-Role') === 'web') throw Error('Your proxy sends the server’s addresses to the web app. Compare its rules with “Your own proxy” in the setup guide.')
   // A wrong password while a call goes on must not end it.
   if (session && path !== '/login' && onlyCall(res)) throw Error(signInAgain)
-  if (!res.ok) throw Error(failure(path, res.status))
+  // Only this route explains in words what the owner has to correct.
+  const explained = path === '/server' && res.status === 422 ? (await res.json().catch(() => null))?.problem : ''
+  if (!res.ok) throw Error(explained || failure(path, res.status))
   // The server doesn’t count reading either, because open lists refresh themselves.
   // Starting a passkey sign-in proves nothing yet.
   if (session && (method !== 'GET' || path === '/devices') && path !== '/passkey/login') resetTimer()

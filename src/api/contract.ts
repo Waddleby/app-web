@@ -1,5 +1,5 @@
 // Generated from contract/ by npm run contract. Do not edit.
-export const contractVersion = '1.16.0'
+export const contractVersion = '1.19.0'
 
 /** Requests that work over the socket and its HTTP fallback. */
 export interface Methods {
@@ -50,6 +50,8 @@ export interface Routes {
   'POST /v1/settings/plan': { body: undefined; result: PlanStart }
   'GET /v1/settings/gateway': { body: undefined; result: GatewaySettings }
   'POST /v1/settings/gateway': { body: GatewayEdit; result: GatewayResult }
+  'GET /v1/settings/server': { body: undefined; result: ServerSettings }
+  'POST /v1/settings/server': { body: ServerChange; result: ServerReply }
   'GET /v1/settings/skills': { body: undefined; result: SkillLibrary }
   'POST /v1/settings/handover': { body: StartHandover; result: Handover }
   'POST /v1/settings/handover/claim': { body: ClaimHandover; result: ClaimedHandover }
@@ -517,6 +519,7 @@ export interface Contract {
   PromptDecision?: PromptDecision
   PromptDecide?: PromptDecide
   CodingEdit?: CodingEdit
+  ServerChange?: ServerChange
   HomeEdit?: HomeEdit
   PeopleEdit?: PeopleEdit
   MeetQuery?: MeetQuery
@@ -704,6 +707,9 @@ export interface Contract {
   PeopleReview?: PeopleReview
   GatewayAccount?: GatewayAccount
   GatewaySettings?: GatewaySettings
+  ServerReply?: ServerReply
+  ServerSettings?: ServerSettings
+  ServerGroup?: ServerGroup
   ConfigField?: ConfigField
   ConfigForm?: ConfigForm
   SettingsGroup?: SettingsGroup
@@ -992,6 +998,21 @@ export interface CodingEdit {
   id: string
   rev?: string
   projects?: string[]
+}
+export interface ServerChange {
+  group: string
+  rev: string
+  action: 'save' | 'remove' | 'test'
+  /**
+   * Leave it out to add an entry.
+   */
+  id?: string
+  /**
+   * The name and the declared fields. Leave out a secret to keep the saved one.
+   */
+  values?: {
+    [k: string]: string | boolean | number | unknown[] | undefined
+  }
 }
 export interface HomeEdit {
   action: 'list' | 'save'
@@ -3048,10 +3069,63 @@ export interface GatewayAccount {
 export interface GatewaySettings {
   accounts: GatewayAccount[]
 }
+export interface ServerReply {
+  problem?: string
+  message?: string
+  conflict?: boolean
+}
+export interface ServerSettings {
+  groups: ServerGroup[]
+  /**
+   * Forms whose service does not answer now.
+   */
+  missing?: string[]
+}
+export interface ServerGroup {
+  id: string
+  /**
+   * Such as apps, models or background. Show a form of an unknown section too.
+   */
+  section: string
+  title: string
+  description?: string
+  /**
+   * To copy into the form of a provider.
+   */
+  address?: string
+  /**
+   * A page of the public guide.
+   */
+  guide?: string
+  several?: boolean
+  /**
+   * Entries cannot be added or removed.
+   */
+  fixed?: boolean
+  test?: boolean
+  rev: string
+  fields: ConfigField[]
+  entries: {
+    id: string
+    name: string
+    note?: string
+    values: {
+      [k: string]: string | boolean | number | unknown[] | undefined
+    }
+    /**
+     * Secret fields that are saved. Their values never leave the server.
+     */
+    kept?: string[]
+    /**
+     * Replaces the fields of the form for this entry.
+     */
+    fields?: ConfigField[]
+  }[]
+}
 export interface ConfigField {
   defaultOn?: boolean
   key: string
-  type: 'text' | 'secret' | 'url' | 'toggle' | 'select' | 'list' | 'number' | 'multiline'
+  type: 'text' | 'secret' | 'file' | 'url' | 'toggle' | 'select' | 'list' | 'number' | 'multiline'
   label: string
   hint?: string
   placeholder?: string
@@ -3741,6 +3815,9 @@ export interface PromptQuestion {
 }
 export interface QuestionOption {
   id: string
+  /**
+   * Wrap or shorten a longer one. Its length never makes the question unanswerable.
+   */
   label: string
 }
 /**
@@ -4072,6 +4149,10 @@ export interface MessageBrief {
       id?: string
       topicId?: string
       action?: 'prepare_meeting' | 'plan_task' | 'draft_followup' | 'review_update'
+      /**
+       * The IDs in workspace.notifications that this line is about. Identical updates share a line.
+       */
+      updates?: Identifier[]
     }[]
   }[]
   morning?: boolean

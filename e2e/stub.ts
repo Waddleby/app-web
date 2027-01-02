@@ -79,6 +79,7 @@ export class Server {
       case 'GET /v1/settings': return data.settings
       case 'POST /v1/settings': case 'POST /v1/settings/devices': case 'DELETE /v1/settings/devices': return undefined
       case 'GET /v1/settings/gateway': return data.gatewaySettings
+      case 'GET /v1/settings/server': return data.serverSettings
       case 'POST /v1/settings/gateway': return { state: 'saved' }
       case 'GET /v1/settings/devices': return data.devices
       case 'GET /v1/settings/setup': return { stage: 'complete' }
